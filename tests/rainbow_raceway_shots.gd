@@ -6,8 +6,8 @@ extends SceneTree
 ## a subida, o castelo, o grampo, o Túnel do Arco-Íris, o Mirante e a Ponte do Arco-Íris (o
 ## cruzamento visto de cima e de baixo), a espiral em volta da Torre de Algodão-Doce, as cachoeiras,
 ## a chicane, os ursinhos, a barreira, o chão e a base de nuvem de perto, o letreiro, cada ilha com
-## nome, o mirante, as caixas de presente, um grupinho de pelúcias, um balão de ar quente e vistas do
-## alto.
+## nome, o mirante, as caixas de presente, um grupinho de pelúcias, os ursões do arco, um jardim colado
+## na pista, uma estrela de arrancada, um balão de ar quente e vistas do alto.
 ## O 4º argumento (nomes separados por vírgula) captura só esses.
 
 var scene: Node3D
@@ -98,6 +98,8 @@ func _run() -> void:
 	await _shot("arco", _at_track(-45.0, 2.0, 2.4, 0.0, 57.0, 0.0, 7.0), 72.0)
 	await _shot("reta", _at_track(140.0, 0.0, 2.6, 0.0, 160.0))
 	await _shot("reta_lado", _look(p.frame_at(-120.0, -30.0, 9.0).origin, p.frame_at(-40.0, 12.0, 4.0).origin), 70.0)
+	await _shot("arco_iris", _at_track(HeartArches.RAINBOWS[0] - 42.0, 0.0, 2.6, 0.0, 42.0, 0.0, 9.0), 75.0)
+	await _shot("arco_iris_lado", _look(p.frame_at(HeartArches.RAINBOWS[1] - 30.0, 26.0, 14.0).origin, p.frame_at(HeartArches.RAINBOWS[1], 0.0, 10.0).origin), 70.0)
 	await _shot("curva_ursinho", _at_track(330.0, 0.0, 2.6, 0.0, 90.0))
 	await _shot("subida", _at_track(500.0, 0.0, 2.6, 0.0, 180.0, 0.0, 6.0))
 	await _shot("esse", _at_track(760.0, 0.0, 2.6, 0.0, 150.0))
@@ -154,6 +156,18 @@ func _run() -> void:
 				var pr2 := p.project(at, true, false)
 				await _shot("pelucias", _look(p.frame_at(pr2.x - 12.0, 0.0, 2.2).origin, at + Vector3.UP * 1.0), 55.0)
 				break
+	# Os ursões do Arco do Coração, um jardim colado na pista e uma estrela de arrancada
+	if plush and plush.has_meta("heroes"):
+		var heroes: PackedVector3Array = plush.get_meta("heroes")
+		if heroes.size() > 0:
+			await _shot("ursoes", _look(p.frame_at(-26.0, 0.0, 3.0).origin, (heroes[0] + heroes[heroes.size() - 1]) * 0.5 + Vector3.UP * 7.0), 80.0)
+	var gardens: Array = gen.get_node("CloudIslands").get_meta("gardens", [])
+	if not gardens.is_empty():
+		var g: Vector3 = gardens[0]
+		await _shot("jardim", _at_track(g.x - 46.0, 0.0, 2.6, 0.0, 46.0, g.y * 14.0, 4.0), 72.0)
+	var pads: PackedFloat32Array = gen.get_meta("star_pads", PackedFloat32Array())
+	if not pads.is_empty():
+		await _shot("estrela", _at_track(pads[0] - 22.0, 0.0, 2.8, 0.0, 22.0, 0.0, 0.0), 68.0)
 	var balloons := gen.get_node_or_null("CloudWorld/HotAirBalloons")
 	if balloons and balloons.get_child_count() > 0:
 		var bpos := (balloons.get_child(0) as Node3D).global_position

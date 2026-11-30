@@ -15,6 +15,9 @@ static var marble := false
 ## Pista fofa nas nuvens (Rainbow Raceway): as construções viram plástico pastel de brinquedo (cinzas
 ## viram lilás, rosa e creme; candy.gdshader). O RaceTrack liga/desliga ao gerar.
 static var candy := false
+## Pista na cidade do neon (Las Vegas): o asfalto novo e escuro reflete as luzes à noite
+## (track_surface_neon.gdshader). O RaceTrack liga/desliga ao gerar.
+static var neon := false
 ## Materiais com a cáustica da água (pedra, leito, pista): o SeaWorld troca os parâmetros conforme
 ## o período do dia (set_sea) em todos de uma vez.
 static var _sea: Array[ShaderMaterial] = []
@@ -28,15 +31,22 @@ static func _cached(key: String, maker: Callable) -> Material:
 
 
 ## Piso (asfalto, zebra, cascalho, pintura): cor de vértice + granulação.
-## Na pista no céu (metal) sem o sombreamento toon; na pista fofa nas nuvens (candy), com verniz.
+## Na pista no céu (metal) sem o sombreamento toon; na pista fofa nas nuvens (candy), com verniz; no
+## fundo do mar (marble), o asfalto em placas hexagonais de vidro com as juntas acesas.
 static func surface(kind: String) -> Material:
 	var smooth := metal
 	var gloss := candy and not metal
-	return _cached("surface_%s_%s_%s" % [kind, smooth, gloss], func() -> Material:
+	var hex := marble and not metal and kind == "asphalt"
+	var wet := neon and not metal and not gloss and not hex and kind == "asphalt"
+	return _cached("surface_%s_%s_%s_%s_%s" % [kind, smooth, gloss, hex, wet], func() -> Material:
 		var mat := ShaderMaterial.new()
 		var shader := "res://shaders/track/track_surface_smooth.gdshader" if smooth else "res://shaders/track/track_surface.gdshader"
 		if gloss:
 			shader = "res://shaders/track/track_surface_gloss.gdshader"
+		elif hex:
+			shader = "res://shaders/track/track_surface_hex.gdshader"
+		elif wet:
+			shader = "res://shaders/track/track_surface_neon.gdshader"
 		mat.shader = load(shader)
 		match kind:
 			"asphalt":
@@ -95,13 +105,15 @@ const TEXTURE_DIR := "res://assets/track/textures/"
 
 ## Material texturizado das construções (shaders/track/building*.gdshader): cor de vértice +
 ## grão do material, manchas/escorridos e normal map de deformidades. `params` ajusta o shader.
+## Regra de estilo (README, "Estilo do cenário"): em nenhuma pista o cenário leva o contorno anime
+## — ele é dos carros e dos balões de personagem —, então nenhum destes materiais tem a opção.
 static func building(key: String, two_sided := false, params := {}) -> Material:
 	if metal:
-		return metal_plate(key, two_sided, params.get("no_outline", false))
+		return metal_plate(key, two_sided)
 	if marble:
 		return sea_stone(key, two_sided, params)
 	if candy:
-		return candy_plastic(key, two_sided, params.get("no_outline", false), params.get("panel_size", 0.0))
+		return candy_plastic(key, two_sided, params.get("panel_size", 0.0))
 	return _cached("building_" + key, func() -> Material:
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/track/building_two_sided.gdshader" if two_sided else "res://shaders/track/building.gdshader")
@@ -125,8 +137,6 @@ static func sea_stone(key: String, two_sided := false, params := {}) -> Material
 		mat.set_shader_parameter("ground_dirt", 0.0)
 		for k in params:
 			mat.set_shader_parameter(k, params[k])
-		# Sem o contorno anime nas construções do fundo do mar (pedra, ruínas, falésias, estátuas)
-		mat.set_shader_parameter("no_outline", true)
 		register_sea(mat)
 		return mat)
 
@@ -134,11 +144,10 @@ static func sea_stone(key: String, two_sided := false, params := {}) -> Material
 ## Plástico pastel da Rainbow Raceway (shaders/track/candy*.gdshader): cinzas e brancos da cor de vértice
 ## viram lilás, rosa e creme; cores fortes ficam (clareadas). `params` ajusta o shader (dark_tint,
 ## mid_tint, light_tint, pastel, sparkle, rim_amount).
-static func candy_plastic(key: String, two_sided := false, no_outline := false, panel_size := 0.0, params := {}) -> Material:
-	return _cached("candy_%s_%s_%s" % [key, two_sided, no_outline], func() -> Material:
+static func candy_plastic(key: String, two_sided := false, panel_size := 0.0, params := {}) -> Material:
+	return _cached("candy_%s_%s" % [key, two_sided], func() -> Material:
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/track/candy_two_sided.gdshader" if two_sided else "res://shaders/track/candy.gdshader")
-		mat.set_shader_parameter("no_outline", no_outline)
 		mat.set_shader_parameter("panel_size", panel_size)
 		for k in params:
 			mat.set_shader_parameter(k, params[k])
@@ -178,12 +187,11 @@ static func set_sea(param: String, value: Variant) -> void:
 
 ## Placas de metal escuro com parafusos (shaders/track/metal_plate*.gdshader). A cor de vértice
 ## cinza/branca vira metal; cores fortes ficam (escurecidas).
-static func metal_plate(key: String, two_sided := false, no_outline := false) -> Material:
-	return _cached("metal_%s_%s_%s" % [key, two_sided, no_outline], func() -> Material:
+static func metal_plate(key: String, two_sided := false) -> Material:
+	return _cached("metal_%s_%s" % [key, two_sided], func() -> Material:
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/track/metal_plate_two_sided.gdshader" if two_sided else "res://shaders/track/metal_plate.gdshader")
 		mat.set_shader_parameter("grime_tex", load(TEXTURE_DIR + "grime.png"))
-		mat.set_shader_parameter("no_outline", no_outline)
 		return mat)
 
 
@@ -197,25 +205,25 @@ static func structure_two_sided() -> Material:
 	return building("structure2", true, {"panel_size": 4.0})
 
 
-## Postes, pilares e mastros: sem contorno anime (rugosidade 0, ver outline_post.gdshader).
+## Postes, pilares e mastros: liso, sem juntas de painel.
 static func plain() -> Material:
-	return building("plain", false, {"no_outline": true, "detail_strength": 0.15, "grime_strength": 0.3})
+	return building("plain", false, {"detail_strength": 0.15, "grime_strength": 0.3})
 
 
-## Barreiras e muretas (guard-rail, muro, blocos de proteção, muro dos boxes): sem contorno anime.
+## Barreiras e muretas (guard-rail, muro, blocos de proteção, muro dos boxes).
 static func barrier() -> Material:
-	return building("barrier", false, {"no_outline": true, "panel_size": 4.0})
+	return building("barrier", false, {"panel_size": 4.0})
 
 
-## Prédio dos boxes: sem contorno, painéis de fachada de 3 m.
+## Prédio dos boxes: painéis de fachada de 3 m.
 static func pit() -> Material:
-	return building("pit", false, {"no_outline": true, "panel_size": 3.0, "grime_strength": 0.35})
+	return building("pit", false, {"panel_size": 3.0, "grime_strength": 0.35})
 
 
-## Arquibancadas: concreto mais sujo, grão mais fino, sem contorno anime.
+## Arquibancadas: concreto mais sujo, grão mais fino.
 static func stand(two_sided: bool) -> Material:
 	return building("stand2" if two_sided else "stand", two_sided,
-		{"detail_scale": 0.9, "grime_strength": 0.55, "panel_size": 6.0, "detail_strength": 0.26, "no_outline": true})
+		{"detail_scale": 0.9, "grime_strength": 0.55, "panel_size": 6.0, "detail_strength": 0.26})
 
 
 ## Rochas: mais relevo e grão, sem sujeira de chão.
@@ -224,13 +232,12 @@ static func rock() -> Material:
 		"normal_scale": 0.6, "ground_dirt": 0.0, "rim_amount": 0.1, "grime_scale": 0.2})
 
 
-## Vidro estilo anime (reflexo, faixas diagonais). no_outline: sem contorno (boxes).
-static func glass(no_outline := false) -> Material:
-	return _cached("glass_%s" % no_outline, func() -> Material:
+## Vidro estilo anime (reflexo, faixas diagonais).
+static func glass() -> Material:
+	return _cached("glass", func() -> Material:
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/track/glass.gdshader")
 		mat.set_shader_parameter("grime_tex", load(TEXTURE_DIR + "grime.png"))
-		mat.set_shader_parameter("no_outline", no_outline)
 		return mat)
 
 
@@ -280,13 +287,13 @@ static func tree() -> Material:
 		return mat)
 
 
-## Anúncios: textura do atlas (UV) multiplicada pela cor de vértice.
-## no_outline: rugosidade 0 (sem contorno anime, usado no prédio dos boxes).
-static func ads(no_outline := false) -> Material:
+## Anúncios: textura do atlas (UV) multiplicada pela cor de vértice. Sem contorno anime (rugosidade
+## 0): a placa é cenário, como a barreira em que está presa.
+static func ads() -> Material:
 	# Pista no céu: todos os anúncios em holograma (fundo transparente, letras flutuando)
 	if metal:
 		return TrackAds.holo_material(false)
-	return _cached("ads_%s" % no_outline, func() -> Material:
+	return _cached("ads", func() -> Material:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = TrackAds.load_atlas()
 		mat.vertex_color_use_as_albedo = true
@@ -297,7 +304,7 @@ static func ads(no_outline := false) -> Material:
 		mat.emission_enabled = true
 		mat.emission_texture = mat.albedo_texture
 		mat.emission_energy_multiplier = 0.25
-		mat.roughness = 0.0 if no_outline else 0.8
+		mat.roughness = 0.0
 		return mat)
 
 static func grass() -> Material:

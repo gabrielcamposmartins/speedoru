@@ -216,6 +216,8 @@ func show_screen(name: String) -> void:
 			_build_home()
 		"solo":
 			_build_solo()
+		"split":
+			_build_split()
 		"garage":
 			_build_garage()
 		"multiplayer":
@@ -238,6 +240,7 @@ func _build_home() -> void:
 	_body.add_child(box)
 	var entries := [
 		["JOGAR SOLO", "Corrida contra bots em pistas reais, no céu ou no fundo do mar · pit obrigatório", func() -> void: show_screen("solo"), false],
+		["TELA DIVIDIDA", "Dois jogadores neste computador", func() -> void: show_screen("split"), false],
 		["MULTIPLAYER", _multiplayer_subtitle(), func() -> void: show_screen("multiplayer"), false],
 		["GARAGEM", "Estúdio, galeria e loja", func() -> void: show_screen("garage"), false],
 		["CONFIGURAÇÕES", "Controles, tela, gráficos, desempenho e áudio", func() -> void: menu.open_settings(), false],
@@ -517,7 +520,101 @@ func _panel(kicker: String, width_ratio: float) -> VBoxContainer:
 ## Jogar solo: a pista num carrossel em cima e duas colunas (corrida | classificatória e
 ## ambiente), cada opção com o nome em cima; a área das opções rola se a janela for baixa e os
 ## botões ficam sempre embaixo.
+## Tela dividida: como o Jogar solo, sempre em corrida e sem classificatória, com o controle de
+## cada jogador (LocalInput.SCHEMES) e o resumo das teclas.
+func _build_split() -> void:
+	const LocalInput := preload("res://scripts/race/local_input.gd")
+	var box := _panel("TELA DIVIDIDA", 0.64)
+	RaceSettings.mode = RaceSettings.Mode.RACE
+	var schemes := Array(LocalInput.SCHEMES)
+	var help := Label.new()
+	var refresh_help := func() -> void:
+		var lines := PackedStringArray()
+		for k in 2:
+			var sc: int = RaceSettings.local_devices[k]
+			lines.append("Jogador %d — %s: %s" % [k + 1, schemes[sc], LocalInput.HELP[mini(sc, 2)]])
+		if RaceSettings.local_devices[0] == RaceSettings.local_devices[1]:
+			lines.append("Os dois jogadores estão com o mesmo controle: escolha um diferente para cada um.")
+		lines.append("Pneu do pit stop: jogador 1 nas teclas 1/2/3, jogador 2 nas teclas 8/9/0. Esc pausa. O prêmio vai para o perfil deste computador pela posição do jogador 1.")
+		help.text = "\n".join(lines)
+	var race_rows := [
+		["Voltas", ["3", "5", "10", "15", "20"], [3, 5, 10, 15, 20].find(RaceSettings.laps), func(i: int) -> void: RaceSettings.laps = [3, 5, 10, 15, 20][i]],
+		["Adversários (bots)", ["0", "3", "5", "9", "12"], maxi([0, 3, 5, 9, 12].find(RaceSettings.opponents), 1), func(i: int) -> void: RaceSettings.opponents = [0, 3, 5, 9, 12][i]],
+		["Dificuldade dos bots", ["Fácil", "Médio", "Difícil", "Mista"], RaceSettings.difficulty, func(i: int) -> void: RaceSettings.difficulty = i],
+		["Largada", ["Primeira fila", "Meio do grid", "Última fila"], RaceSettings.grid, func(i: int) -> void: RaceSettings.grid = i as RaceSettings.Grid],
+		["DRS", ["Livre", "Só a até 1 s do carro da frente"], RaceSettings.drs_rule, func(i: int) -> void: RaceSettings.drs_rule = i,
+			["Colisões no box", RaceSettings.pit_collisions, func(on: bool) -> void: RaceSettings.pit_collisions = on]],
+	]
+	if not RaceSettings.opponents in [0, 3, 5, 9, 12]:
+		RaceSettings.opponents = 3
+	var more_rows := [
+		["Jogador 1 (metade de cima)", schemes, RaceSettings.local_devices[0], func(i: int) -> void:
+			RaceSettings.local_devices[0] = i
+			refresh_help.call()],
+		["Jogador 2 (metade de baixo)", schemes, RaceSettings.local_devices[1], func(i: int) -> void:
+			RaceSettings.local_devices[1] = i
+			refresh_help.call()],
+		["Horário", Array(DaylightPresets.TIME_NAMES), RaceSettings.time_of_day, func(i: int) -> void: RaceSettings.time_of_day = i],
+		["Ambiente", Array(DaylightPresets.BIOME_NAMES), RaceSettings.biome, func(i: int) -> void: RaceSettings.biome = i],
+	]
+	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 14)
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(inner)
+	var carousel := TrackCarousel.new()
+	carousel.name = "TrackCarousel"
+	carousel.selected = RaceSettings.track_index(RaceSettings.track)
+	carousel.category = RaceSettings.category_of(RaceSettings.track)
+	carousel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	carousel.track_changed.connect(func(i: int) -> void: RaceSettings.track = RaceSettings.TRACKS[i]["id"])
+	inner.add_child(TrackCarousel.category_tabs(carousel))
+	inner.add_child(carousel)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_child(cols)
+	var left := _solo_column(cols, "CORRIDA")
+	var right := _solo_column(cols, "JOGADORES E AMBIENTE")
+	for r in race_rows:
+		_solo_option(left, r)
+	for r in more_rows:
+		_solo_option(right, r)
+	help.theme_type_variation = "RetroMuted"
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.add_theme_font_size_override("font_size", 13)
+	help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_child(help)
+	refresh_help.call()
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	box.add_child(buttons)
+	var go := Button.new()
+	go.text = "CORRER"
+	go.theme_type_variation = "PrimaryButton"
+	go.custom_minimum_size = Vector2(0, 52)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go.pressed.connect(func() -> void:
+		RaceSettings.local_players = 2
+		RaceSettings.mode = RaceSettings.Mode.RACE
+		menu.start_race())
+	buttons.add_child(go)
+	var back := Button.new()
+	back.text = "Voltar"
+	back.custom_minimum_size = Vector2(150, 52)
+	back.pressed.connect(show_screen.bind("home"))
+	buttons.add_child(back)
+
+
 func _build_solo() -> void:
+	RaceSettings.local_players = 1
+	# (a tela dividida aceita outras quantidades de bots)
+	if not RaceSettings.opponents in [3, 5, 9, 13]:
+		RaceSettings.opponents = 9
 	var box := _panel("JOGAR SOLO", 0.64)
 	var race_rows := [
 		["Modo", ["Corrida (pit obrigatório)", "Treino livre"], RaceSettings.mode, func(i: int) -> void: RaceSettings.mode = i as RaceSettings.Mode],

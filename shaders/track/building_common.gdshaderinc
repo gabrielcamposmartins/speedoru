@@ -5,7 +5,8 @@
 //   grime_tex:  manchas e escorridos de sujeira (1 = limpo);
 //   normal_tex: pequenas deformidades (amassados, ondulações, poros).
 // Também: juntas de painéis opcionais, sujeira perto do chão e borda iluminada (toon).
-// no_outline = true grava rugosidade 0, que o contorno anime (outline_post) não desenha.
+// Sem contorno anime, como todo o cenário: grava rugosidade 0, que o outline_post não desenha (o
+// shader não tem reflexo, a rugosidade não muda a luz).
 
 uniform sampler2D detail_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grime_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -19,11 +20,10 @@ uniform float normal_strength = 0.55;
 // Tamanho (m) das placas/painéis; 0 = sem juntas.
 uniform float panel_size = 0.0;
 uniform float ground_dirt : hint_range(0.0, 1.0) = 0.3;
-uniform float roughness_value = 0.75;
 uniform float rim_amount = 0.2;
-uniform bool no_outline = false;
 // Direção para o sol (mundo). Atualizada pelo Daylight; usada para estabilizar o normal map.
 global uniform vec3 sun_dir_world;
+global uniform float night;
 
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -96,8 +96,11 @@ void fragment() {
 	float facing_light = dot(normalize(NORMAL), normalize((VIEW_MATRIX * vec4(sun_dir_world, 0.0)).xyz));
 	float stable = smoothstep(0.15, 0.55, facing_light);
 	float down = smoothstep(-0.2, -0.6, normalize(local_normal).y);
-	NORMAL_MAP_DEPTH = normal_strength * mix(0.3, 1.0, near) * stable * (1.0 - down);
-	ROUGHNESS = no_outline ? 0.0 : roughness_value;
+	// À noite quem ilumina são os refletores, de perto e de lado (a lua de sun_dir_world quase não
+	// conta): com o degrau do toon o relevo virava manchas de luz e sombra na parede ("camuflagem").
+	// À noite o relevo some.
+	NORMAL_MAP_DEPTH = normal_strength * mix(0.3, 1.0, near) * stable * (1.0 - down) * (1.0 - night);
+	ROUGHNESS = 0.0;
 	RIM = rim_amount;
 	RIM_TINT = 0.6;
 #ifdef SEA_STONE

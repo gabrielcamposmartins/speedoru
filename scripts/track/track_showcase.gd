@@ -61,7 +61,7 @@ static func image_count() -> int:
 	return images().size()
 
 
-## Material da imagem k (toon, como o resto do cenário).
+## Material da imagem k (toon e sem contorno anime, como o resto do cenário).
 static func image_material(k: int) -> Material:
 	var list := images()
 	if list.is_empty():
@@ -73,7 +73,7 @@ static func image_material(k: int) -> Material:
 	mat.albedo_texture = load(list[k]) as Texture2D
 	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	mat.roughness = 0.9
+	mat.roughness = 1.0
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_materials[k] = mat
 	return mat

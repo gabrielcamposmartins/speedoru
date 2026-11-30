@@ -12,6 +12,7 @@ void fragment() {
 	ALBEDO = mix(tint, vec3(1.0), 0.35 + 0.4 * edge);
 	ALPHA = clamp(0.2 + fres * 0.5 + edge * 0.6, 0.0, 0.92);
 	EMISSION = tint * (0.15 + 0.5 * edge) * mix(day_energy, night_energy, night) * 0.4;
-	ROUGHNESS = 0.08;
+	// Sem contorno anime (cenário): rugosidade abaixo de 0,02
+	ROUGHNESS = 0.015;
 	SPECULAR = 0.8;
 }

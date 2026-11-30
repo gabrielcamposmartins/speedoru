@@ -13,6 +13,8 @@
 [sub_resource type="ShaderMaterial" id="OutlineMat"]
 render_priority = 1
 shader = ExtResource("6_outline")
+shader_parameter/line_color = Color(0.5, 0.1, 0.36, 0.8)
+shader_parameter/line_width = 1.2
 
 [sub_resource type="QuadMesh" id="OutlineQuad"]
 material = SubResource("OutlineMat")

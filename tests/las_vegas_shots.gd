@@ -1,28 +1,42 @@
 extends SceneTree
 ## Capturas de tela de Las Vegas para conferência visual (com janela, não entra na bateria de testes):
-##   godot --path . -s res://tests/las_vegas_shots.gd -- <pasta de saída> [horário] [ambiente] [prefixo]
+##   godot --path . -s res://tests/las_vegas_shots.gd -- <pasta de saída> [horário] [ambiente] [prefixo] [só,estes] --offline
 ## Gera a pista e salva PNGs de vários pontos de vista (grid, Sphere, Strip com a Torre Eiffel e as
-## fontes do Bellagio, High Roller, as placas famosas, um dirigível, a cobertura de LED e vistas
-## do alto).
+## fontes do Bellagio, High Roller, os marcos montados em código vistos da pista — campanário,
+## torre-guitarra, templo, balão, arco, agulha, pirâmide —, uma passarela de LED, os fogos, o céu
+## com os holofotes, as placas famosas, um dirigível, a cobertura de LED e vistas do alto).
+## O 5º argumento (nomes separados por vírgula) captura só esses.
 
 var scene: Node3D
 var track: RaceTrack
 var cam: Camera3D
 var out_dir := ""
 var prefix := "vegas"
+var only: PackedStringArray = []
+const PROFILE := "user://test_vegas_shots_profile.cfg"
+const ACCOUNT := "user://test_vegas_shots_account.cfg"
 
 
 func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
+	# Nem a conta do jogador nem o servidor de verdade: com janela o Net conectaria sozinho (rode com
+	# --offline) e regravaria o account.cfg do jogador
+	var net := root.get_node_or_null("Net")
+	if net:
+		net.account_file = ACCOUNT
+		net.server_host = "127.0.0.1"
+		net.server_port = 9
+	var args := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("--"))
 	out_dir = args[0] if args.size() > 0 else OS.get_user_data_dir()
 	RaceSettings.time_of_day = int(args[1]) if args.size() > 1 and args[1].is_valid_int() else 0
 	RaceSettings.biome = int(args[2]) if args.size() > 2 and args[2].is_valid_int() else 0
-	prefix = args[3] if args.size() > 3 and not args[3].begins_with("--") else "vegas"
+	prefix = args[3] if args.size() > 3 else "vegas"
+	if args.size() > 4:
+		only = args[4].split(",", false)
 	RaceSettings.mode = RaceSettings.Mode.PRACTICE
 	RaceSettings.skip_menu = true
 	var profile := root.get_node_or_null("Profile") as PlayerProfile
 	if profile:
-		PlayerProfile.save_path = "user://test_vegas_shots_profile.cfg"
+		PlayerProfile.save_path = PROFILE
 		profile.reset_profile()
 	scene = (load("res://scenes/tracks/las_vegas.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
@@ -43,6 +57,8 @@ func _look(eye: Vector3, at: Vector3) -> Transform3D:
 
 
 func _shot(name: String, xf: Transform3D, fov := 70.0) -> void:
+	if not only.is_empty() and not name in only:
+		return
 	cam.global_transform = xf
 	cam.fov = fov
 	for k in 25:
@@ -54,6 +70,19 @@ func _shot(name: String, xf: Transform3D, fov := 70.0) -> void:
 
 func _landmark(n: String) -> Node3D:
 	return track.find_child(n, true, false) as Node3D
+
+
+## Marco `n` visto da pista: `back` m antes do ponto da pista mais perto dele, olhando para a altura
+## `up` (m) acima do pé dele.
+func _see(shot: String, n: String, back: float, up: float, fov := 70.0, eye_h := 2.6) -> void:
+	var node := _landmark(n)
+	if node == null:
+		print("sem o marco: ", n)
+		return
+	var at := node.global_position
+	var pr := track.path.project(at)
+	var eye := track.path.frame_at(pr.x - back, 0.0, eye_h).origin
+	await _shot(shot, _look(eye, at + Vector3.UP * up), fov)
 
 
 func _run() -> void:
@@ -94,9 +123,39 @@ func _run() -> void:
 		await _shot("high_roller", _look(c + wheel.global_basis.x * 320.0 + Vector3(0, 60, 0), c + Vector3(0, 80, 0)), 55.0)
 	if eiffel:
 		var b := eiffel.get_aabb().get_center()
-		await _shot("eiffel", _look(b + Vector3(220, 30, -160), b + Vector3(0, 40, 0)), 55.0)
+		var pe := track.path.project(Vector3(b.x, 0.0, b.z))
+		await _shot("eiffel", _look(track.path.frame_at(pe.x - 150.0, 0.0, 2.6).origin, b + Vector3(0, 10, 0)), 70.0)
+		await _shot("eiffel_perto", _look(track.path.frame_at(pe.x - 30.0, 0.0, 2.6).origin, b + Vector3(0, -10, 0)), 80.0)
 	if fountain:
 		await _shot("fontes", _look(Vector3(-430, 40, 600), Vector3(-640, 10, 760)), 60.0)
+	# Marcos montados em código, vistos da pista
+	await _see("campanario", "Campanile", 110.0, 45.0, 72.0)
+	await _see("campanario_perto", "Campanile", 30.0, 50.0, 85.0)
+	await _see("guitarra", "GuitarTower", 220.0, 80.0, 72.0)
+	await _see("guitarra_perto", "GuitarTower", 90.0, 85.0, 85.0)
+	await _see("templo", "RomanTemple", 45.0, 8.0, 72.0)
+	await _see("balao", "ParisBalloon", 70.0, 26.0, 72.0)
+	await _see("arco", "ArcDeTriomphe", 60.0, 10.0, 60.0)
+	await _see("agulha", "NeedleTower", 0.0, 220.0, 55.0)
+	await _see("piramide", "Pyramid", 0.0, 80.0, 40.0)
+	var pyr := _landmark("Pyramid")
+	if pyr:
+		await _shot("piramide_perto", _look(pyr.global_position + pyr.global_basis.z * 420.0 + Vector3(120, 70, 0), pyr.global_position + Vector3(0, 70, 0)), 55.0)
+	var needle := _landmark("NeedleTower")
+	if needle:
+		await _shot("agulha_perto", _look(needle.global_position + Vector3(260, 200, 420), needle.global_position + Vector3(0, 220, 0)), 55.0)
+	# Passarela com faixa de LED, fogos e holofotes
+	var bridge := _landmark("LedBridge0")
+	if bridge:
+		var bs := float(bridge.get_meta("s", 0.0))
+		await _shot("passarela", _at_track(bs - 55.0, 0.0, 2.6, 0.0, 55.0, 0.0, 7.0), 72.0)
+		await _shot("passarela_lado", _look(track.path.frame_at(bs - 26.0, 5.0, 4.0).origin, track.path.frame_at(bs, -6.0, 9.0).origin), 80.0)
+	var fw := _landmark("Firework0")
+	if fw:
+		var pf := track.path.project(fw.global_position)
+		await _shot("fogos", _look(track.path.frame_at(pf.x - 260.0, 0.0, 3.0).origin, fw.global_position + Vector3(0, -40, 0)), 75.0)
+	await _shot("ceu", _look(track.path.frame_at(4100.0, 0.0, 3.0).origin, track.path.frame_at(4400.0, 0.0, 190.0).origin), 85.0)
+	await _shot("agulha_koval", _at_track(1100.0, 0.0, 2.6, 0.0, 400.0, 0.0, 120.0), 70.0)
 	# Placas famosas, vistas da pista mais perto de cada uma
 	for n in CityNeon.FAMOUS:
 		var node := track.find_child((n as String).capitalize().replace(" ", ""), true, false) as Node3D
@@ -115,5 +174,6 @@ func _run() -> void:
 		await _shot("cobertura_led", _look(cc + Vector3(0, -14, 0) + canopy.get_aabb().size.normalized() * Vector3(1, 0, 1) * 60.0, cc), 70.0)
 	await _shot("alto_strip", _look(Vector3(-200, 650, 1700), Vector3(-200, 0, 0)), 60.0)
 	await _shot("alto_geral", _look(Vector3(1600, 1400, 1600), Vector3(0, 0, 0)), 55.0)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_vegas_shots_profile.cfg"))
+	for f: String in [PROFILE, ACCOUNT]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	quit()

@@ -8,6 +8,10 @@
 // parte das vitrines do térreo, guarda-corpo nas varandas; telhados com telhas em fiadas (cor
 // telha) ou cascalho e manta (laje plana). Sem contorno anime (rugosidade 0) e com sombra de
 // contato escurecendo a base das paredes.
+// Las Vegas (`vegas` = 1): as torres ganham vidro colorido (dourado, bronze, azul, verde-água) e, à
+// noite, cada prédio tem a sua luz — janelas em tons diferentes e em quantidades diferentes, a
+// fachada lavada de cor de baixo para cima e no alto, filetes de LED nas quinas e na laje — e
+// algumas paredes grandes viram telões de LED com shows que se alternam.
 shader_type spatial;
 render_mode diffuse_toon, specular_disabled;
 
@@ -29,6 +33,7 @@ uniform float normal_strength = 0.4;
 // À noite (0..1) parte das janelas acende com luz quente
 uniform float night = 0.0;
 uniform vec3 window_light : source_color = vec3(1.0, 0.78, 0.45);
+uniform float vegas = 0.0;
 global uniform vec3 sun_dir_world;
 
 varying vec3 world_pos;
@@ -74,6 +79,39 @@ vec3 awning_color(float h) {
 	if (h < 0.5) return vec3(0.04, 0.25, 0.12);
 	if (h < 0.75) return vec3(0.03, 0.08, 0.3);
 	return vec3(0.75, 0.6, 0.35);
+}
+
+// Cores de luz dos cassinos (lineares): magenta, ciano, dourado, roxo, vermelho, verde, azul
+vec3 wash_tone(float h) {
+	if (h < 0.18) return vec3(1.0, 0.08, 0.6);
+	if (h < 0.36) return vec3(0.06, 0.7, 1.0);
+	if (h < 0.52) return vec3(1.0, 0.55, 0.1);
+	if (h < 0.68) return vec3(0.45, 0.16, 1.0);
+	if (h < 0.8) return vec3(1.0, 0.1, 0.16);
+	if (h < 0.9) return vec3(0.15, 1.0, 0.4);
+	return vec3(0.15, 0.3, 1.0);
+}
+
+// Show de um telão de LED de fachada: p = 0..1 no telão, seed = qual show e as cores dele.
+vec3 led_show(vec2 p, float seed) {
+	float t = TIME * 0.3 + seed * 20.0;
+	vec3 a = wash_tone(fract(seed * 3.7));
+	vec3 b = wash_tone(fract(seed * 7.9 + 0.3));
+	float pick = fract(seed * 5.3 + floor(t * 0.12) * 0.37);
+	if (pick < 0.34) {
+		// Ondas de cor em diagonal
+		float w = sin((p.x * 3.0 + p.y * 2.0) * 3.14159 - t * 2.0) * 0.5 + 0.5;
+		return mix(a, b, w) * (0.45 + 0.55 * sin(p.y * 40.0 + t * 3.0) * sin(p.y * 40.0 + t * 3.0));
+	} else if (pick < 0.67) {
+		// Anéis abrindo do meio
+		float r = length((p - 0.5) * vec2(2.0, 1.0));
+		float ring = fract(r * 3.0 - t * 0.7);
+		return mix(a, b, step(0.5, ring)) * (0.4 + 0.6 * smoothstep(0.0, 0.5, abs(ring - 0.5) * 2.0));
+	}
+	// Barras subindo e descendo (equalizador)
+	float col = floor(p.x * 14.0);
+	float h = 0.25 + 0.7 * abs(sin(t * (1.0 + hash(vec2(col, seed)) * 2.0) + col));
+	return mix(vec3(0.02), mix(a, b, p.y), step(p.y, h)) * (0.6 + 0.4 * step(0.25, fract(p.y * 18.0)));
 }
 
 void fragment() {
@@ -165,6 +203,16 @@ void fragment() {
 		float var_w = hash(floor(cell) + 7.7);
 		vec3 glass = mix(glass_color, glass_sky, clamp(f.y * 0.8 - 0.1 + var_w * 0.35, 0.0, 1.0) * 0.55);
 		glass = mix(glass, glass * 1.6, step(0.92, var_w)); // cortina clara
+		// Prédio (o mesmo valor em todas as paredes do prisma): cor da fachada + altura da parede
+		float bid = hash(vec2(dot(COLOR.rgb, vec3(17.3, 31.7, 53.1)), floor(UV2.y * 3.7)));
+		float tall = smoothstep(18.0, 45.0, UV2.y);
+		if (vegas > 0.0 && style >= 0.3 && style < 0.6) {
+			// Torres de vidro colorido: dourado, bronze, azul, verde-água (ou o vidro comum)
+			float gt = fract(bid * 9.7);
+			vec3 tint = gt < 0.24 ? vec3(0.8, 0.52, 0.14) : (gt < 0.42 ? vec3(0.45, 0.24, 0.12) : (gt < 0.62 ? vec3(0.1, 0.32, 0.7)
+				: (gt < 0.76 ? vec3(0.08, 0.5, 0.5) : glass)));
+			glass = mix(glass, tint * (0.35 + 0.9 * clamp(f.y * 0.8 - 0.1 + var_w * 0.35, 0.0, 1.0)), 0.75 * tall * vegas);
+		}
 		c = mix(c, c * 1.12 + 0.04, clamp(frame, 0.0, 1.0) * 0.8);
 		c = mix(c, balcony_color, clamp(band, 0.0, 1.0) * (style < 0.6 && style >= 0.3 ? 0.9 : 0.35));
 		c = mix(c, shutter_col * (0.8 + 0.4 * var_w), clamp(shutters, 0.0, 1.0));
@@ -189,9 +237,54 @@ void fragment() {
 			c = mix(c, c * mix(1.16, 0.92, block) + 0.02, corner * step(UV.y, UV2.y - 0.7) * 0.85);
 		}
 		rough = mix(0.75, 0.35, clamp(win, 0.0, 1.0));
+		// Telão de LED em algumas paredes grandes das torres (o mesmo de dia, mais fraco)
+		float screen = 0.0;
+		vec3 screen_col = vec3(0.0);
+		if (vegas > 0.0 && UV2.x > 26.0 && UV2.y > 42.0) {
+			float wid = hash(vec2(floor(UV2.x * 0.37), floor(UV2.y * 0.53)) + 31.0);
+			if (wid > 0.7) {
+				vec2 lo = vec2(UV2.x * 0.14, UV2.y * mix(0.42, 0.58, fract(wid * 13.0)));
+				vec2 hi = vec2(UV2.x * 0.86, UV2.y - 5.0);
+				screen = rect(UV, lo, hi, aa);
+				vec2 sp = (UV - lo) / (hi - lo);
+				// Pixels de LED de 1,1 m (somem de longe)
+				vec2 px = UV / 1.1;
+				float grid = smoothstep(0.5, 0.3, length(fract(px) - 0.5));
+				float pnear = 1.0 - smoothstep(0.3, 0.8, max(fwidth(px).x, fwidth(px).y));
+				vec2 qp = ((floor(px) + 0.5) * 1.1 - lo) / (hi - lo);
+				screen_col = led_show(mix(sp, qp, pnear), wid) * mix(1.0, grid * 1.2 + 0.1, pnear);
+				// Moldura escura
+				float frame_s = screen - rect(UV, lo + 0.6, hi - 0.6, aa);
+				screen_col = mix(screen_col, vec3(0.01), clamp(frame_s, 0.0, 1.0));
+				c = mix(c, screen_col * 0.6 + 0.01, screen);
+			}
+		}
 		if (night > 0.0) {
-			float lit = step(0.55, hash(floor(cell) + floor(UV2.x * 0.37) + 1.3));
-			emission_out = window_light * clamp(win, 0.0, 1.0) * lit * night * (0.6 + 0.8 * var_w);
+			vec3 wl = window_light;
+			float lit_min = 0.55;
+			if (vegas > 0.0) {
+				// Cada prédio com o seu tom de luz e a sua fração de janelas acesas (hotéis: menos)
+				float tone = fract(bid * 7.13);
+				wl = tone < 0.42 ? window_light : (tone < 0.62 ? vec3(0.7, 0.85, 1.0) : (tone < 0.76 ? vec3(1.0, 0.42, 0.7)
+					: (tone < 0.9 ? vec3(0.35, 0.85, 1.0) : vec3(0.7, 0.5, 1.0))));
+				lit_min = mix(0.5, 0.8, fract(bid * 3.7));
+			}
+			float lit = step(lit_min, hash(floor(cell) + floor(UV2.x * 0.37) + 1.3));
+			emission_out = wl * clamp(win, 0.0, 1.0) * lit * night * (0.6 + 0.8 * var_w) * (1.0 - screen);
+			if (vegas > 0.0) {
+				vec3 wash = wash_tone(fract(bid * 5.1));
+				vec3 accent = wash_tone(fract(bid * 11.3 + 0.41));
+				// Fachada lavada de cor: forte no pé (refletores do pódio) e no alto (coroa)
+				float up = exp(-UV.y / (5.0 + UV2.y * 0.2));
+				float crown_glow = smoothstep(UV2.y - 4.0 - UV2.y * 0.16, UV2.y - 0.8, UV.y) * tall;
+				float solid_wall = 1.0 - clamp(win, 0.0, 1.0) * 0.65;
+				emission_out += wash * (0.2 + c) * (up * mix(0.12, 0.55, tall) + crown_glow * 0.5) * solid_wall * night * (1.0 - screen);
+				// Filetes de LED: as quinas (em metade das torres) e a borda da laje
+				float corner_led = (1.0 - step(0.0, UV.x) * step(UV.x, UV2.x)) * tall * step(0.5, fract(bid * 17.7));
+				float edge_led = smoothstep(UV2.y - 0.55 - aa.y, UV2.y - 0.55 + aa.y, UV.y) * tall;
+				emission_out += accent * (corner_led * 0.9 + edge_led * 1.2) * night;
+				emission_out += screen_col * screen * 1.5 * night;
+			}
 		}
 	}
 	if (world_normal.y > 0.55 && style >= 0.9) {

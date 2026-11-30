@@ -3,9 +3,11 @@ extends SceneTree
 ##   godot --headless --path . -s res://tests/las_vegas_test.gd
 ## Gera a pista e a cidade e confere: comprimento do traçado real, pista plana, pisos (raycast) no
 ## grid, nos boxes e nas retas, a cidade (prédios, ruas, piscinas, palmeiras) sem mar, cais nem túnel,
-## os marcos (Sphere, Torre Eiffel, High Roller, fontes do Bellagio), os terrenos preenchidos, os
-## letreiros de neon e os postes, nada sobre a pista e um carro
-## parado em duas curvas (sem afundar nem escorregar).
+## os marcos (Sphere, Torre Eiffel, High Roller, fontes do Bellagio), os marcos montados em código
+## (campanário, arco, balão, templo, torre-guitarra, agulha, pirâmide) fora da pista e no lugar dos
+## prédios deles, as passarelas de LED com vão livre, holofotes e fogos, o asfalto de neon e as
+## fachadas de cassino, os terrenos preenchidos, os letreiros de neon e os postes, nada sobre a pista
+## e um carro parado em duas curvas (sem afundar nem escorregar).
 
 var scene: Node3D
 var track: RaceTrack
@@ -89,6 +91,65 @@ func _run() -> void:
 			var radius := (sphere.mesh as SphereMesh).radius
 			print("  Sphere: centro a %.0f m do eixo da pista, raio %.0f m" % [nearest, radius])
 			_check(nearest - radius > 15.0 and nearest < 250.0, "a Sphere fica ao lado da pista, sem invadir")
+	# Marcos montados em código (campanário, arco, balão, templo, torre-guitarra, agulha e pirâmide):
+	# existem, ficam fora da pista e os prédios que deram lugar a eles não são desenhados
+	if marks:
+		var icons := 0
+		var icons_on_track := 0
+		for n in ["Campanile", "ArcDeTriomphe", "ParisBalloon", "RomanTemple", "GuitarTower", "NeedleTower", "Pyramid"]:
+			var node := marks.find_child(n, true, false) as Node3D
+			if node == null:
+				print("    falta o marco %s" % n)
+				continue
+			icons += 1
+			var mi := (node if node is MeshInstance3D else node.get_child(0)) as MeshInstance3D
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for k in range(0, verts.size(), 7):
+				var v := mi.global_transform * verts[k]
+				var pr := p.project(v, false)
+				if pr.y != INF and absf(pr.y) < p.half_width(p.index_at(pr.x), 1 if pr.y >= 0.0 else -1) + 6.0:
+					icons_on_track += 1
+					if icons_on_track <= 3:
+						print("    %s a %.1f m do eixo em s=%.0f" % [n, absf(pr.y), pr.x])
+		_check(icons == 7 and icons_on_track == 0, "marcos montados em código fora da pista (%d de 7, %d vértices perto demais)" % [icons, icons_on_track])
+		var replaced := 0
+		for bld in city.data["buildings"]:
+			replaced += 1 if CityLandmarks.replaces(bld) else 0
+		_check(replaced >= 9, "prédios que dão lugar a marcos (%d)" % replaced)
+		_check(marks.find_child("EiffelBeacon", true, false) != null and marks.find_child("LedRing", true, false) != null
+			and marks.find_child("PyramidBeam", true, false) != null and marks.find_children("GuitarBeam*", "MeshInstance3D", true, false).size() == 6,
+			"farol da torre, aro de LED da roda-gigante e feixes da pirâmide e da guitarra")
+		# Passarelas com faixa de LED: sobre a pista, com vão livre e sem colisão
+		var bridges := marks.find_children("LedBridge*", "MeshInstance3D", true, false)
+		var low := 0
+		var over_track := 0
+		for node in bridges:
+			var mi := node as MeshInstance3D
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for k in range(0, verts.size(), 3):
+				var v := mi.global_transform * verts[k]
+				var pr := p.project(v, false)
+				if pr.y == INF:
+					continue
+				var i := p.index_at(pr.x)
+				var side := 1 if pr.y >= 0.0 else -1
+				if absf(pr.y) < p.half_width(i, side) + track.barrier[RaceTrack._si(side)][i] + 1.0:
+					over_track += 1
+					if v.y - p.position_at(pr.x).y < 7.0:
+						low += 1
+		_check(bridges.size() >= 2 and over_track > 50 and low == 0, "passarelas de LED sobre a pista com vão livre (%d passarelas, %d vértices baixos)" % [bridges.size(), low])
+		var sky := marks.find_child("VegasSky", true, false)
+		_check(sky != null and int(sky.get_meta("searchlights", 0)) >= 6 and int(sky.get_meta("fireworks", 0)) >= 6,
+			"holofotes e fogos no céu (%d e %d)" % [int(sky.get_meta("searchlights", 0)) if sky else 0, int(sky.get_meta("fireworks", 0)) if sky else 0])
+	# Asfalto que reflete o neon e os prédios com as luzes de cassino
+	var road_body := gen.find_child("Road", true, false)
+	var road := road_body.get_node_or_null("Mesh") as MeshInstance3D if road_body else null
+	var road_mat := (road.mesh.surface_get_material(0) if road and road.mesh else null) as ShaderMaterial
+	_check(road_mat != null and road_mat.shader.resource_path.ends_with("track_surface_neon.gdshader"), "asfalto com reflexo de neon")
+	var block_list := blocks.find_children("Block_*", "MeshInstance3D", false, false) if blocks else []
+	var block := block_list[0] as MeshInstance3D if not block_list.is_empty() else null
+	var bmat := (block.mesh.surface_get_material(0) if block and block.mesh else null) as ShaderMaterial
+	_check(bmat != null and float(bmat.get_shader_parameter("vegas")) > 0.5, "fachadas com as luzes de cassino")
 	# Nada com colisão sobre a pista
 	var blocked := 0
 	var space := track.get_world_3d().direct_space_state

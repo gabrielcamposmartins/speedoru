@@ -17,7 +17,7 @@ static var _meshes := {}
 
 
 static func material() -> Material:
-	return TrackMaterials.candy_plastic("candy_decor", false, true)
+	return TrackMaterials.candy_plastic("candy_decor")
 
 
 static func _cached(key: String, maker: Callable) -> ArrayMesh:
@@ -297,6 +297,80 @@ static func rainbow_arch(mb: MeshBuilder, xf: Transform3D, r: float, band: float
 			if b == bands - 1:
 				mb.quad(xf * (o0 * r0 * sy + zf), xf * (o1 * r0 * sy + zf), xf * (o1 * r0 * sy - zf), xf * (o0 * r0 * sy - zf), col.darkened(0.08),
 					-(xf.basis * (o0 + o1)))
+
+
+## Cores das faixas dos arcos de vidro (de fora para dentro), mais vivas que as do plástico: a
+## transparência as clareia contra o céu.
+const GLASS_BANDS := [Color(1.0, 0.2, 0.36), Color(1.0, 0.52, 0.14), Color(1.0, 0.86, 0.16), Color(0.22, 0.86, 0.42),
+	Color(0.2, 0.6, 1.0), Color(0.62, 0.36, 1.0)]
+static var _glass: ShaderMaterial
+
+
+## Material dos arcos de arco-íris translúcidos e animados (rainbow_glass.gdshader); a fase da animação
+## e o comprimento do arco vão por instância (add_rainbow).
+static func rainbow_glass_material() -> ShaderMaterial:
+	if _glass == null:
+		_glass = ShaderMaterial.new()
+		_glass.shader = load("res://shaders/track/rainbow_glass.gdshader")
+		_glass.set_shader_parameter("bands", PackedColorArray(GLASS_BANDS))
+	return _glass
+
+
+## Arco-íris translúcido e animado (seis faixas em arco, de pé no plano XY de `xf`, pés em x = ±r, as
+## faixas de r para dentro), espessura `depth`; `stretch` estica na vertical. Um nó por arco (a ordem
+## de desenho dos translúcidos é por nó). `opacity` < 0 = a do material.
+static func add_rainbow(parent: Node3D, node_name: String, xf: Transform3D, r: float, band: float, depth: float, segments := 40,
+		stretch := 1.0, phase := 0.0) -> MeshInstance3D:
+	var mb := MeshBuilder.new()
+	var width := band * GLASS_BANDS.size()
+	var sy := Vector3(1.0, stretch, 1.0)
+	var zf := Vector3(0, 0, depth * 0.5)
+	var length := 0.0
+	for k in segments:
+		var t0 := float(k) / segments
+		var t1 := float(k + 1) / segments
+		var o0 := Vector3(cos(PI * t0), sin(PI * t0), 0)
+		var o1 := Vector3(cos(PI * t1), sin(PI * t1), 0)
+		var in0 := o0 * (r - width) * sy
+		var in1 := o1 * (r - width) * sy
+		var out0 := o0 * r * sy
+		var out1 := o1 * r * sy
+		length += (o0 * (r - width * 0.5) * sy).distance_to(o1 * (r - width * 0.5) * sy)
+		# Frente e verso
+		mb.quad(in0 + zf, in1 + zf, out1 + zf, out0 + zf, Color.WHITE, Vector3.BACK,
+			Vector2(t0, 0), Vector2(t1, 0), Vector2(t1, 1), Vector2(t0, 1))
+		mb.quad(in0 - zf, in1 - zf, out1 - zf, out0 - zf, Color.WHITE, Vector3.FORWARD,
+			Vector2(t0, 0), Vector2(t1, 0), Vector2(t1, 1), Vector2(t0, 1))
+		# Bordas de fora e de dentro
+		mb.quad(out0 + zf, out1 + zf, out1 - zf, out0 - zf, Color.WHITE, o0 + o1,
+			Vector2(t0, 1), Vector2(t1, 1), Vector2(t1, 1), Vector2(t0, 1))
+		mb.quad(in0 + zf, in1 + zf, in1 - zf, in0 - zf, Color.WHITE, -(o0 + o1),
+			Vector2(t0, 0), Vector2(t1, 0), Vector2(t1, 0), Vector2(t0, 0))
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mb.commit()
+	mi.material_override = rainbow_glass_material()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_instance_shader_parameter("phase", phase)
+	mi.set_instance_shader_parameter("arc_length", length)
+	parent.add_child(mi)
+	mi.global_transform = xf
+	return mi
+
+
+## Mastro branco com uma bolinha no topo e uma bandeira triangular com um coração (dos dois lados):
+## base em `xf`, a bandeira para o lado +X, altura `height`.
+static func heart_flag(mb: MeshBuilder, xf: Transform3D, height: float, color: Color) -> void:
+	mb.cylinder(xf, 0.11, 0.08, height, Color(1.0, 0.97, 0.98), 8)
+	mb.blob(xf * Vector3(0, height + 0.15, 0), Vector3.ONE * 0.24, CloudLook.BUTTER, 8, 5)
+	var w := height * 0.34
+	var h := height * 0.24
+	var top := height - 0.25
+	for z: float in [0.03, -0.03]:
+		var n := xf.basis.z * signf(z)
+		mb.tri(xf * Vector3(0.08, top, z), xf * Vector3(0.08, top - h, z), xf * Vector3(w, top - h * 0.5, z), color, n)
+		CloudLook.slab(mb, CloudLook.heart(h * 0.42, 16), xf * Transform3D(Basis(), Vector3(w * 0.3, top - h * 0.5, z * 1.6)), 0.02,
+			Color.WHITE, Color.WHITE)
 
 
 ## Copia os triângulos de uma malha (com as cores do vértice) para o builder, transformados.

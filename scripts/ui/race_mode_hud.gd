@@ -9,6 +9,12 @@ const MARGIN := 24.0
 const MINIMAP := 210.0
 
 var manager: RaceManager
+## Tela dividida: uma instância por jogador, dentro da metade dele. `local_entry` é a entrada que
+## este HUD acompanha (vazio = o jogador principal) e `secondary` marca o do segundo jogador, que só
+## mostra a corrida (classificação, minimapa, voltas, bandeiras e avisos): menus, pausa, resultado e
+## atalhos ficam com o principal.
+var local_entry: RaceEntry
+var secondary := false
 var standings: Standings
 var minimap: Minimap
 var banner: Banner
@@ -26,6 +32,11 @@ var _podium: PodiumScreen
 var pause_menu: Control
 ## Popup "voltar aos boxes?" (Select/K).
 var pit_confirm: Control
+
+
+## A entrada que este HUD acompanha.
+func my_entry() -> RaceEntry:
+	return local_entry if local_entry else manager.player_entry
 
 
 func _ready() -> void:
@@ -59,10 +70,11 @@ func _ready() -> void:
 	vote_bar.position = Vector2(-260, 334)
 	vote_bar.size = Vector2(520, 46)
 	add_child(vote_bar)
-	spectator = Spectator.new()
-	spectator.name = "Spectator"
-	spectator.hud = self
-	add_child(spectator)
+	if not secondary:
+		spectator = Spectator.new()
+		spectator.name = "Spectator"
+		spectator.hud = self
+		add_child(spectator)
 	spectator_bar = SpectatorBar.new()
 	spectator_bar.hud = self
 	spectator_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -115,7 +127,7 @@ func _move_base_hud() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_echo():
+	if event.is_echo() or secondary:
 		return
 	if event.is_action_pressed("toggle_help"):
 		var help := get_parent().get_node_or_null("HUD/Help") as Control
@@ -205,6 +217,8 @@ func _on_state(state: int) -> void:
 	flag_panel.visible = show_race
 	vote_bar.visible = show_race
 	info.visible = show_race
+	if secondary:
+		return
 	if state == RaceManager.State.MENU:
 		_show_menu()
 	elif menu:
@@ -212,13 +226,14 @@ func _on_state(state: int) -> void:
 		menu = null
 	# Resultado: quem terminou, no online quando a prova acaba, e o observador (sem carro)
 	var observer := manager.observer and manager.player_entry == null
-	if state == RaceManager.State.FINISHED and (observer or (manager.player_entry and (manager.player_entry.finished or manager.net == RaceManager.Net.CLIENT))):
+	if state == RaceManager.State.FINISHED and (observer or manager.split
+			or (manager.player_entry and (manager.player_entry.finished or manager.net == RaceManager.Net.CLIENT))):
 		get_tree().create_timer(2.5).timeout.connect(_show_podium)
 
 
 ## O primeiro cruzou a linha: avisa quem ainda está correndo (e quem assiste).
 func _on_leader_flag(entry: RaceEntry) -> void:
-	var me := manager.player_entry
+	var me := my_entry()
 	if me == entry or (me and me.finished):
 		return
 	var who := "Você" if me == null else entry.name
@@ -234,7 +249,8 @@ func _on_may_leave() -> void:
 
 
 func _on_infraction(entry: RaceEntry, title: String, detail: String, is_penalty: bool) -> void:
-	if entry.is_player:
+	# (tela dividida: cada jogador só vê os avisos dele)
+	if entry.is_player and (not manager.split or entry == my_entry()):
 		banner.push(title, detail, is_penalty)
 
 
@@ -559,7 +575,7 @@ func _penalty_breakdown(box: VBoxContainer, rows: Array[RaceEntry]) -> void:
 			continue
 		any = true
 		var head := Label.new()
-		var who := "Você" if e.is_player else e.name
+		var who := "Você" if e.is_player and not manager.split else e.name
 		head.text = "%s — %s" % [who, ("+%d s no total" % roundi(e.penalty_seconds)) if e.penalty_seconds > 0.0 else "sem penalidades"]
 		head.add_theme_color_override("font_color", Retro.c("accent_2") if e.is_player else Retro.c("text"))
 		head.add_theme_font_size_override("font_size", 14)
@@ -677,14 +693,14 @@ class Standings extends Control:
 		var first := page * PAGE_SIZE
 		for k in range(first, mini(first + PAGE_SIZE, entries.size())):
 			rows.append(entries[k])
-		var player := m.player_entry
+		var player := hud.my_entry()
 		if player and not rows.has(player):
 			rows[rows.size() - 1] = player
 		return rows
 
 	func _signature() -> Array:
 		var m := hud.manager
-		var player := m.player_entry
+		var player := hud.my_entry()
 		var sig: Array = [page, m.entries.size(), player.current_lap() if player else 1, m.laps]
 		for e in _rows():
 			sig.append_array([e.position, e.code, e.color, e.car.config.tyre_compound if e.car and e.car.config else 1,
@@ -701,7 +717,7 @@ class Standings extends Control:
 		var body := Retro.body(600)
 		var pages := maxi(ceili(float(entries.size()) / PAGE_SIZE), 1)
 		var rows := _rows()
-		var player := m.player_entry
+		var player := hud.my_entry()
 		var top := 12.0
 		var panel := Rect2(0, top, W, rows.size() * ROW + 34)
 		Retro.draw_panel(self, panel, 0.42, false)
@@ -852,7 +868,7 @@ class Minimap extends Control:
 			var sp := _xform * Vector2(sc.x, sc.z)
 			ci.draw_rect(Rect2(sp - Vector2(6, 6), Vector2(12, 12)), Color("ffb000"))
 			ci.draw_string(Retro.display(800), sp + Vector2(8, 4), "SC", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffb000"))
-		var player := hud.manager.player_entry
+		var player := hud.my_entry()
 		var bg := Color(Retro.c("bg"), 0.85)
 		for e: RaceEntry in hud.manager.entries:
 			if e == player or e.car == null or e.retired:
@@ -932,6 +948,9 @@ class Banner extends Control:
 		var top := 16.0
 		var k := 30.0
 		var h := size.y - top
+		# Bem no começo da entrada o aviso ainda está inteiro fora da tela (e o contorno dele se cruzaria)
+		if x0 + k >= size.x + 40.0:
+			return
 		var shape := PackedVector2Array([Vector2(x0 + k, top), Vector2(size.x + 40, top),
 			Vector2(size.x + 40, top + h), Vector2(x0, top + h)])
 		# Brilho externo na cor da infração (só perto da borda)
@@ -989,7 +1008,7 @@ class RaceInfo extends Control:
 
 	func _process(d: float) -> void:
 		var m := hud.manager
-		var e := m.player_entry
+		var e := hud.my_entry()
 		if e:
 			if _laps_seen < 0:
 				_laps_seen = e.lap_times.size()
@@ -1027,7 +1046,7 @@ class RaceInfo extends Control:
 
 	func _draw() -> void:
 		var m := hud.manager
-		var e := m.player_entry
+		var e := hud.my_entry()
 		if e == null:
 			return
 		var disp := Retro.display(800)
@@ -1129,11 +1148,11 @@ class RaceInfo extends Control:
 		var title := "PIT STOP..." if e.in_pit_stop else "BOXES · LIMITE 80 KM/H"
 		draw_string(Retro.display(800), Vector2(0, r.position.y + 22), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14,
 			Retro.c("warn"))
-		var labels := ["1 MACIO", "2 MÉDIO", "3 DURO"]
+		var labels := ["8 MACIO", "9 MÉDIO", "0 DURO"] if hud.secondary else ["1 MACIO", "2 MÉDIO", "3 DURO"]
 		var font := Retro.display(700)
 		var x := 34.0
 		for k in 3:
-			var sel := k == m.pit_compound
+			var sel := k == e.pit_compound
 			var c: Color = Retro.ctx(CarConfig.COMPOUND_COLORS[k])
 			var chip := Rect2(x, r.position.y + 32, 120, 24)
 			if sel:
@@ -1169,7 +1188,7 @@ class FlagPanel extends Control:
 	func _process(delta: float) -> void:
 		_t += delta
 		var m := hud.manager
-		var info: Array = m.control.instruction_for(m.player_entry) if m.control and m.player_entry else []
+		var info: Array = m.control.instruction_for(hud.my_entry()) if m.control and hud.my_entry() else []
 		if not info.is_empty() or not _info.is_empty():
 			queue_redraw()
 		_info = info
@@ -1213,6 +1232,8 @@ class SpectatorBar extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
+		if hud.spectator == null:
+			return
 		var lines := hud.spectator.status_text()
 		var r := Rect2(Vector2.ZERO, size)
 		draw_rect(r, Color(Retro.c("bg"), 0.7))

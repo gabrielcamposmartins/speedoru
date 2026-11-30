@@ -59,6 +59,20 @@ const QUALI_FREE_MINUTES := 10
 static var return_to := ""
 
 
+## Tela dividida: jogadores neste computador (1 = solo, 2 = tela dividida; só offline, em corrida).
+static var local_players := 1
+## Controle de cada jogador local (índice em LocalInput.SCHEMES: teclado WASD, teclado setas,
+## controle 1, controle 2).
+static var local_devices: Array[int] = [0, 2]
+## Cena que divide a tela e põe a pista dentro da primeira metade (scripts/race/split_screen.gd).
+const SPLIT_SCENE := "res://scenes/race/split_race.tscn"
+
+
+## Cena a carregar para correr com as opções atuais (a da pista ou a da tela dividida).
+static func race_scene() -> String:
+	return SPLIT_SCENE if local_players > 1 and mode == Mode.RACE else track_scene(track)
+
+
 static func track_index(id: String) -> int:
 	for i in TRACKS.size():
 		if TRACKS[i]["id"] == id:

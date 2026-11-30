@@ -6,8 +6,9 @@ extends SceneTree
 ## cristal, subida do aqueduto, o Portão de Poseidon (fora d'água), a passagem pela linha d'água, o
 ## mergulho, as duas chicanes e o tridente gigante, o abismo, as cachoeiras largas e os aquedutos
 ## sobre a pista, as pontes e fachadas nas paredes do cânion, as relíquias, um recife, o kelp, um
-## cardume, as águas-vivas, cada bicho, o polvo e as baleias de perto, a barreira de vidro de perto e
-## vistas do alto.
+## cardume, as águas-vivas, cada bicho, o polvo e as baleias de perto, a barreira de vidro de perto, os
+## colossos (da pista e de fora), um bicho passando por cima do tubo, o tubarão-baleia, um cardume em
+## redemoinho, as setas de luz, um painel BOOST e vistas do alto.
 ## O 4º argumento (nomes separados por vírgula) captura só esses.
 
 var scene: Node3D
@@ -504,6 +505,43 @@ func _run() -> void:
 	var bi := p.index_at(3800.0)
 	var bf := p.frame_at(3790.0, p.half_width(bi, 1) - 1.0, 1.1)
 	await _shot("barreira_vidro", _look(bf.origin, p.frame_at(3810.0, p.half_width(bi, 1) + 3.0, 0.9).origin), 60.0)
+	# Os colossos junto do tubo, de dentro dele (da pista, chegando) e de fora
+	var colossi: PackedVector3Array = track.get_node("Generated/Ruins").get_meta("colossi", PackedVector3Array())
+	for k in colossi.size():
+		var cp := colossi[k]
+		var cpr := p.project(cp, true, false)
+		var road := p.position_at(cpr.x)
+		await _shot("colosso%d" % k, _look(p.frame_at(cpr.x - 70.0, 0.0, 2.4).origin, Vector3(cp.x, road.y + 8.0, cp.z)), 70.0)
+		var out := cp - road
+		out.y = 0.0
+		await _shot("colosso_fora%d" % k, _look(road + out.normalized() * (out.length() + 55.0) + Vector3.UP * 10.0 + p.tangents[p.index_at(cpr.x)] * 25.0,
+			Vector3(cp.x, road.y + 2.0, cp.z)), 70.0)
+	# Um bicho passando por cima do tubo (de dentro, olhando para cima e para a frente), um tubarão-baleia
+	# de perto, um cardume em redemoinho e as setas de luz no piso
+	var sea_animals := track.get_node("Generated/SeaLife")
+	var over := 0
+	for node in sea_animals.get_children():
+		if node.has_meta("over_tube") and over < 3:
+			var over_at: Vector3 = (node as Node3D).global_position
+			var apr := p.project(over_at, true, false)
+			await _shot("sobre_tubo%d" % over, _look(p.frame_at(apr.x - 22.0, 0.0, 1.6).origin, over_at), 75.0)
+			over += 1
+	var sharks := sea_animals.find_children("WhaleShark*", "Node3D", false, false)
+	if not sharks.is_empty():
+		var sp := (sharks[0] as Node3D).global_position
+		await _shot("tubarao_baleia", _look(sp + Vector3(13.0, -3.0, 9.0), sp), 60.0)
+	var vortices: PackedVector3Array = sea_animals.get_meta("vortices", PackedVector3Array())
+	if not vortices.is_empty():
+		var vp := vortices[0]
+		var vpr := p.project(vp, true, false)
+		await _shot("redemoinho", _look(p.frame_at(vpr.x - 30.0, signf(vpr.y) * 3.0, 2.2).origin, vp), 70.0)
+		await _shot("redemoinho_perto", _look(vp + Vector3(20.0, 2.0, 14.0), vp), 65.0)
+	var chevrons: PackedFloat32Array = track.get_node("Generated").get_meta("chevrons", PackedFloat32Array())
+	if not chevrons.is_empty():
+		await _shot("setas", _at_track(chevrons[1 % chevrons.size()] - 14.0, 0.0, 2.6, 0.0, 20.0, 0.0, 0.0), 70.0)
+	var boost: PackedFloat32Array = track.get_node("Generated/SeaTube").get_meta("boost_signs", PackedFloat32Array())
+	if not boost.is_empty():
+		await _shot("boost", _at_track(boost[0] - 42.0, 0.0, 2.2, 0.0, 42.0, 0.0, 5.0), 70.0)
 	# Do alto
 	var bounds := p.bounds()
 	var c := Vector3(bounds.get_center().x, 10.0, bounds.get_center().y)

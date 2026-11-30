@@ -352,6 +352,54 @@ func _run() -> void:
 		if float(w[p.index_at(pr.x)]) < 0.5:
 			open_n += 1
 	_check(big >= 15 and open_n >= big * 0.7, "bichos grandes nos trechos abertos (%d de %d)" % [open_n, big])
+	# Piso de placas hexagonais com as setas de luz nas retas e os painéis BOOST pendurados dentro do tubo
+	var road_mat := (gen.get_node("Road").get_child(0) as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial
+	var chevron_s: PackedFloat32Array = gen.get_meta("chevrons", PackedFloat32Array())
+	var chevrons_ok := chevron_s.size() >= 8
+	for cs in chevron_s:
+		chevrons_ok = chevrons_ok and absf(p.curvature[p.index_at(cs)]) < 1.0 / 300.0
+	_check(road_mat != null and road_mat.shader.resource_path.ends_with("track_surface_hex.gdshader") and chevrons_ok,
+		"piso hexagonal e setas de luz nas retas (%d)" % chevron_s.size())
+	var boost_signs: PackedFloat32Array = gen.get_node("SeaTube").get_meta("boost_signs", PackedFloat32Array())
+	var signs_ok := boost_signs.size() >= 2 and gen.get_node("SeaTube").get_node_or_null("BoostSigns") != null
+	for ss in boost_signs:
+		var si := p.index_at(ss)
+		signs_ok = signs_ok and (SeaTube.covers(track, si) or track.in_tunnel(si)) and SeaTube.BOOST_HEIGHT - SeaTube.BOOST_SIZE.y * 0.5 > 5.0
+	_check(signs_ok, "painéis BOOST pendurados sobre a pista, dentro do tubo (%d)" % boost_signs.size())
+	# Halos dourados nas lanternas e nas lâmpadas das nervuras
+	var halo_root := gen.find_child("LanternHalos", true, false)
+	_check(halo_root != null and int(halo_root.get_meta("count", 0)) >= 400, "halos dourados nas lanternas e nas nervuras (%d)" %
+		(halo_root.get_meta("count", 0) if halo_root else 0))
+	# Colossos junto do tubo: fora dele, perto, com a cabeça abaixo da superfície
+	var colossi_at: PackedVector3Array = gen.get_node("Ruins").get_meta("colossi", PackedVector3Array())
+	var colossi_ok := colossi_at.size() >= 4
+	for cp in colossi_at:
+		var cpr := p.project(cp, true, false)
+		var col_i := p.index_at(cpr.x)
+		var col_gap := absf(cpr.y) - SeaTube.clearance(track, col_i, 1 if cpr.y > 0.0 else -1)
+		if SeaTube.blocked(track, cp + Vector3.UP * 20.0, 1.0) or col_gap < 4.0 or col_gap > 40.0 or SeaFloor.claim_top(cp.x, cp.z, 1.0) > water - 1.0:
+			colossi_ok = false
+			print("    colosso em s=%.0f a %.1f m do tubo, topo %.1f" % [cpr.x, col_gap, SeaFloor.claim_top(cp.x, cp.z, 1.0)])
+	_check(colossi_ok, "colossos junto do tubo, fora dele e abaixo da superfície (%d)" % colossi_at.size())
+	# Bichos passando por cima do tubo (fora dele, abaixo da superfície), tubarões-baleia e redemoinhos
+	var sea_animals := gen.get_node("SeaLife")
+	var over_n := 0
+	var over_bad := 0
+	for node in sea_animals.get_children():
+		if node.has_meta("over_tube"):
+			over_n += 1
+			var over_at: Vector3 = (node as Node3D).global_position
+			if SeaTube.inside(track, over_at, 0.5) or over_at.y > water - 1.5 or absf(p.project(over_at, true, false).y) > 8.0:
+				over_bad += 1
+	_check(over_n >= 8 and over_bad == 0 and int(sea_animals.get_meta("over_tube", 0)) == over_n, "bichos passando por cima do tubo (%d, %d fora do lugar)" %
+		[over_n, over_bad])
+	var whale_sharks := sea_animals.find_children("WhaleShark*", "Node3D", false, false).size()
+	_check(whale_sharks >= 2 and ResourceLoader.exists(SeaLife.MODELS + "whale_shark.glb"), "tubarões-baleia (%d)" % whale_sharks)
+	var vortex_at: PackedVector3Array = sea_animals.get_meta("vortices", PackedVector3Array())
+	var vortices_ok := vortex_at.size() >= 2 and sea_animals.get_node_or_null("Vortex0_0") != null
+	for vp in vortex_at:
+		vortices_ok = vortices_ok and not SeaTube.blocked(track, vp, 10.0) and vp.y + SeaLife.VORTEX_HEIGHT * 0.5 < water
+	_check(vortices_ok, "cardumes em redemoinho fora do tubo (%d)" % vortex_at.size())
 	# Barcos perto da pista e a janela do céu do espelho d'água
 	var boats := gen.find_child("Boats", true, false) as SeaBoats
 	var lat_sum := 0.0

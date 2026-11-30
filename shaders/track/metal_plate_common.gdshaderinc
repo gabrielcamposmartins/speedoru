@@ -9,7 +9,8 @@
 //     a cabeça abaulada de cada parafuso; some de longe;
 //   * iluminação realista (sem o degrau do toon), pouco reflexiva, e um pouco de sujeira do
 //     grime_tex.
-// no_outline = true grava rugosidade quase 0 (< 0,02), que o contorno anime (outline_post) não desenha.
+// Sem contorno anime, como todo o cenário: rugosidade quase 0 (0,015; o outline_post não desenha
+// abaixo de 0,02). As linhas escuras do metal são as juntas das placas, desenhadas aqui.
 
 uniform sampler2D grime_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 metal_color : source_color = vec3(0.3, 0.315, 0.35);
@@ -19,7 +20,6 @@ uniform float bolt_inset = 0.14;
 uniform float bolt_radius = 0.045;
 uniform float bump_strength = 1.0;
 uniform float grime_strength : hint_range(0.0, 1.0) = 0.22;
-uniform bool no_outline = false;
 
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -112,6 +112,6 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 	METALLIC = 0.08;
-	SPECULAR = no_outline ? 0.18 : 0.32;
-	ROUGHNESS = no_outline ? 0.015 : 0.55;
+	SPECULAR = 0.18;
+	ROUGHNESS = 0.015;
 }

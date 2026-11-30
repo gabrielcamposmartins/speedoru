@@ -30,22 +30,33 @@ const HAZARD_WIDTH := 0.9
 const DECK_FLOOR_TOP := 0.08
 const DECK_FLOOR_THICK := 1.0
 const LINE_WIDTH := 0.25
-## Pista no fundo do mar: asfalto azul-ardósia escuro, zebras ciano e brancas, faixa de lajes de
-## pedra até a barreira e um friso de LED ciano logo dentro de cada linha branca (com o pulso
-## correndo, sky_glow.gdshader).
-const SEA_ASPHALT := Color(0.1, 0.12, 0.15)
-const SEA_PIT_ASPHALT := Color(0.15, 0.17, 0.2)
+## Pista no fundo do mar: piso de placas hexagonais de vidro azul-escuro com as juntas acesas
+## (track_surface_hex.gdshader), zebras ciano e brancas, faixa de lajes de pedra até a barreira, um
+## friso de LED ciano largo logo dentro de cada linha branca (com o pulso correndo, sky_glow.gdshader)
+## e as setas de luz nas retas (_paint_chevrons).
+## Las Vegas: asfalto novo, quase preto (à noite reflete o neon: track_surface_neon.gdshader).
+const NEON_ASPHALT := Color(0.105, 0.108, 0.125)
+const NEON_PIT_ASPHALT := Color(0.15, 0.154, 0.175)
+const SEA_ASPHALT := Color(0.045, 0.075, 0.115)
+const SEA_PIT_ASPHALT := Color(0.08, 0.115, 0.16)
 const SEA_KERB := Color(0.1, 0.78, 0.92)
 const SEA_VERGE := Color(0.62, 0.62, 0.6)
 const SEA_LED := Color(0.25, 0.95, 1.0)
-const SEA_LED_WIDTH := 0.16
+const SEA_LED_WIDTH := 0.32
 const SEA_LED_INSET := 0.2
+## Setas de luz nas retas: de quanto em quanto (m), a curvatura máxima do trecho e o tamanho do painel.
+const SEA_CHEVRON_EVERY := 170.0
+const SEA_CHEVRON_SIZE := Vector2(5.2, 9.5)
 ## Pista fofa nas nuvens: asfalto rosa envernizado com corações brancos pintados, zebras de arco-íris,
 ## faixa creme até a barreira com as listras de arco-íris no pé dela e estrelas acesas no piso na
 ## saída das curvas lentas.
-const CLOUD_ASPHALT := Color(0.84, 0.3, 0.54)
-const CLOUD_PIT_ASPHALT := Color(0.88, 0.48, 0.68)
-const CLOUD_VERGE := Color(1.0, 0.78, 0.88)
+const CLOUD_ASPHALT := Color(0.97, 0.57, 0.75)
+const CLOUD_PIT_ASPHALT := Color(0.98, 0.69, 0.83)
+const CLOUD_VERGE := Color(1.0, 0.86, 0.93)
+## Juntas do piso de placas (um tom mais escuro que o asfalto): uma atravessada a cada CLOUD_TILE m
+## e duas ao longo da pista.
+const CLOUD_JOINT := Color(0.9, 0.46, 0.67)
+const CLOUD_TILE := 6.0
 ## Largura de cada listra de arco-íris no pé da barreira.
 const CLOUD_BAND := 0.2
 ## Corações pintados no asfalto: intervalo (m) nas retas e curvas abertas.
@@ -75,6 +86,9 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 		asphalt = CLOUD_ASPHALT
 		pit_asphalt = CLOUD_PIT_ASPHALT
 		_kerb_colors = CloudLook.RAINBOW
+	elif TrackMaterials.neon:
+		asphalt = NEON_ASPHALT
+		pit_asphalt = NEON_PIT_ASPHALT
 	for i in n:
 		var j := (i + 1) % n
 		var hl_i := p.width_left[i]
@@ -135,9 +149,12 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	_paint_start(track, paint)
 	_paint_pit(track, paint)
 	var stars := MeshBuilder.new()
+	if sea:
+		parent.set_meta("chevrons", _paint_chevrons(track, leds))
 	if clouds:
+		_paint_tiles(track, paint)
 		_paint_hearts(track, paint)
-		_paint_stars(track, paint, stars)
+		parent.set_meta("star_pads", _paint_stars(track, paint, stars))
 
 	_add_surface(parent, "Road", road, TrackMaterials.surface("asphalt"), TrackSurface.Type.ASPHALT)
 	_add_surface(parent, "Kerbs", kerbs, TrackMaterials.surface("kerb"), TrackSurface.Type.KERB)
@@ -145,10 +162,10 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	# Pista no céu: a faixa entre a pista e a barreira (e a área de escape) é chão de placas de metal
 	var runoff_mat := TrackMaterials.surface("asphalt")
 	if track.layout.sky:
-		runoff_mat = TrackMaterials.metal_plate("runoff", false, true)
+		runoff_mat = TrackMaterials.metal_plate("runoff")
 	elif sea:
 		# Fundo do mar: lajes de pedra (juntas a cada 1,5 m)
-		runoff_mat = TrackMaterials.sea_stone("runoff", false, {"no_outline": true, "panel_size": 1.5,
+		runoff_mat = TrackMaterials.sea_stone("runoff", false, {"panel_size": 1.5,
 			"grime_strength": 0.3, "moss_amount": 0.25, "coral_amount": 0.03})
 	_add_surface(parent, "Runoff", runoff, runoff_mat, TrackSurface.Type.RUNOFF)
 	# Pista no céu, no fundo do mar e nas nuvens: não há chão de colisão embaixo dos pisos
@@ -168,7 +185,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	if not stars.is_empty():
 		var star_mi := MeshInstance3D.new()
 		star_mi.name = "StarPads"
-		star_mi.mesh = stars.commit(null, CloudLook.glow(1.3, 2.6, 0.5))
+		star_mi.mesh = stars.commit(null, CloudLook.glow(1.15, 2.6, 0.5))
 		star_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(star_mi)
 
@@ -277,6 +294,27 @@ static func _cloud_verge(mb: MeshBuilder, p: TrackPath, i: int, j: int, side: in
 			CloudLook.RAINBOW[bands - 1 - k])
 
 
+## Piso de placas envernizadas (pista fofa nas nuvens): juntas finas um tom mais escuro, uma atravessada
+## a cada CLOUD_TILE m e duas ao longo da pista (a um terço da largura de cada lado).
+static func _paint_tiles(track: RaceTrack, mb: MeshBuilder) -> void:
+	var p := track.path
+	var n := p.size()
+	var y := ROAD_Y + 0.003
+	var every := maxi(int(round(CLOUD_TILE / p.spacing)), 1)
+	for i in n:
+		var j := (i + 1) % n
+		for side: float in [-1.0, 1.0]:
+			var a_i := side * (p.width_left[i] if side > 0.0 else p.width_right[i]) * 0.34
+			var a_j := side * (p.width_left[j] if side > 0.0 else p.width_right[j]) * 0.34
+			_strip(mb, p, i, j, a_i - 0.03, a_j - 0.03, a_i + 0.03, a_j + 0.03, y, CLOUD_JOINT)
+		if i % every == 0:
+			var l := p.width_left[i] - LINE_WIDTH
+			var r := p.width_right[i] - LINE_WIDTH
+			var o := p.points[i] + Vector3.UP * y
+			var t := p.tangents[i] * 0.035
+			mb.quad(o - p.lefts[i] * r - t, o + p.lefts[i] * l - t, o + p.lefts[i] * l + t, o - p.lefts[i] * r + t, CLOUD_JOINT, Vector3.UP)
+
+
 ## Corações brancos pintados no asfalto rosa (pista fofa nas nuvens): um grande vazado no meio da
 ## pista a cada HEART_SPACING m nas retas e curvas abertas, e um par de pequenos cheios nas faixas a
 ## cada dois. Fora do grid e dos trechos com zebra.
@@ -295,20 +333,25 @@ static func _paint_hearts(track: RaceTrack, mb: MeshBuilder) -> void:
 		# (x para a direita, y para a frente: os lóbulos para a frente, a ponta para quem vem)
 		var f := p.frame_at(s, 0.0, PAINT_Y + 0.002)
 		var xf := Transform3D(Basis(-f.basis.x, f.basis.y, -f.basis.z), f.origin)
-		CloudLook.outline(mb, big, xf, 0.32, LINE, Vector3.UP)
+		CloudLook.outline(mb, big, xf, 0.36, LINE, Vector3.UP)
 		if k % 2 == 0:
 			for lat: float in [-3.6, 3.6]:
 				var g := p.frame_at(s + 9.0, lat, PAINT_Y + 0.002)
-				CloudLook.fill(mb, small, Transform3D(Basis(-g.basis.x, g.basis.y, -g.basis.z), g.origin), Color(1.0, 0.86, 0.93), Vector3.UP)
+				CloudLook.fill(mb, small, Transform3D(Basis(-g.basis.x, g.basis.y, -g.basis.z), g.origin), Color(1.0, 0.9, 0.95), Vector3.UP)
 
 
-## Estrelas acesas no piso (pista fofa nas nuvens): três em fila na saída de cada curva lenta (raio
-## menor que 60 m), com o contorno branco pintado em volta.
-static func _paint_stars(track: RaceTrack, paint: MeshBuilder, glow: MeshBuilder) -> void:
+## Estrelas de arrancada acesas no piso (pista fofa nas nuvens), na saída de cada curva lenta (raio
+## menor que 60 m): uma estrela grande com o contorno branco e uma moldura cor-de-rosa, o rastro das
+## seis cores do arco-íris chegando nela por trás e duas estrelas menores à frente. Devolve os s.
+static func _paint_stars(track: RaceTrack, paint: MeshBuilder, glow: MeshBuilder) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
 	var p := track.path
 	var n := p.size()
 	var shape := CloudLook.star(1.25, 0.5)
 	var rim := CloudLook.star(1.55, 0.5)
+	var big := CloudLook.star(2.3, 0.52)
+	var big_rim := CloudLook.star(2.75, 0.54)
+	var big_frame := CloudLook.star(3.15, 0.56)
 	var i := 0
 	while i < n:
 		if absf(p.curvature[i]) > 1.0 / 60.0:
@@ -317,12 +360,104 @@ static func _paint_stars(track: RaceTrack, paint: MeshBuilder, glow: MeshBuilder
 			var s0 := p.s_at(i) + STAR_AFTER
 			var grid := track.layout.grid_slots * track.layout.grid_spacing
 			if not track.in_tunnel(p.index_at(s0)) and not track.in_span(s0, -grid - 30.0, 30.0):
-				for k in 3:
-					var f := p.frame_at(s0 + k * 6.0, 0.0, PAINT_Y + 0.004)
+				out.append(s0)
+				var bands: int = CloudLook.RAINBOW.size()
+				# Rastro: as seis faixas abrindo de trás para a estrela (UV.x = s, para o pulso)
+				for b in bands:
+					var steps := 6
+					for q in steps:
+						var t0 := float(q) / steps
+						var t1 := float(q + 1) / steps
+						var fa := p.frame_at(s0 - 13.0 + t0 * 11.5, 0.0, PAINT_Y + 0.004)
+						var fb := p.frame_at(s0 - 13.0 + t1 * 11.5, 0.0, PAINT_Y + 0.004)
+						var wa := lerpf(0.1, 0.42, t0)
+						var wb := lerpf(0.1, 0.42, t1)
+						var la := (b - bands * 0.5) * wa
+						var lb := (b - bands * 0.5) * wb
+						var col: Color = CloudLook.RAINBOW[b].srgb_to_linear() * lerpf(0.5, 1.0, t0)
+						glow.quad(fa.origin + fa.basis.x * la, fa.origin + fa.basis.x * (la + wa), fb.origin + fb.basis.x * (lb + wb),
+							fb.origin + fb.basis.x * lb, col, Vector3.UP)
+				var fbig := p.frame_at(s0, 0.0, PAINT_Y + 0.004)
+				var xbig := Transform3D(Basis(-fbig.basis.x, fbig.basis.y, -fbig.basis.z), fbig.origin)
+				CloudLook.fill(paint, big_frame, xbig, Color(1.0, 0.45, 0.7), Vector3.UP)
+				CloudLook.fill(paint, big_rim, Transform3D(xbig.basis, xbig.origin + Vector3.UP * 0.002), LINE, Vector3.UP)
+				CloudLook.fill(glow, big, Transform3D(xbig.basis, xbig.origin + Vector3.UP * 0.005), Color(1.0, 0.8, 0.22), Vector3.UP)
+				CloudLook.fill(glow, CloudLook.star(1.1, 0.52), Transform3D(xbig.basis, xbig.origin + Vector3.UP * 0.008), Color(1.0, 0.95, 0.7), Vector3.UP)
+				for k in 2:
+					var f := p.frame_at(s0 + 7.0 + k * 5.5, 0.0, PAINT_Y + 0.004)
 					var xf := Transform3D(Basis(-f.basis.x, f.basis.y, -f.basis.z), f.origin)
 					CloudLook.fill(paint, rim, xf, LINE, Vector3.UP)
-					CloudLook.fill(glow, shape, Transform3D(xf.basis, xf.origin + Vector3.UP * 0.003), CloudLook.BUTTER * 1.3, Vector3.UP)
+					CloudLook.fill(glow, shape, Transform3D(xf.basis, xf.origin + Vector3.UP * 0.003), Color(1.0, 0.8, 0.22), Vector3.UP)
 		i += 1
+	return out
+
+
+## Setas de luz no piso (fundo do mar): nas retas, a cada SEA_CHEVRON_EVERY m, um painel com a moldura
+## fina e três setas em "V" apontando para a frente, acesas em ciano com o pulso correndo (UV.x = s,
+## no material dos frisos de LED). Fora do grid e de onde há zebra. Devolve os s dos painéis.
+static func _paint_chevrons(track: RaceTrack, mb: MeshBuilder) -> PackedFloat32Array:
+	var p := track.path
+	var out := PackedFloat32Array()
+	var grid := track.layout.grid_slots * track.layout.grid_spacing
+	var n := int(p.length / SEA_CHEVRON_EVERY)
+	var w := SEA_CHEVRON_SIZE.x * 0.5
+	var l := SEA_CHEVRON_SIZE.y
+	for k in n:
+		var s := (k + 0.5) * p.length / n
+		var ok := not track.in_span(s, -grid - 40.0, 50.0)
+		for ds: float in [-25.0, 0.0, 15.0, 35.0]:
+			var i := p.index_at(s + ds)
+			if absf(p.curvature[i]) > 1.0 / 350.0 or track.kerb[0][i] > 0.05 or track.kerb[1][i] > 0.05:
+				ok = false
+		if not ok:
+			continue
+		out.append(s)
+		var y := PAINT_Y + 0.004
+		# Moldura: duas laterais e os dois topos
+		for side: float in [-1.0, 1.0]:
+			_glow_quad(mb, p, s, s + l, side * w, side * w, side * (w - 0.1), side * (w - 0.1), y, SEA_LED * 0.7)
+		for end: float in [0.0, l - 0.1]:
+			_glow_quad(mb, p, s + end, s + end + 0.1, -w, -w, w, w, y, SEA_LED * 0.7)
+		# Três setas: cada braço sai do meio (mais à frente) para a borda (mais atrás)
+		for c in 3:
+			var tip := s + 2.9 + c * 2.7
+			var bright := 0.75 + 0.25 * c
+			for side: float in [-1.0, 1.0]:
+				var steps := 4
+				for q in steps:
+					var t0 := float(q) / steps
+					var t1 := float(q + 1) / steps
+					var x0 := side * (w - 0.7) * t0
+					var x1 := side * (w - 0.7) * t1
+					var back0 := 1.7 * t0
+					var back1 := 1.7 * t1
+					var fa := p.frame_at(tip - back0, x0, y)
+					var fb := p.frame_at(tip - back1, x1, y)
+					var ta := fa.basis.z * 0.95
+					var tb := fb.basis.z * 0.95
+					var sa := p.s_at(p.index_at(tip))
+					mb.quad(fa.origin, fb.origin, fb.origin - tb, fa.origin - ta, SEA_LED * bright, Vector3.UP,
+						Vector2(sa, 0), Vector2(sa, 1), Vector2(sa - 1.0, 1), Vector2(sa - 1.0, 0))
+	return out
+
+
+## Faixa acesa no piso de s0 a s1 (m), entre os deslocamentos laterais (a0 → a1 de um lado, b0 → b1 do outro).
+static func _glow_quad(mb: MeshBuilder, p: TrackPath, s0: float, s1: float, a0: float, a1: float, b0: float, b1: float, y: float,
+		color: Color) -> void:
+	var steps := maxi(int(ceil((s1 - s0) / 2.0)), 1)
+	for q in steps:
+		var t0 := float(q) / steps
+		var t1 := float(q + 1) / steps
+		var f0 := p.frame_at(lerpf(s0, s1, t0), 0.0, y)
+		var f1 := p.frame_at(lerpf(s0, s1, t1), 0.0, y)
+		var la0 := lerpf(a0, a1, t0)
+		var la1 := lerpf(a0, a1, t1)
+		var lb0 := lerpf(b0, b1, t0)
+		var lb1 := lerpf(b0, b1, t1)
+		var u0 := lerpf(s0, s1, t0)
+		var u1 := lerpf(s0, s1, t1)
+		mb.quad(f0.origin + f0.basis.x * la0, f0.origin + f0.basis.x * lb0, f1.origin + f1.basis.x * lb1, f1.origin + f1.basis.x * la1,
+			color, Vector3.UP, Vector2(u0, 0), Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0))
 
 
 ## Friso de LED (fundo do mar) de i até j, entre os deslocamentos laterais a - SEA_LED_WIDTH e a;

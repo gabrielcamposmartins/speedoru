@@ -596,9 +596,10 @@ static func build_buildings(track: RaceTrack, city: TrackCity, parent: Node3D) -
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
 	var modern := city.modern()
+	CityLandmarks.prepare(city)
 	for b in city.data["buildings"]:
-		# Marcos com desenho próprio (CityLandmarks): a Sphere e a Torre Eiffel
-		if str(b.get("lm", "")) in CityLandmarks.KINDS:
+		# Marcos com desenho próprio (CityLandmarks): a Sphere, a Torre Eiffel e os montados em código
+		if CityLandmarks.replaces(b):
 			continue
 		var p: Array = b["p"]
 		var poly := PackedVector2Array()
@@ -642,6 +643,7 @@ static func build_buildings(track: RaceTrack, city: TrackCity, parent: Node3D) -
 		_tunnel_hotel(track, city, hotel, rng)
 		chunks[Vector2i(99999, 99999)] = hotel
 	var mat := _building_material()
+	(mat as ShaderMaterial).set_shader_parameter("vegas", 1.0 if modern else 0.0)
 	for key in chunks:
 		var arr: Arrays = chunks[key]
 		if arr.verts.is_empty():
@@ -1061,9 +1063,14 @@ const TREE_MIX := [[TrackTrees.Species.STONE_PINE, 0.3], [TrackTrees.Species.OAK
 static func build_trees(track: RaceTrack, city: TrackCity, parent: Node3D) -> void:
 	var t: Array = city.data["trees"]
 	var palms: Array[Transform3D] = []
+	var palm_data: Array[Color] = []
 	var by_species := {}  # espécie -> [transforms, dados]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
+	# Tom, fase do vento e matiz de cada palmeira (INSTANCE_CUSTOM do shader das árvores); gerador
+	# à parte para não mexer no sorteio das outras árvores
+	var palm_rng := RandomNumberGenerator.new()
+	palm_rng.seed = 4242
 	for k in range(0, t.size(), 4):
 		var kind := int(t[k + 3])
 		var pos := to_world(t[k], t[k + 1], t[k + 2] - 0.2)
@@ -1073,6 +1080,7 @@ static func build_trees(track: RaceTrack, city: TrackCity, parent: Node3D) -> vo
 		if kind == 1:
 			var s := rng.randf_range(0.8, 1.25)
 			palms.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.15), s)), pos))
+			palm_data.append(Color(palm_rng.randf(), palm_rng.randf(), palm_rng.randf(), 0.0))
 			continue
 		var species := _pick_tree(rng)
 		# Árvores de rua um pouco menores que as do parque de Monza, levemente inclinadas
@@ -1088,13 +1096,11 @@ static func build_trees(track: RaceTrack, city: TrackCity, parent: Node3D) -> vo
 	CityProps.add_trees(parent, "Trees", by_species)
 	if palms.is_empty():
 		return
-	# Palmeiras: folíolos perto, folhas simples (sem sombra) longe; no grupo city_trees para
-	# acompanhar o ambiente (apply_biome)
-	var lods := [[_palm_mesh(DaylightPresets.Biome.SUMMER), null, 0.0, PALM_LOD, true],
-		[_palm_mesh(DaylightPresets.Biome.SUMMER, false), null, PALM_LOD, 0.0, false]]
-	for mmi in CityProps.add_chunked(parent, "Palms", palms, [], lods):
-		mmi.add_to_group("city_trees")
-		mmi.set_meta("detailed", not mmi.name.contains("_lod"))
+	# Palmeiras: folíolos perto, folhas simples (sem sombra) longe. Com o shader das árvores
+	# folhosas, como as outras árvores da cidade: mesma luz toon, sem contorno anime, balançam com o
+	# vento e seguem (pouco, como os pinheiros) a paleta do ambiente
+	var lods := [[_palm_mesh(), null, 0.0, PALM_LOD, true], [_palm_mesh(false), null, PALM_LOD, 0.0, false]]
+	CityProps.add_chunked(parent, "Palms", palms, palm_data, lods)
 
 
 static func _pick_tree(rng: RandomNumberGenerator) -> int:
@@ -1106,29 +1112,15 @@ static func _pick_tree(rng: RandomNumberGenerator) -> int:
 	return TrackTrees.Species.OAK
 
 
-## Palmeiras no tema do ambiente (só puxam um pouco para a cor do tema); chamado pelo RaceTrack
-## quando o ambiente muda. As outras árvores seguem o ambiente pelo shader (globais das folhas).
-static func apply_biome(root: Node, biome: int) -> void:
-	var meshes := {}
-	for mmi in root.get_tree().get_nodes_in_group("city_trees"):
-		if root.is_ancestor_of(mmi):
-			var detailed: bool = mmi.get_meta("detailed", true)
-			if not meshes.has(detailed):
-				meshes[detailed] = _palm_mesh(biome, detailed)
-			(mmi as MultiMeshInstance3D).multimesh.mesh = meshes[detailed]
-
-
-static func _leaf_colors(biome: int) -> Array:
-	var b: Dictionary = DaylightPresets.BIOMES.get(biome, DaylightPresets.BIOMES[DaylightPresets.Biome.SUMMER])
-	return b["leaves"]
-
-
 ## Palmeiras: com folíolos até esta distância (m), versão simples depois.
 const PALM_LOD := 220.0
 
 
 ## Palmeira; `detailed` = falso dá a versão de longe (menos segmentos, folíolos maiores).
-static func _palm_mesh(biome := 0, detailed := true) -> ArrayMesh:
+## Para o shader das árvores (tree_leafy.gdshader): o que é verde (g > r) é folha, o resto é casca;
+## o verde puxado para o azul (b/r > 1,3) entra na paleta dos pinheiros, que quase não muda de cor
+## com o ambiente (palmeira não fica cor-de-rosa na sakura).
+static func _palm_mesh(detailed := true) -> ArrayMesh:
 	var mb := MeshBuilder.new()
 	var trunk := Color(0.55, 0.45, 0.33)
 	# Tronco levemente curvo, em anéis
@@ -1139,16 +1131,13 @@ static func _palm_mesh(biome := 0, detailed := true) -> ArrayMesh:
 		var t := float(k + 1) / segs
 		var p := Vector3(0.9 * t * t, height * t, 0.0)
 		var xf := Transform3D(Basis(Vector3.FORWARD, atan2(p.x - prev.x, p.y - prev.y)), prev)
-		mb.posts().cylinder(xf, lerpf(0.32, 0.2, t - 1.0 / segs), lerpf(0.32, 0.2, t), prev.distance_to(p) + 0.05,
+		mb.cylinder(xf, lerpf(0.32, 0.2, t - 1.0 / segs), lerpf(0.32, 0.2, t), prev.distance_to(p) + 0.05,
 			trunk.darkened(0.1 if k % 2 == 0 else 0.0), 6, false)
 		prev = p
 	var crown := prev
 	# Folhas de palmeira de verdade: nervura em arco caindo para fora e folíolos dos dois lados
 	# (dupla face), mais curtos perto da ponta; 12 folhas em duas alturas
-	var leaf := Color(0.3, 0.55, 0.22)
-	if biome != DaylightPresets.Biome.SUMMER:
-		var tint: Color = _leaf_colors(biome)[0]
-		leaf = leaf.lerp(tint, 0.45 if biome != DaylightPresets.Biome.SAKURA else 0.25)
+	var leaf := Color(0.13, 0.3, 0.18)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 515
 	for f in 12:
@@ -1178,10 +1167,10 @@ static func _palm_mesh(biome := 0, detailed := true) -> ArrayMesh:
 				var a0 := p0
 				var a1 := p0.lerp(p1, 0.7 if detailed else 1.0)
 				var tp := a0.lerp(a1, 0.5) + tipv
+				# Uma face só: o material desenha os dois lados
 				mb.tri(a0, a1, tp, c)
-				mb.tri(a1, a0, tp, c.darkened(0.2))
 	mb.blob(crown + Vector3(0, -0.2, 0), Vector3(0.45, 0.5, 0.45), Color(0.45, 0.36, 0.22), 6 if detailed else 4, 3 if detailed else 2)
-	return mb.commit(null, TrackMaterials.structure())
+	return mb.commit(null, TrackLeaves.leafy_material())
 
 
 # ---------------------------------------------------------------------------

@@ -10,6 +10,10 @@ extends CanvasLayer
 
 var car: F1Car
 var camera: RaceCamera
+## Tela dividida: o gerente da corrida e a entrada deste jogador (o HUD fica dentro da metade dele,
+## fora da cena da pista; sem isso procura o RaceManager ao lado e usa o jogador principal).
+var manager: RaceManager
+var entry: RaceEntry
 var cluster: CarCluster
 var status: CarCluster.Status
 
@@ -25,8 +29,10 @@ const MARGIN := 24.0
 
 
 func _ready() -> void:
-	car = get_node_or_null(car_path) as F1Car
-	camera = get_node_or_null(camera_path) as RaceCamera
+	if car == null:
+		car = get_node_or_null(car_path) as F1Car
+	if camera == null:
+		camera = get_node_or_null(camera_path) as RaceCamera
 	_style()
 	Retro.events.changed.connect(_style)
 	if camera:
@@ -98,8 +104,8 @@ func _process(_delta: float) -> void:
 	if car == null:
 		return
 	# Aviso grande piscando no centro: devolver a posição ganha de forma irregular
-	var rm := get_parent().get_node_or_null("RaceManager") as RaceManager
-	var gb := rm.player_give_back() if rm else {}
+	var rm := manager if manager else get_parent().get_node_or_null("RaceManager") as RaceManager
+	var gb := rm.give_back_for(entry) if rm else {}
 	handling_label.visible = not gb.is_empty()
 	if not gb.is_empty():
 		handling_label.text = "DEVOLVA A POSIÇÃO PARA %s!
@@ -134,7 +140,7 @@ arraste o mouse para girar · roda = zoom · O sai"
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_garage"):
 		# Na corrida o carro não muda: a garagem (Tab) só existe no treino livre
-		var rm := get_parent().get_node_or_null("RaceManager") as RaceManager
+		var rm := manager if manager else get_parent().get_node_or_null("RaceManager") as RaceManager
 		if rm and rm.state != RaceManager.State.PRACTICE:
 			return
 		garage.visible = not garage.visible

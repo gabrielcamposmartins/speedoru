@@ -186,7 +186,9 @@ static func _street_lamps(track: RaceTrack, f: TrackFeature, mb: MeshBuilder, la
 			_sea_lamp(track, i, base, to_track, mb, lamps, parent)
 			continue
 		if track.layout.clouds:
-			if not _under_crossing(track, i):
+			if _under_crossing(track, i):
+				_cloud_low_lamp(track, i, base, to_track, mb, lamps, parent)
+			else:
 				_cloud_lamp(track, i, base, to_track, mb, lamps, parent)
 			continue
 		var height := 9.0
@@ -275,6 +277,21 @@ static func _cloud_lamp(track: RaceTrack, i: int, base: Vector3, to_track: Vecto
 	var face := Basis(p.lefts[i], Vector3.UP, -p.tangents[i]).orthonormalized()
 	CloudLook.slab(lamps, CloudLook.star(0.42, 0.48), Transform3D(face, tip + Vector3.DOWN * 0.3), 0.16, CloudLook.BUTTER)
 	night_light(parent, tip + Vector3.DOWN * 0.5, p.points[i] + to_track * 0.5 + Vector3.UP * 0.1, 7.0, 68.0)
+
+
+## Debaixo de um cruzamento a bengala alta não cabe: uma estrela baixa numa haste, com a mesma luz
+## (mais aberta, por estar perto do chão), para a pista não ficar com um trecho escuro à noite no
+## meio de uma volta toda iluminada.
+static func _cloud_low_lamp(track: RaceTrack, i: int, base: Vector3, to_track: Vector3, mb: MeshBuilder, lamps: MeshBuilder,
+		parent: Node3D) -> void:
+	var p := track.path
+	var height := 2.2
+	mb.posts().cylinder(Transform3D(Basis(), base), 0.3, 0.24, 0.25, CloudLook.CREAM, 10)
+	mb.posts().cylinder(Transform3D(Basis(), base + Vector3.UP * 0.25), 0.07, 0.05, height - 0.25, CloudLook.HOT_PINK, 8, false)
+	var top := base + Vector3.UP * (height + 0.35)
+	var face := Basis(p.lefts[i], Vector3.UP, -p.tangents[i]).orthonormalized()
+	CloudLook.slab(lamps, CloudLook.star(0.42, 0.48), Transform3D(face, top), 0.16, CloudLook.BUTTER)
+	night_light(parent, top + to_track * 0.6, p.points[i] + to_track * 0.5 + Vector3.UP * 0.1, 3.2, 78.0)
 
 
 ## Amostra do trecho de baixo de um cruzamento, debaixo da pista de cima (postes altos ali furariam

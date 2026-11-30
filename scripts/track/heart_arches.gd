@@ -1,12 +1,13 @@
 class_name HeartArches
 extends RefCounted
 ## Arcos sobre a pista fofa nas nuvens (Rainbow Raceway):
-##   * o Arco do Coração na largada (TrackFeature START_GANTRY): arco fofo cor-de-rosa sobre a pista e
-##     a pista dos boxes, com as faixas do arco-íris por dentro, o coração (moldura branca, miolo rosa
-##     aceso) no topo, estrelas amarelas, colunas de nuvem nos pés e a faixa xadrez que segura as luzes
-##     de largada (TrackProps só põe as luzes, na altura START_BEAM);
-##   * arcos de arco-íris sólidos atravessando a pista (RAINBOWS), com os pés em nuvens fofas atrás
-##     das barreiras;
+##   * o Arco do Coração na largada (TrackFeature START_GANTRY): um tubo grosso de pelúcia cor-de-rosa
+##     com manchas pastel (fleece.gdshader) sobre a pista e a pista dos boxes, as seis faixas largas do
+##     arco-íris por dentro, no topo a almofada branca felpuda com o coração cor-de-rosa brilhante e o
+##     miolo aceso, estrelas amarelas estufadas nos ombros, montes de nuvem nos pés e a faixa xadrez
+##     lilás e branca que segura as luzes de largada (TrackProps só põe as luzes, na altura START_BEAM);
+##   * arcos de arco-íris translúcidos e animados atravessando a pista (RAINBOWS; rainbow_glass.gdshader,
+##     um nó "Rainbow<n>" cada), com os pés em nuvens fofas atrás das barreiras;
 ##   * portais de pirulitos gigantes com bandeirolas pastel cruzando por cima da pista (GARLANDS).
 ## Nada tem colisão (o carro passa por baixo de tudo).
 
@@ -24,18 +25,20 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	var mb := MeshBuilder.new()
 	var glow := MeshBuilder.new()
 	var cloth := MeshBuilder.new()
+	var fleece := MeshBuilder.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6060
 	var count := 0
 	for f in track.layout.features:
 		if f and f.kind == TrackFeature.Kind.START_GANTRY:
-			_start_arch(track, mb, glow, f.s_start, rng)
+			root.set_meta("start_feet", _start_arch(track, mb, fleece, glow, f.s_start, rng))
+			root.set_meta("start_s", f.s_start)
 			count += 1
 	var rainbows := 0
 	for s: float in RAINBOWS:
 		if _blocked(track, s):
 			continue
-		_rainbow(track, mb, s, rng)
+		_rainbow(track, root, mb, s, rng, rainbows)
 		rainbows += 1
 	var garlands := 0
 	for s: float in GARLANDS:
@@ -46,11 +49,13 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	# Ponte do Arco-Íris: um arco-íris sobre a pista de baixo, logo debaixo da de cima
 	var bridges := 0
 	for c in track.path.crossings:
-		_bridge_rainbow(track, mb, c, rng)
+		_bridge_rainbow(track, root, mb, c, rng, bridges)
 		bridges += 1
 	var mesh := mb.commit(null, CandyDecor.material())
 	TrackFlags.commit_to(cloth, mesh)
 	CloudLook.add_mesh(root, "Arches", mesh)
+	if not fleece.is_empty():
+		CloudLook.add_mesh(root, "ArchFleece", fleece.commit(null, CloudLook.fleece_material(0.9, 0.08)))
 	if not glow.is_empty():
 		CloudLook.add_mesh(root, "ArchLights", glow.commit(null, CloudLook.glow(1.4, 3.0)))
 	root.set_meta("start", count)
@@ -90,67 +95,92 @@ static func _feet(track: RaceTrack, s: float) -> Vector2:
 # ---------------------------------------------------------------------------
 # Arco do Coração (largada)
 # ---------------------------------------------------------------------------
-static func _start_arch(track: RaceTrack, mb: MeshBuilder, glow: MeshBuilder, s: float, rng: RandomNumberGenerator) -> void:
+## Raio do tubo de pelúcia do arco e a altura da linha do meio dele sobre a pista.
+const START_TUBE := 3.3
+const START_HEIGHT := 19.5
+
+
+## Monta o arco e devolve os dois pés dele (para os ursinhos que ficam ao lado: PlushFriends).
+static func _start_arch(track: RaceTrack, mb: MeshBuilder, fleece: MeshBuilder, glow: MeshBuilder, s: float, rng: RandomNumberGenerator) -> Array:
 	var p := track.path
 	var feet := _feet(track, s)
 	var f := p.frame_at(s)
 	var left := f.basis.x
 	var center := f.origin + left * (feet.x + feet.y) * 0.5
-	var a := (feet.x - feet.y) * 0.5 + 1.5
-	var height := 19.0
+	var a := (feet.x - feet.y) * 0.5 + START_TUBE * 0.6
+	var height := START_HEIGHT
+	var tube := START_TUBE
 	# Plano do arco: X = esquerda da pista, Y = cima, Z = sentido da pista (horizontal)
 	var fwd := Vector3(f.basis.z.x, 0.0, f.basis.z.z).normalized()
 	var xf := Transform3D(Basis(left, Vector3.UP, fwd), center)
-	# Arco fofo: bolinhas cor-de-rosa grandes ao longo da meia-elipse (algumas mais claras)
-	var n := 46
+	# Arco de pelúcia: um tubo grosso na meia-elipse, cor-de-rosa com manchas pastel
+	var centers := PackedVector3Array()
+	centers.append(xf * Vector3(a, -4.0, 0.0))
+	var n := 60
 	for k in n + 1:
 		var t := PI * k / n
-		var pos := Vector3(cos(t) * a, sin(t) * height, 0.0)
-		var rr := rng.randf_range(2.0, 2.6)
-		var col := CloudLook.PINK if k % 3 != 0 else Color(1.0, 0.78, 0.9)
-		mb.blob(xf * pos, Vector3(rr, rr * 0.92, rr * 1.15), col, 12, 8, 0.2)
-		if k % 2 == 0:
-			var off := Vector3(cos(t), sin(t), 0.0) * rng.randf_range(0.8, 1.6) + Vector3(0, 0, rng.randf_range(-1.0, 1.0))
-			mb.blob(xf * (pos + off), Vector3.ONE * rr * 0.65, Color(1.0, 0.86, 0.94), 10, 6, 0.2)
-	# Arco-íris por dentro (as faixas na face de baixo do arco), esticado na mesma elipse
-	CandyDecor.rainbow_arch(mb, xf * Transform3D(Basis(), Vector3(0, 0, 0)), a - 1.6, 0.42, 3.4, 40, height / a)
-	# Colunas de nuvem nos pés
+		centers.append(xf * Vector3(cos(t) * a, sin(t) * height, 0.0))
+	centers.append(xf * Vector3(-a, -4.0, 0.0))
+	var pastel := [Color(1.0, 0.86, 0.94), Color(0.88, 0.8, 1.0), Color(1.0, 0.84, 0.76), Color(0.8, 0.94, 0.9), Color(1.0, 0.92, 0.7)]
+	var tint := func(k: int, q: int) -> Color:
+		var base := Color(1.0, 0.66, 0.82).lerp(Color(1.0, 0.78, 0.9), 0.5 + 0.5 * sin(k * 0.61 + q * 1.3))
+		var blot := sin(k * 0.37 + q * 0.9 + 2.0) * sin(k * 0.83 - q * 0.6)
+		if blot > 0.45:
+			base = base.lerp(pastel[(k / 5 + q) % pastel.size()], smoothstep(0.45, 0.75, blot) * 0.85)
+		return base
+	CloudLook.sweep(fleece, centers, fwd, tube, 1.12, 18, tint, 0.07)
+	# Arco-íris por dentro: as seis faixas largas na face de baixo do arco (maciço: forra a pelúcia)
+	var rr := a - tube * 0.5
+	CandyDecor.rainbow_arch(mb, xf, rr, 0.5, 5.0, 48, (height - tube * 0.5) / rr)
+	# Montes de nuvem nos pés
+	var bases := []
 	for side: float in [-1.0, 1.0]:
-		for q in 4:
-			var pos := Vector3(side * a, -1.0 + q * 1.4, 0.0) + Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6))
-			mb.blob(xf * pos, Vector3.ONE * (3.2 - q * 0.35), Color(1.0, 0.92, 0.97), 12, 8, 0.25)
-	# Coração no topo: moldura branca, miolo rosa e o brilho dentro
-	var heart_xf := xf * Transform3D(Basis(), Vector3(0, height + 1.4, 0))
-	CloudIslands.heart_frame(mb, heart_xf, 9.0, 1.4, 3.0, Color.WHITE, Color(1.0, 0.9, 0.96))
-	CloudLook.slab(mb, CloudLook.heart(6.4), heart_xf, 2.4, CloudLook.HOT_PINK)
+		var foot := Vector3(side * a, 0.0, 0.0)
+		bases.append(xf * foot)
+		for q in 7:
+			var ang := TAU * q / 7.0 + rng.randf_range(-0.3, 0.3)
+			var d := rng.randf_range(2.0, 4.6)
+			var size := rng.randf_range(2.6, 4.2) * (1.0 if q > 0 else 1.3)
+			var pos := foot + Vector3(cos(ang) * d * 0.7, size * 0.35 - 1.0, sin(ang) * d)
+			fleece.blob(xf * pos, Vector3(size, size * 0.85, size), Color(1.0, 0.97, 0.99), 14, 9)
+	# Coração no topo: almofada branca felpuda, o coração cor-de-rosa brilhante e o miolo aceso
+	var heart_xf := xf * Transform3D(Basis(), Vector3(0, height + tube * 0.55, 0))
+	CloudLook.puffy(fleece, CloudLook.heart(13.0, 48), heart_xf, 6.4, Color(1.0, 0.98, 0.99), 8, 0.62)
+	CloudLook.puffy(mb, CloudLook.heart(8.4, 40), heart_xf * Transform3D(Basis(), Vector3(0, -0.2, 0)), 7.6, Color(1.0, 0.36, 0.64), 6, 0.72)
 	for face: float in [1.0, -1.0]:
-		CloudLook.slab(glow, CloudLook.heart(3.6), heart_xf * Transform3D(Basis(Vector3.UP, 0.0 if face > 0 else PI), Vector3(0, 0, face * 1.25)), 0.1,
-			Color(1.0, 0.72, 0.88))
-	# Estrelas amarelas nos dois lados do arco
+		var turn := Basis(Vector3.UP, 0.0 if face > 0 else PI)
+		CloudLook.slab(glow, CloudLook.heart(5.0), heart_xf * Transform3D(turn, Vector3(0, -0.2, face * 4.15)), 0.1, Color(1.0, 0.5, 0.72))
+		CloudLook.slab(glow, CloudLook.heart(2.6), heart_xf * Transform3D(turn, Vector3(0, -0.1, face * 4.25)), 0.1, Color(1.0, 0.86, 0.94))
+	# Estrelas amarelas estufadas nos ombros do arco (frente e verso) e estrelinhas em volta
 	for side: float in [-1.0, 1.0]:
-		var t := PI * (0.5 - side * 0.27)
-		var at := Vector3(cos(t) * a * 0.98, sin(t) * height * 0.98, 0.0)
-		for face: float in [1.0, -1.0]:
-			CloudLook.slab(mb, CloudLook.star(2.2, 0.48), xf * Transform3D(Basis(Vector3.FORWARD, side * 0.2), at + Vector3(0, 0, face * 2.0)), 0.7,
-				CloudLook.BUTTER)
-	# Faixa xadrez (lilás e branca) na altura das luzes, de uma perna à outra
+		for q in 3:
+			var frac: float = [0.26, 0.15, 0.37][q]
+			var size: float = [3.0, 1.5, 1.7][q]
+			var push: float = [0.0, 1.4, -0.9][q]
+			var t := PI * (0.5 - side * frac)
+			var at := Vector3(cos(t) * a, sin(t) * height, 0.0) + Vector3(cos(t), sin(t), 0.0) * push
+			for face: float in [1.0, -1.0]:
+				var sx := xf * Transform3D(Basis(Vector3.BACK, side * 0.25 + q * 0.4), at + Vector3(0, 0, face * tube * 1.08))
+				CloudLook.puffy(mb, CloudLook.star(size, 0.5), sx, size * 0.55, Color(1.0, 0.84, 0.25), 4, 0.6)
+	# Faixa xadrez (lilás e branca) na altura das luzes, de uma perna à outra, com debrum cor-de-rosa
 	var beam_y := TrackProps.START_BEAM
-	var half := a * sqrt(maxf(1.0 - pow((beam_y + 0.9) / height, 2.0), 0.0))
-	var cells := 22
+	var half := (a - tube) * sqrt(maxf(1.0 - pow((beam_y + 1.4) / (height - tube), 2.0), 0.0)) + 0.6
+	var cells := int(half * 2.0 / 1.1)
 	var cell := half * 2.0 / cells
 	for c in cells:
-		for row in 2:
-			var col := Color.WHITE if (c + row) % 2 == 0 else CloudLook.LILAC
+		for row in 3:
+			var col := Color.WHITE if (c + row) % 2 == 0 else Color(0.72, 0.6, 1.0)
 			var cx := -half + (c + 0.5) * cell
-			mb.box(xf * Transform3D(Basis(), Vector3(cx, beam_y + 0.45 + row * 0.9, 0.0)), Vector3(cell, 0.9, 0.5), col)
-	mb.box(xf * Transform3D(Basis(), Vector3(0, beam_y + 0.05, 0)), Vector3(half * 2.0, 0.2, 0.7), CloudLook.CREAM)
-	mb.box(xf * Transform3D(Basis(), Vector3(0, beam_y + 1.9, 0)), Vector3(half * 2.0, 0.2, 0.7), CloudLook.CREAM)
+			mb.box(xf * Transform3D(Basis(), Vector3(cx, beam_y + 0.5 + row * 0.8, 0.0)), Vector3(cell, 0.8, 0.5), col)
+	mb.box(xf * Transform3D(Basis(), Vector3(0, beam_y + 0.02, 0)), Vector3(half * 2.0, 0.22, 0.8), Color(1.0, 0.5, 0.72))
+	mb.box(xf * Transform3D(Basis(), Vector3(0, beam_y + 2.6, 0)), Vector3(half * 2.0, 0.22, 0.8), Color(1.0, 0.5, 0.72))
+	return bases
 
 
 # ---------------------------------------------------------------------------
 # Arcos de arco-íris e portais de pirulito
 # ---------------------------------------------------------------------------
-static func _rainbow(track: RaceTrack, mb: MeshBuilder, s: float, rng: RandomNumberGenerator) -> void:
+static func _rainbow(track: RaceTrack, root: Node3D, mb: MeshBuilder, s: float, rng: RandomNumberGenerator, n: int) -> void:
 	var p := track.path
 	var feet := _feet(track, s)
 	var f := p.frame_at(s)
@@ -162,7 +192,7 @@ static func _rainbow(track: RaceTrack, mb: MeshBuilder, s: float, rng: RandomNum
 	# Esticado para passar alto sobre a pista
 	var stretch := 1.25
 	var xf := Transform3D(Basis(f.basis.x, Vector3.UP, fwd), center + Vector3.DOWN * 1.0)
-	CandyDecor.rainbow_arch(mb, xf, r, band, 1.4, 36, stretch)
+	CandyDecor.add_rainbow(root, "Rainbow%d" % n, xf, r, band, 1.4, 48, stretch, n * 0.37)
 	for side: float in [-1.0, 1.0]:
 		for q in 3:
 			var pos := Vector3(side * (r - band * 3.0) + rng.randf_range(-1.5, 1.5), -0.5 + q * 0.9, rng.randf_range(-1.2, 1.2))
@@ -171,7 +201,7 @@ static func _rainbow(track: RaceTrack, mb: MeshBuilder, s: float, rng: RandomNum
 
 ## Arco-íris sobre a pista de baixo de um cruzamento (c = s de baixo, s de cima), com o topo 3 m abaixo
 ## da pista de cima (a laje e as nuvens dela ficam por cima).
-static func _bridge_rainbow(track: RaceTrack, mb: MeshBuilder, c: Vector3, rng: RandomNumberGenerator) -> void:
+static func _bridge_rainbow(track: RaceTrack, root: Node3D, mb: MeshBuilder, c: Vector3, rng: RandomNumberGenerator, n: int) -> void:
 	var p := track.path
 	var gap := p.height_at(c.y) - p.height_at(c.x)
 	var feet := _feet(track, c.x)
@@ -181,7 +211,7 @@ static func _bridge_rainbow(track: RaceTrack, mb: MeshBuilder, c: Vector3, rng: 
 	var r := (feet.x - feet.y) * 0.5 + band * 6.0
 	var top := maxf(gap - CloudDeck.DEPTH - 3.0, CLEARANCE + band * 6.0)
 	var xf := Transform3D(Basis(f.basis.x, Vector3.UP, fwd), f.origin + f.basis.x * (feet.x + feet.y) * 0.5 + Vector3.DOWN * 1.0)
-	CandyDecor.rainbow_arch(mb, xf, r, band, 1.6, 40, (top + 1.0) / r)
+	CandyDecor.add_rainbow(root, "BridgeRainbow%d" % n, xf, r, band, 1.6, 48, (top + 1.0) / r, 0.61 + n * 0.3)
 	for side: float in [-1.0, 1.0]:
 		for q in 3:
 			var pos := Vector3(side * (r - band * 3.0) + rng.randf_range(-1.5, 1.5), -0.5 + q * 0.9, rng.randf_range(-1.2, 1.2))

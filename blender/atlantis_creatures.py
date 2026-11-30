@@ -1,4 +1,4 @@
-"""Bichos da Atlantis Abyss (polvo, baleia, raia-manta, tubarão, golfinho, tartaruga), em unidades
+"""Bichos da Atlantis Abyss (polvo, baleia, raia-manta, tubarão, tubarão-baleia, golfinho, tartaruga), em unidades
 da peça: frente para -Y, z para cima, centrados na origem (caixa envolvente) com 1 de comprimento em
 y (a raia: 1 de envergadura em x). O polvo é a exceção: fica em volta da coluna (x = y = 0), com o
 topo dela em z = 0,16 (veja octopus).
@@ -1246,6 +1246,153 @@ def shark():
 
 
 # ---------------------------------------------------------------------------
+# Tubarão-baleia
+# ---------------------------------------------------------------------------
+def whale_shark():
+    """Tubarão-baleia: cabeça larga e achatada com a boca enorme na frente, olhos pequenos nos cantos,
+    cinco fendas compridas das guelras, o corpo grosso afinando para a cauda, primeira dorsal bem atrás,
+    segunda dorsal e anal pequenas, peitorais grandes em foice e a cauda em meia-lua com o lobo de cima
+    maior. O contra-sombreamento é a costura no anel; as pintas brancas em fileiras do dorso são
+    desenhadas no shader (sea_creature.gdshader, spots = 2)."""
+    m = Model("WhaleShark", lambda co: smooth(-0.14, 0.5, co.y) ** 1.25)
+    zc = Curve([(0, 0.004), (0.05, 0.002), (0.12, 0.0), (0.7, 0.0), (0.78, 0.006), (0.84, 0.016)])
+    a = Curve([(0, 0), (0.004, 0.011), (0.012, 0.019), (0.03, 0.029), (0.06, 0.041), (0.1, 0.053), (0.16, 0.067),
+               (0.22, 0.077), (0.28, 0.084), (0.34, 0.087), (0.4, 0.085), (0.48, 0.077), (0.56, 0.063), (0.64, 0.047),
+               (0.7, 0.035), (0.76, 0.025), (0.8, 0.018), (0.84, 0.0)])
+    b = Curve([(0, 0), (0.004, 0.009), (0.012, 0.015), (0.03, 0.023), (0.06, 0.033), (0.1, 0.043), (0.16, 0.054),
+               (0.22, 0.062), (0.28, 0.067), (0.34, 0.069), (0.4, 0.067), (0.48, 0.06), (0.56, 0.049), (0.64, 0.036),
+               (0.7, 0.027), (0.76, 0.019), (0.8, 0.014), (0.84, 0.0)])
+    w = Curve([(0, 0), (0.004, 0.034), (0.012, 0.052), (0.03, 0.07), (0.06, 0.085), (0.1, 0.095), (0.16, 0.101),
+               (0.22, 0.101), (0.28, 0.098), (0.34, 0.092), (0.4, 0.084), (0.48, 0.07), (0.56, 0.054), (0.64, 0.039),
+               (0.7, 0.028), (0.76, 0.02), (0.8, 0.015), (0.84, 0.0)])
+    body = Body(zc, a, b, w, nt=lambda d: 2.7, nb=lambda d: 2.2)
+    cs = Curve([(0, 1.62), (0.07, 1.74), (0.2, 1.82), (0.32, 1.82), (0.5, 1.78), (0.7, 1.72), (0.84, 1.68)])
+    seam = math.radians(1.2)
+    slits = [0.19, 0.203, 0.216, 0.229, 0.242]
+    slit_h = [(0.95, 2.02), (0.95, 2.03), (0.97, 2.02), (1.0, 2.0), (1.05, 1.96)]
+
+    def knots(d):
+        return [(0.0, 8), (cs(d) - seam, 1), (cs(d) + seam, 5), (math.pi, 0)]
+
+    def slit(d, th):
+        for k, ds in enumerate(slits):
+            if abs(d - ds) < 1e-6:
+                lo, hi = slit_h[k]
+                t = min(th, TAU - th)
+                return k, window(t, lo, hi, 0.12)
+        return -1, 0.0
+
+    def push(d, th):
+        k, f = slit(d, th)
+        return -0.002 * f if k >= 0 else 0.0
+
+    stations = [0.0, 0.002, 0.005, 0.009, 0.015, 0.023, 0.033, 0.045, 0.058, 0.072, 0.088, 0.106, 0.124, 0.142, 0.16, 0.176]
+    stations += [0.183, 0.19, 0.1965, 0.203, 0.2095, 0.216, 0.2225, 0.229, 0.2355, 0.242, 0.249]
+    stations += [0.262, 0.28, 0.3, 0.33, 0.37, 0.41, 0.45, 0.49, 0.53, 0.57, 0.61, 0.65, 0.69, 0.72, 0.745, 0.765, 0.785, 0.8,
+                 0.82, 0.84]
+
+    def paint_body(co, p):
+        d, th = p["d"], p["th"]
+        t = min(th, TAU - th)
+        g = 1.0 if t > cs(d) else 0.0
+        k, f = slit(d, th)
+        return None, g, (f if k >= 0 else 0.0), 0.0
+
+    body_part(m.part("Body", paint_body), body, stations, knots, push)
+
+    # Olhos pequenos, nos cantos da cabeça
+    eyes = m.part("Eyes", lambda co, p: (None, 0.0, 1.0, 0.0))
+    for sgn in (1, -1):
+        th = 1.42 if sgn > 0 else TAU - 1.42
+        c = body.point(0.04, th)
+        n = body.normal(0.04, th)
+        dome(eyes, c - n * 0.001, n, 0.0052, 0.003, nu=8, rings=(100, 60))
+
+    # Boca: fenda larga na frente da cabeça, de um canto ao outro
+    mouth = m.part("Mouth", lambda co, p: (None, 1.0, 1.0, 0.0))
+    pts, rad = [], []
+    for i in range(17):
+        ang = mix(-1.0, 1.0, i / 16.0)
+        d = 0.0075 + 0.03 * ang * ang
+        th = math.pi - 1.22 * ang
+        q = body.point(d, th)
+        pts.append(q - body.normal(d, th) * 0.0008)
+        rad.append(0.0034 * (1.0 - 0.55 * abs(ang) ** 4))
+    tube(mouth, pts, rad, 6, start="pole", end="pole")
+
+    def top(d):
+        return body.point(d, 0.0).z
+
+    def bottom(d):
+        return body.point(d, math.pi).z
+
+    def fin_paint(g_under=False):
+        def paint(co, p):
+            g = 1.0 if (g_under and p["side"] < 0) else 0.0
+            # (a borda de fuga um pouco mais escura)
+            return None, g, 0.35 * smooth(0.8, 0.97, p["c"]), 0.0
+        return paint
+
+    # Primeira dorsal: bem atrás do meio, triangular e arredondada
+    le = Path([(0.0, (0, 0.44, top(0.44) - 0.012)), (0.12, (0, 0.448, top(0.448) + 0.006)), (0.5, (0, 0.482, top(0.47) + 0.046)),
+               (0.85, (0, 0.512, top(0.5) + 0.078)), (1.0, (0, 0.53, top(0.51) + 0.088))])
+    te = Path([(0.0, (0, 0.575, top(0.575) - 0.012)), (0.12, (0, 0.57, top(0.57) + 0.004)), (0.3, (0, 0.548, top(0.545) + 0.02)),
+               (0.6, (0, 0.536, top(0.535) + 0.05)), (0.85, (0, 0.531, top(0.52) + 0.075)), (1.0, (0, 0.53, top(0.51) + 0.088))])
+    ss = [0.0, 0.07, 0.14, 0.24, 0.36, 0.48, 0.6, 0.71, 0.8, 0.86, 0.92, 0.96, 1.0]
+    foil(m.part("Dorsal", fin_paint()), ss, le, te, lambda s: mix(0.026, 0.005, s ** 0.8), lambda s: (1, 0, 0), m=5)
+
+    # Segunda dorsal e anal: pequenas
+    le = Path([(0.0, (0, 0.655, top(0.655) - 0.006)), (0.2, (0, 0.661, top(0.661) + 0.004)), (1.0, (0, 0.685, top(0.675) + 0.028))])
+    te = Path([(0.0, (0, 0.715, top(0.715) - 0.006)), (0.15, (0, 0.715, top(0.715) + 0.0025)), (0.45, (0, 0.697, top(0.695) + 0.012)),
+               (1.0, (0, 0.685, top(0.675) + 0.028))])
+    ss = [0.0, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1.0]
+    foil(m.part("Dorsal2", fin_paint()), ss, le, te, lambda s: mix(0.012, 0.003, s), lambda s: (1, 0, 0), m=4)
+    le = Path([(0.0, (0, 0.665, bottom(0.665) + 0.006)), (0.2, (0, 0.671, bottom(0.671) - 0.004)), (1.0, (0, 0.694, bottom(0.688) - 0.026))])
+    te = Path([(0.0, (0, 0.722, bottom(0.722) + 0.005)), (0.15, (0, 0.722, bottom(0.722) - 0.0025)), (0.45, (0, 0.705, bottom(0.702) - 0.011)),
+               (1.0, (0, 0.694, bottom(0.688) - 0.026))])
+    foil(m.part("Anal", fin_paint()), ss, le, te, lambda s: mix(0.012, 0.003, s), lambda s: (1, 0, 0), m=4)
+
+    # Cauda em meia-lua (no plano vertical): de s = 0 (ponta do lobo de baixo) a 1 (ponta do de cima)
+    le = Path([(0.0, (0, 0.905, -0.125)), (0.12, (0, 0.858, -0.082)), (0.24, (0, 0.818, -0.042)), (0.33, (0, 0.79, -0.014)),
+               (0.4, (0, 0.783, 0.004)), (0.47, (0, 0.794, 0.026)), (0.6, (0, 0.846, 0.078)), (0.75, (0, 0.906, 0.134)),
+               (0.9, (0, 0.962, 0.184)), (1.0, (0, 1.0, 0.214))])
+    te = Path([(0.0, (0, 0.905, -0.125)), (0.12, (0, 0.892, -0.086)), (0.24, (0, 0.876, -0.046)), (0.33, (0, 0.868, -0.016)),
+               (0.4, (0, 0.87, 0.005)), (0.47, (0, 0.88, 0.028)), (0.6, (0, 0.906, 0.07)), (0.75, (0, 0.936, 0.116)),
+               (0.9, (0, 0.972, 0.166)), (1.0, (0, 1.0, 0.214))])
+    ss = [0.0, 0.03, 0.07, 0.12, 0.18, 0.24, 0.29, 0.33, 0.37, 0.41, 0.45, 0.5, 0.56, 0.62, 0.68, 0.74, 0.8, 0.86, 0.91,
+          0.955, 1.0]
+    thick = Curve([(0.0, 0.003), (0.2, 0.011), (0.4, 0.023), (0.6, 0.012), (1.0, 0.003)])
+    foil(m.part("Caudal", lambda co, p: (None, 0.0, 0.35 * smooth(0.8, 0.97, p["c"]), 0.0)), ss, le, te, thick, lambda s: (1, 0, 0),
+         m=5, root="pole", tip="pole")
+
+    # Peitorais grandes em foice e pélvicas, espelhadas
+    for sgn in (1, -1):
+        def side(v, sgn=sgn):
+            return Vector((v[0] * sgn, v[1], v[2]))
+        r0 = body.point(0.26, 2.2 if sgn > 0 else TAU - 2.2) + side((-0.014, 0, 0.004))
+        r1 = body.point(0.35, 2.25 if sgn > 0 else TAU - 2.25) + side((-0.014, 0, 0.004))
+        tip = r0 + side((0.165, 0.135, -0.075))
+        le = Path([(0.0, r0), (0.1, r0 + side((0.02, 0.0, -0.008))), (0.45, r0 + side((0.086, 0.03, -0.04))),
+                   (0.8, r0 + side((0.138, 0.088, -0.064))), (1.0, tip)])
+        te = Path([(0.0, r1), (0.1, r1 + side((0.014, 0.008, -0.007))), (0.22, r1 + side((0.034, 0.008, -0.016))),
+                   (0.5, r1 + side((0.082, 0.02, -0.04))), (0.8, tip + side((-0.036, -0.004, 0.018))), (1.0, tip)])
+        nrm = side((0.42, 0.0, 1.0)).normalized()
+        ss = [0.0, 0.07, 0.16, 0.28, 0.42, 0.56, 0.68, 0.78, 0.85, 0.91, 0.96, 1.0]
+        foil(m.part("Pectoral", fin_paint(g_under=True)), ss, le, te, lambda s: mix(0.02, 0.004, s ** 0.8),
+             lambda s, nrm=nrm: nrm, m=5)
+        r0 = body.point(0.56, 2.55 if sgn > 0 else TAU - 2.55) + side((-0.006, 0, 0.005))
+        r1 = body.point(0.608, 2.6 if sgn > 0 else TAU - 2.6) + side((-0.006, 0, 0.005))
+        tip = r0 + side((0.04, 0.05, -0.03))
+        le = Path([(0.0, r0), (0.5, r0 + side((0.022, 0.018, -0.017))), (1.0, tip)])
+        te = Path([(0.0, r1), (0.2, r1 + side((0.008, 0.008, -0.006))), (0.6, tip + side((-0.012, -0.004, 0.009))), (1.0, tip)])
+        nrm = side((0.6, 0.0, 1.0)).normalized()
+        ss = [0.0, 0.12, 0.25, 0.4, 0.55, 0.7, 0.83, 0.93, 1.0]
+        foil(m.part("Pelvic", fin_paint(g_under=True)), ss, le, te, lambda s: mix(0.01, 0.003, s),
+             lambda s, nrm=nrm: nrm, m=4)
+    return m.objects()
+
+
+# ---------------------------------------------------------------------------
 # Golfinho-nariz-de-garrafa
 # ---------------------------------------------------------------------------
 def dolphin():
@@ -1783,6 +1930,7 @@ MODELS = {
     "whale": dict(build=whale, size=17.0, tris=9000, paint=finish(reach=0.05)),
     "manta": dict(build=manta, size=7.0, tris=4500, paint=finish(reach=0.04)),
     "shark": dict(build=shark, size=4.5, tris=4500, paint=finish(reach=0.05)),
+    "whale_shark": dict(build=whale_shark, size=11.0, tris=5500, paint=finish(reach=0.05)),
     "turtle": dict(build=turtle, size=1.7, tris=4500, paint=finish(reach=0.05)),
     "dolphin": dict(build=dolphin, size=2.6, tris=4000, paint=finish(reach=0.05)),
 }

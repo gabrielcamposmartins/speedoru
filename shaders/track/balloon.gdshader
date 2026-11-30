@@ -25,8 +25,12 @@ void vertex() {
 void fragment() {
 	ALBEDO = tint;
 	SPECULAR = 0.7;
-	ROUGHNESS = 0.18;
+	// Sem contorno anime (cenário): rugosidade abaixo de 0,02. Com ela o reflexo de verdade vira um
+	// pontinho, então o brilho de látex é pintado: uma mancha clara no alto de cada balão, do lado
+	// de quem olha
+	ROUGHNESS = 0.015;
 	RIM = 0.5;
 	RIM_TINT = 0.6;
-	EMISSION = tint * (0.06 + 0.2 * night);
+	float shine = smoothstep(0.86, 0.93, dot(normalize(NORMAL), normalize(vec3(-0.45, 0.6, 0.66))));
+	EMISSION = tint * (0.06 + 0.2 * night) + vec3(0.5) * shine * (1.0 - 0.6 * night);
 }

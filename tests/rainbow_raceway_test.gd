@@ -169,6 +169,21 @@ func _run() -> void:
 		var mi := gen.get_node_or_null(name) as MeshInstance3D
 		if mi:
 			meshes.append(mi)
+	# Arcos de arco-íris translúcidos e animados: um nó cada, com o material de vidro
+	var glass := 0
+	var glass_nodes := gen.get_node("HeartArches").get_children() + [gen.get_node_or_null("CloudProps/TitleRainbow"),
+		gen.get_node_or_null("CandyCastle/CastleRainbow"), gen.get_node_or_null("RainbowTunnel/PortalRainbow0"),
+		gen.get_node_or_null("RainbowTunnel/PortalRainbow1")]
+	for node: Node in glass_nodes:
+		var mi := node as MeshInstance3D
+		if mi == null or not String(mi.name).contains("Rainbow"):
+			continue
+		var mat := mi.material_override as ShaderMaterial
+		if mat and mat.shader.resource_path.ends_with("rainbow_glass.gdshader") and mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] != null:
+			glass += 1
+			if node.get_parent().name == "HeartArches":
+				meshes.append(mi)
+	_check(glass >= 10, "arcos de arco-íris translúcidos e animados (%d: pista, ponte, letreiro, castelo e portais do túnel)" % glass)
 	for mi in meshes:
 		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		for k in range(0, verts.size(), 3):
@@ -218,17 +233,31 @@ func _run() -> void:
 	var islands := gen.get_node("CloudIslands")
 	var pts: Array = islands.get_meta("points", [])
 	var radii: Array = islands.get_meta("radii", [])
+	var kinds: Array = islands.get_meta("kinds", [])
 	var too_close := 0
+	var gardens := 0
+	var gardens_bad := 0
 	for k in pts.size():
 		var q: Vector3 = pts[k]
 		var pr := p.project(q, true, false)
 		var i := p.index_at(pr.x)
 		var side := 1 if pr.y > 0.0 else -1
 		var gap := absf(pr.y) - track.deck_edge(i, side) - float(radii[k])
+		if kinds[k] == "garden":
+			# Jardim: colado na plataforma (entra um pouco por baixo dela), sem chegar na barreira, com o
+			# topo abaixo do asfalto
+			gardens += 1
+			var top := CloudIslands.top_y(q, radii[k], 0.0)
+			if gap > 1.0 or gap < -float(radii[k]) * (CloudIslands.GARDEN_OVERLAP + 0.1) - 1.0 or top > p.points[i].y + 1.5 					or absf(pr.y) - float(radii[k]) < p.half_width(i, side) + track.barrier[RaceTrack._si(side)][i]:
+				gardens_bad += 1
+				print("    jardim %d (r %.0f) a %.1f m da plataforma, topo %.1f m" % [k, radii[k], gap, top - p.points[i].y])
+			continue
 		if gap < CloudIslands.TRACK_GAP * 0.5 - 1.0:
 			too_close += 1
 			print("    ilha %d (r %.0f) a %.1f m da plataforma" % [k, radii[k], gap])
 	_check(pts.size() >= 50 and too_close == 0, "ilhas voadoras longe da plataforma (%d, %d perto demais)" % [pts.size(), too_close])
+	_check(gardens >= 12 and gardens_bad == 0 and (islands.get_meta("gardens", []) as Array).size() == gardens,
+		"jardins colados na plataforma, fora da barreira e abaixo do asfalto (%d, %d fora)" % [gardens, gardens_bad])
 	_check(int(islands.get_meta("waterfalls", 0)) >= 12, "cachoeiras (%d)" % islands.get_meta("waterfalls", 0))
 	var decor := islands.get_node("Decor")
 	_check(int(decor.get_meta("count", 0)) > 1500 and int(decor.get_meta("houses", 0)) >= 15,
@@ -258,7 +287,28 @@ func _run() -> void:
 	_check(trackside >= 40 and in_front == 0, "pelúcias na beira da pista atrás das barreiras (%d, %d na frente)" % [trackside, in_front])
 	_check(plush.get_node_or_null("GiantBear") != null and int(plush.get_meta("count", 0)) >= 60,
 		"ursinho gigante e a turma toda (%d)" % plush.get_meta("count", 0))
+	# Os cinco modelos de pelúcia existem e aparecem na beira da pista; os ursões do Arco do Coração
+	# ficam por fora dos pés dele, atrás das barreiras
+	var kinds_used := {}
+	for mmi: MultiMeshInstance3D in plush.find_children("Trackside_*", "MultiMeshInstance3D", false, false):
+		kinds_used[String(mmi.name).trim_prefix("Trackside_").rsplit("_", true, 1)[0]] = true
+	var models_ok := true
+	for kind: String in PlushFriends.KINDS:
+		models_ok = models_ok and PlushFriends.mesh(kind) != null
+	_check(models_ok and kinds_used.size() >= 4, "os cinco modelos de pelúcia (%d na beira da pista)" % kinds_used.size())
+	var heroes: PackedVector3Array = plush.get_meta("heroes", PackedVector3Array())
+	var heroes_ok := heroes.size() == 2 and plush.get_node_or_null("Hero0") != null and plush.get_node_or_null("Hero1") != null
+	for at in heroes:
+		var pr := p.project(at, true, true)
+		var i := p.index_at(pr.x)
+		var side := 1 if pr.y > 0.0 else -1
+		if absf(pr.y) < p.half_width(i, side) + track.barrier[RaceTrack._si(side)][i] + PlushFriends.HERO_SIZE * 0.4:
+			heroes_ok = false
+	_check(heroes_ok and arches.get_node_or_null("ArchFleece") != null and (arches.get_meta("start_feet", []) as Array).size() == 2,
+		"arco de pelúcia na largada com um ursão de cada lado")
 	var props := gen.get_node("CloudProps")
+	var title_mesh := props.get_node_or_null("Title") as MeshInstance3D
+	_check(title_mesh != null and title_mesh.mesh != null, "letreiro em letras 3D")
 	_check(int(props.get_meta("signs", 0)) >= 10 and props.has_meta("title") and int(props.get_meta("balloons", 0)) >= 15
 		and int(props.get_meta("stars", 0)) >= 20, "placas (%d), letreiro, balões (%d) e estrelas" % [props.get_meta("signs", 0),
 		props.get_meta("balloons", 0)])

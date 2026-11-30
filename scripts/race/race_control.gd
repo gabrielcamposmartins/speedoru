@@ -314,7 +314,7 @@ func instruction_for(e: RaceEntry) -> Array:
 	if involved.has(e) and not involved[e]["in_box"] and not e.in_pit_stop:
 		var t: float = involved[e]["time_left"]
 		return ["BATIDA", "Pressione %s para voltar aos boxes ou vá sozinho %d:%02d" % [
-			key_label("go_to_pit"), int(t) / 60, int(t) % 60], true]
+			_label(e, "go_to_pit"), int(t) / 60, int(t) % 60], true]
 	if involved.has(e):
 		return ["BOXES", "Consertando o carro…", false]
 	if yellow:
@@ -322,7 +322,7 @@ func instruction_for(e: RaceEntry) -> Array:
 			return ["BANDEIRA AMARELA", "Pit stop durante a amarela", false]
 		return ["BANDEIRA AMARELA", "Não ultrapasse · não passe o safety car%s" % sc_left_text(), false]
 	if e.in_pit and not e.in_pit_stop and not e.car.limiter_on:
-		return ["BOXES", "Pressione %s para ativar o limitador (80 km/h)" % key_label("pit_limiter"), true]
+		return ["BOXES", "Pressione %s para ativar o limitador (80 km/h)" % _label(e, "pit_limiter"), true]
 	return []
 
 
@@ -338,6 +338,14 @@ func sc_left_text() -> String:
 		if not (involved[e]["in_box"] or e.in_pit or e.in_pit_stop):
 			waiting += 1
 	return " · aguardando %d %s ir aos boxes" % [waiting, "carro batido" if waiting == 1 else "carros batidos"] if waiting > 0 else ""
+
+
+## Tecla da ação para a entrada `e`: na tela dividida, a do esquema de controles do jogador.
+func _label(e: RaceEntry, action: String) -> String:
+	var local := e.car.get_node_or_null("LocalInput") if e and e.car else null
+	if local:
+		return str(local.call("label", "pit" if action == "go_to_pit" else "limiter"))
+	return key_label(action)
 
 
 ## Nome da tecla (ou botão do controle, se o jogador está usando controle) de uma ação.

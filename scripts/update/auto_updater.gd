@@ -151,7 +151,7 @@ func _install_when_possible() -> void:
 
 func _in_race() -> bool:
 	var scene := get_tree().current_scene
-	return scene != null and scene.scene_file_path != MENU_SCENE and scene.has_node("RaceManager")
+	return scene != null and scene.scene_file_path != MENU_SCENE and (scene.has_node("RaceManager") or scene.is_in_group("split_screen"))
 
 
 func _install() -> void:

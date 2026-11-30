@@ -37,7 +37,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1717
 	var xf := Transform3D(Basis(Vector3.UP.cross(front).normalized(), Vector3.UP, front), center)
-	_castle(mb, glow, cloth, xf, rng)
+	_castle(root, mb, glow, cloth, xf, rng)
 	var mesh := mb.commit(null, CandyDecor.material())
 	TrackFlags.commit_to(cloth, mesh)
 	var castle := CloudLook.add_mesh(root, "Castle", mesh)
@@ -51,7 +51,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 # ---------------------------------------------------------------------------
 # Castelo (coordenadas locais: +Z = frente, +X = esquerda de quem olha da frente, y = 0 no chão)
 # ---------------------------------------------------------------------------
-static func _castle(mb: MeshBuilder, glow: MeshBuilder, cloth: MeshBuilder, xf: Transform3D, rng: RandomNumberGenerator) -> void:
+static func _castle(root: Node3D, mb: MeshBuilder, glow: MeshBuilder, cloth: MeshBuilder, xf: Transform3D, rng: RandomNumberGenerator) -> void:
 	# Base em degraus
 	mb.lathe(xf, PackedVector2Array([Vector2(37.0, -1.0), Vector2(37.0, 1.2), Vector2(34.0, 1.3), Vector2(34.0, 2.6), Vector2(0.0, 2.7)]), TRIM, 40)
 	var floor_y := 2.6
@@ -122,8 +122,8 @@ static func _castle(mb: MeshBuilder, glow: MeshBuilder, cloth: MeshBuilder, xf: 
 		var x_axis := dir.cross(xf.basis.x).normalized()
 		mb.cylinder(Transform3D(Basis(x_axis, dir, x_axis.cross(dir)).orthonormalized(), top), 0.1, 0.1, top.distance_to(low), Color(0.8, 0.8, 0.86), 5, false)
 	_slab_local(mb, CloudLook.heart(4.2), xf, gate_c + Vector3(0, 12.0, 1.5), 0.5, Color(1.0, 0.3, 0.62))
-	# Arco-íris sólido por trás
-	CandyDecor.rainbow_arch(mb, xf * Transform3D(Basis(), Vector3(0, floor_y - 3.0, -30.0)), 72.0, 4.6, 3.2, 40)
+	# Arco-íris translúcido por trás
+	CandyDecor.add_rainbow(root, "CastleRainbow", xf * Transform3D(Basis(), Vector3(0, floor_y - 3.0, -30.0)), 72.0, 4.6, 3.2, 56, 1.0, 0.8)
 	# Nuvens nos pés do arco-íris
 	for side: float in [-1.0, 1.0]:
 		for k in 4:

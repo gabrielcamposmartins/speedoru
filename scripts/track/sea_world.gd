@@ -35,15 +35,15 @@ const RAY_REACH := 230.0
 ## teto (janela, fundo), cáustica (força, cor), raios (força, cor) e partículas.
 const UNDER := [
 	{
-		"fog_color": Color(0.012, 0.19, 0.32), "fog_density": 0.0034, "sun_scatter": 0.06, "aerial": 0.0,
-		"deep_start": 36.0, "deep_density": 0.03,
-		"ambient_color": Color(0.26, 0.56, 0.72), "ambient_energy": 0.58,
-		"sky_top": Color(0.2, 0.62, 0.8), "sky_horizon": Color(0.02, 0.24, 0.38), "sky_ground": Color(0.005, 0.06, 0.12),
-		"glow": 0.4, "sun_color": Color(0.74, 0.95, 1.0), "sun_energy": 0.9,
-		"window": Color(0.7, 0.96, 1.0), "deep": Color(0.015, 0.2, 0.32), "mirror": Color(0.3, 0.6, 0.72), "ceiling": 1.0,
+		"fog_color": Color(0.03, 0.31, 0.47), "fog_density": 0.0031, "sun_scatter": 0.06, "aerial": 0.0,
+		"deep_start": 38.0, "deep_density": 0.026,
+		"ambient_color": Color(0.32, 0.64, 0.78), "ambient_energy": 0.66,
+		"sky_top": Color(0.26, 0.7, 0.84), "sky_horizon": Color(0.04, 0.35, 0.5), "sky_ground": Color(0.008, 0.09, 0.16),
+		"glow": 0.45, "sun_color": Color(0.78, 0.97, 1.0), "sun_energy": 0.95,
+		"window": Color(0.72, 0.97, 1.0), "deep": Color(0.03, 0.3, 0.45), "mirror": Color(0.34, 0.68, 0.8), "ceiling": 1.0,
 		"ceiling_sun": 8.0,
-		"caustics": 0.75, "caustic_color": Color(0.7, 0.98, 1.0),
-		"rays": 0.24, "ray_color": Color(0.72, 0.96, 1.0), "snow": 0.6, "bubbles": 0.85,
+		"caustics": 0.85, "caustic_color": Color(0.72, 0.99, 1.0),
+		"rays": 0.4, "ray_color": Color(0.76, 0.97, 1.0), "snow": 0.6, "bubbles": 0.85,
 	},
 	{
 		"fog_color": Color(0.06, 0.17, 0.29), "fog_density": 0.0038, "sun_scatter": 0.05, "aerial": 0.0,
@@ -95,6 +95,8 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90210
 	_sun_rays(track, root, rng)
+	# (última etapa do fundo do mar: todas as lanternas já foram postas)
+	AtlantisRuins.build_halos(root)
 	_specks(track, root, rng)
 	atmosphere.specks.append_array([_snow, _bubbles])
 	_caustic_overlay(track, root)

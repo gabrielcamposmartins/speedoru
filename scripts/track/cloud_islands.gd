@@ -9,8 +9,11 @@ extends RefCounted
 ## As ilhas grandes com nome (LANDMARKS) recebem os marcos: o Castelo de Algodão-Doce (CandyCastle),
 ## a Torre de Algodão-Doce no meio da espiral, a Ilha do Coração (arco de coração gigante), a Ilha das
 ## Cachoeiras (alta, com três cachoeiras e um arco-íris), a dos Ursinhos e a do Ursinho da curva 1
-## (PlushFriends) e a dos Doces (cupcakes, rosquinhas e pirulitos gigantes). As outras são sorteadas
-## longe da pista. Nada tem colisão.
+## (PlushFriends) e a dos Doces (cupcakes, rosquinhas e pirulitos gigantes). Os **jardins** (`_gardens`)
+## ficam colados na plataforma da pista, com o topo de grama na altura do asfalto: a pista passa pela
+## beirada deles, entre árvores de pirulito e de algodão-doce grandes, canteiros, mastros com bandeira
+## de coração e cachoeiras caindo do lado de fora. As outras são sorteadas longe da pista. Nada tem
+## colisão.
 
 ## Marcos: [posição no mapa do traçado (x leste, y norte, m), raio (m), altura do topo (m)].
 const LANDMARKS := {
@@ -21,6 +24,11 @@ const LANDMARKS := {
 	"bear_corner": [Vector2(520.0, -60.0), 42.0, 10.0],
 	"sweets": [Vector2(610.0, 360.0), 62.0, 14.0],
 }
+## Jardins colados na pista: um a cada GARDEN_SPACING m (lados alternados, onde couber) e a faixa de raio.
+const GARDEN_SPACING := 120.0
+const GARDEN_RADIUS := Vector2(15.0, 32.0)
+## Quanto do raio do jardim entra por baixo da plataforma da pista.
+const GARDEN_OVERLAP := 0.16
 ## Ilhotas sorteadas: quantas e a faixa de raio (m).
 const SMALL_COUNT := 56
 const SMALL_RADIUS := Vector2(9.0, 34.0)
@@ -128,6 +136,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 		islands.append([lm.pos, lm.radius, id])
 	var tower := landmark(track, "tower")
 	islands.append([tower.pos, tower.radius, "tower"])
+	var gardens := _gardens(track, rng, islands)
 	_scatter(track, rng, islands)
 	var decor := _Decor.new()
 	var rocks := MeshBuilder.new()
@@ -145,7 +154,9 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 		irng.seed = 5000 + k * 97
 		var shape := _shape(irng, r)
 		_rock(rocks, irng, pos, r, shape, kind)
-		_rim(root, irng, pos, r, shape, k)
+		var to_track := _to_track(track, pos)
+		# (nos jardins, sem nuvens na beirada do lado da pista: subiriam no asfalto)
+		_rim(root, irng, pos, r, shape, k, to_track if kind == "garden" else Vector3.ZERO)
 		# Cachoeiras: nas marcadas e em ~40% das ilhotas médias
 		var n_falls := 0
 		if kind == "falls":
@@ -154,9 +165,13 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 			n_falls = 1
 		elif kind == "small" and r > 16.0 and irng.randf() < 0.45:
 			n_falls = 1
-		var to_track := _to_track(track, pos)
+		elif kind == "garden" and r > 17.0 and irng.randf() < 0.7:
+			n_falls = 1
+		# (a cachoeira do jardim cai do lado de fora, para longe da pista)
+		var fall_dir := -to_track if kind == "garden" else to_track
+		var spread := 0.9 if kind == "garden" else 0.25
 		for f in n_falls:
-			var ang := atan2(to_track.z, to_track.x) + (f - (n_falls - 1) * 0.5) * 0.7 + irng.randf_range(-0.25, 0.25)
+			var ang := atan2(fall_dir.z, fall_dir.x) + (f - (n_falls - 1) * 0.5) * 0.7 + irng.randf_range(-spread, spread)
 			var drop := irng.randf_range(35.0, 70.0) if kind != "falls" else irng.randf_range(110.0, 150.0)
 			var width := clampf(r * 0.16, 4.0, 11.0) * (1.6 if kind == "falls" else 1.0)
 			var color := irng.randi() % WATER.size()
@@ -165,6 +180,8 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 		match kind:
 			"small":
 				_decorate(decor, irng, pos, r, r * 0.85, 0.0)
+			"garden":
+				_garden_decor(specials, decor, irng, pos, r, to_track)
 			"castle":
 				_decorate(decor, irng, pos, r, r * 0.93, r * 0.62)
 			"tower":
@@ -177,7 +194,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 				_decorate(decor, irng, pos, r, r * 0.85, r * 0.25)
 			_:
 				_decorate(decor, irng, pos, r, r * 0.85, r * 0.45)
-	CloudLook.add_mesh(root, "Rocks", rocks.commit(null, TrackMaterials.candy_plastic("island", false, true, 0.0,
+	CloudLook.add_mesh(root, "Rocks", rocks.commit(null, TrackMaterials.candy_plastic("island", false, 0.0,
 		{"rim_amount": 0.12, "sparkle": 0.0})))
 	CloudLook.add_mesh(root, "Specials", specials.commit(null, CandyDecor.material()))
 	for c in 3:
@@ -187,6 +204,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	_mini_rainbows(root, rainbows)
 	decor.commit(root)
 	root.set_meta("islands", islands.size())
+	root.set_meta("gardens", gardens)
 	root.set_meta("waterfalls", fall_count)
 	var spots: Array[Vector3] = []
 	for isl: Array in islands:
@@ -196,6 +214,10 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	for isl: Array in islands:
 		radii.append(isl[1])
 	root.set_meta("radii", radii)
+	var kinds: Array[String] = []
+	for isl: Array in islands:
+		kinds.append(isl[2])
+	root.set_meta("kinds", kinds)
 
 
 ## Direção (no plano) da ilha para o ponto mais perto da pista.
@@ -205,6 +227,94 @@ static func _to_track(track: RaceTrack, pos: Vector3) -> Vector3:
 	var d := q - pos
 	d.y = 0.0
 	return d.normalized() if d.length() > 0.1 else Vector3.FORWARD
+
+
+## Jardins colados na plataforma: devolve [s, lado, raio] de cada um (e os inclui em `islands`).
+static func _gardens(track: RaceTrack, rng: RandomNumberGenerator, islands: Array) -> Array:
+	var p := track.path
+	var out := []
+	var n := int(p.length / GARDEN_SPACING)
+	for k in n:
+		var s := (k + 0.5) * p.length / n + rng.randf_range(-20.0, 20.0)
+		var side := 1 if k % 2 == 0 else -1
+		for attempt in 4:
+			var r := rng.randf_range(GARDEN_RADIUS.x, GARDEN_RADIUS.y) * (1.0 if attempt < 2 else 0.7)
+			var spot := _garden_spot(track, s, side, r, islands)
+			if spot != Vector3.INF:
+				islands.append([spot, r, "garden"])
+				out.append(Vector3(s, side, r))
+				break
+			side = -side
+	return out
+
+
+## Centro do topo de um jardim de raio `r` encostado na plataforma em s, do lado `side`, ou
+## Vector3.INF se não couber: fora do túnel, dos boxes, das arquibancadas, do cruzamento e da largada,
+## num trecho quase plano, sem invadir outro trecho da pista nem outra ilha.
+static func _garden_spot(track: RaceTrack, s: float, side: int, r: float, islands: Array) -> Vector3:
+	var p := track.path
+	var reach := r * 0.8
+	for ds: float in [-reach, 0.0, reach]:
+		var i := p.index_at(s + ds)
+		if track.in_tunnel(i):
+			return Vector3.INF
+		if track.layout.has_pit and side == track.layout.pit_side and track.pit_width[i] > 0.0:
+			return Vector3.INF
+		if TrackProps._stand_clearance(track, s + ds, side) > 0.0:
+			return Vector3.INF
+	var grid := track.layout.grid_slots * track.layout.grid_spacing
+	if track.in_span(s, -grid - 40.0 - r, 70.0 + r):
+		return Vector3.INF
+	for c in p.crossings:
+		if track.in_span(s, c.x - 70.0 - r, c.x + 70.0 + r) or track.in_span(s, c.y - 70.0 - r, c.y + 70.0 + r):
+			return Vector3.INF
+	if absf(p.height_at(s + reach) - p.height_at(s - reach)) > 1.6:
+		return Vector3.INF
+	var i0 := p.index_at(s)
+	var away := p.lefts[i0] * side
+	away = Vector3(away.x, 0.0, away.z).normalized()
+	var edge := track.deck_edge(i0, side)
+	var dome := minf(r * 0.06, 3.0)
+	var pos := p.points[i0] + away * (edge + r * (1.0 - GARDEN_OVERLAP))
+	# O topo, na beirada do lado da pista, fica um palmo abaixo do asfalto
+	pos.y = p.points[i0].y - 0.35 - dome * 0.3
+	for q in 16:
+		var a := TAU * q / 16.0
+		var rim := pos + Vector3(cos(a), 0.0, sin(a)) * r * 1.1
+		var pr := p.project(rim, true, false)
+		var j := p.index_at(pr.x)
+		if absf(pr.y) < track.deck_edge(j, 1 if pr.y > 0.0 else -1) - r * (GARDEN_OVERLAP + 0.12) - 1.0:
+			return Vector3.INF
+	for other: Array in islands:
+		var op: Vector3 = other[0]
+		if Vector2(pos.x - op.x, pos.z - op.z).length() < r + float(other[1]) + 8.0 and absf(pos.y - op.y) < 70.0:
+			return Vector3.INF
+	return pos
+
+
+## Enfeites de um jardim: os de sempre, mais árvores de doce grandes do lado de fora e mastros com
+## bandeira de coração perto da pista.
+static func _garden_decor(specials: MeshBuilder, decor: _Decor, rng: RandomNumberGenerator, pos: Vector3, r: float, to_track: Vector3) -> void:
+	_decorate(decor, rng, pos, r, r * 0.8, 0.0)
+	for k in clampi(int(r / 6.0), 2, 5):
+		var a := atan2(-to_track.z, -to_track.x) + rng.randf_range(-1.7, 1.7)
+		var d := r * rng.randf_range(0.2, 0.7)
+		var at := pos + Vector3(cos(a) * d, 0.0, sin(a) * d)
+		at.y = top_y(pos, r, d / r) - 0.1
+		if rng.randf() < 0.5:
+			decor.add("lollipop", at, Basis(Vector3.UP, rng.randf() * TAU), rng.randf_range(3.2, 5.0), CloudLook.pick(rng, CloudLook.RAINBOW))
+		else:
+			decor.add("cotton", at, Basis(Vector3.UP, rng.randf() * TAU), rng.randf_range(3.0, 4.6), CloudLook.pick(rng, [CloudLook.PINK,
+				CloudLook.LILAC, CloudLook.MINT, CloudLook.BABY_BLUE, CloudLook.PEACH]), rng.randi() % 3)
+	# Mastros com bandeira de coração na beirada do lado da pista
+	var right := Vector3.UP.cross(to_track).normalized()
+	for k in 3:
+		var off := (k - 1) * r * 0.42
+		var d := r * (1.0 - GARDEN_OVERLAP) - 2.2 - absf(off) * 0.25
+		var at := pos + to_track * d + right * off
+		at.y = top_y(pos, r, clampf(Vector2(at.x - pos.x, at.z - pos.z).length() / r, 0.0, 1.0)) - 0.05
+		CandyDecor.heart_flag(specials, Transform3D(Basis(right, Vector3.UP, to_track), at), rng.randf_range(6.5, 8.5),
+			CloudLook.pick(rng, [CloudLook.HOT_PINK, CloudLook.LILAC, CloudLook.BABY_BLUE, CloudLook.BUTTER, CloudLook.MINT]))
 
 
 ## Ilhotas sorteadas: em volta da pista e no miolo, longe dela e umas das outras.
@@ -264,6 +374,8 @@ static func _rock(mb: MeshBuilder, rng: RandomNumberGenerator, pos: Vector3, r: 
 	var grass: Color = GRASS[rng.randi() % GRASS.size()]
 	if kind in ["castle", "tower", "bears", "bear_corner", "falls"]:
 		grass = GRASS[0]
+	elif kind == "garden":
+		grass = GRASS[rng.randi() % 2]
 	elif kind == "heart":
 		grass = GRASS[2]
 	var base := rng.randi() % STRATA.size()
@@ -345,12 +457,15 @@ static func top_y(pos: Vector3, r: float, rel: float) -> float:
 
 
 ## Contorno de nuvens fofas na beirada do topo (um MultiMesh por ilha, médio de perto e simples longe).
-static func _rim(root: Node3D, rng: RandomNumberGenerator, pos: Vector3, r: float, shape: PackedFloat32Array, k: int) -> void:
+static func _rim(root: Node3D, rng: RandomNumberGenerator, pos: Vector3, r: float, shape: PackedFloat32Array, k: int,
+		skip := Vector3.ZERO) -> void:
 	var xfs: Array[Transform3D] = []
 	var circ := TAU * r
 	var count := maxi(int(circ / 7.0), 6)
 	for q in count:
 		var a := TAU * (q + rng.randf_range(-0.3, 0.3)) / count
+		if skip != Vector3.ZERO and Vector3(cos(a), 0.0, sin(a)).dot(skip) > 0.1:
+			continue
 		var rad := r * _edge_at(shape, a) * rng.randf_range(0.98, 1.08)
 		var s := clampf(r * 0.16, 2.4, 7.5) * rng.randf_range(0.8, 1.25)
 		var at := pos + Vector3(cos(a) * rad, -s * rng.randf_range(0.35, 0.6), sin(a) * rad)

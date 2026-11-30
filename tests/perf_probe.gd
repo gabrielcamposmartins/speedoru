@@ -5,7 +5,7 @@ extends SceneTree
 ## de cada vez e mede quanto cada um custa. Com "sombras", compara variações da sombra do sol em
 ## cada ponto (cascatas e distância), separando os desenhos da tela dos da sombra. Com "hud", mede o
 ## quanto a interface da corrida (HUD, classificação, minimapa…) custa: com ela e escondida.
-##   godot --path . -s res://tests/perf_probe.gd -- [pistas: monza,suzuka,monaco] [grupos] [sombras] [hud]
+##   godot --path . -s res://tests/perf_probe.gd -- [pistas: monza,suzuka,monaco] [grupos] [sombras] [hud] [noite|entardecer]
 
 const POINTS := [0.0, 0.25, 0.5, 0.75]
 const SAMPLE_S := 2.5
@@ -85,6 +85,8 @@ func _run() -> void:
 				group_at = float(a.get_slice("@", 1))
 		elif a == "hud":
 			hud = true
+		elif a == "noite" or a == "entardecer":
+			RaceSettings.time_of_day = 2 if a == "noite" else 1
 		elif not a.begins_with("--"):
 			tracks = a.split(",")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)

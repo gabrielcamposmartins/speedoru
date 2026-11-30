@@ -13,6 +13,8 @@ const TRACK_CLEARANCE := 120.0
 const FOG := 0.4
 ## Exposição e brilho (bloom) em relação aos do período: o céu e as cores claras lavavam a imagem.
 const EXPOSURE := 0.84
+## À noite menos ainda: com as luzes dos postes o asfalto envernizado estourava no branco.
+const NIGHT_EXPOSURE := 0.6
 const GLOW := 0.4
 ## Perspectiva aérea (o longe puxado para a cor do céu: as ilhas sumiam no lilás) e um pouco mais de
 ## saturação. O ambiente volta ao que era quando a pista sai da árvore (_EnvKeeper).
@@ -21,8 +23,8 @@ const SATURATION := 1.16
 ## Por período: [topo do céu, horizonte, abaixo do horizonte, névoa, nuvem iluminada, nuvem na sombra,
 ## luz ambiente, força do arco-íris].
 const MOODS := {
-	DaylightPresets.TimeOfDay.DAY: [Color(0.24, 0.48, 1.0), Color(1.0, 0.72, 0.88), Color(0.86, 0.66, 0.95), Color(0.98, 0.78, 0.92),
-		Color(1.0, 0.98, 1.0), Color(0.74, 0.6, 0.95), Color(0.94, 0.82, 0.94), 0.6],
+	DaylightPresets.TimeOfDay.DAY: [Color(0.16, 0.44, 1.0), Color(0.66, 0.84, 1.0), Color(1.0, 0.8, 0.92), Color(0.9, 0.86, 1.0),
+		Color(1.0, 0.94, 0.98), Color(0.86, 0.66, 0.92), Color(0.95, 0.88, 0.96), 0.85],
 	DaylightPresets.TimeOfDay.SUNSET: [Color(0.4, 0.32, 0.78), Color(1.0, 0.6, 0.6), Color(0.75, 0.5, 0.75), Color(1.0, 0.68, 0.7),
 		Color(1.0, 0.78, 0.72), Color(0.62, 0.46, 0.78), Color(0.95, 0.74, 0.8), 0.38],
 	DaylightPresets.TimeOfDay.NIGHT: [Color(0.05, 0.03, 0.18), Color(0.3, 0.16, 0.44), Color(0.17, 0.1, 0.28), Color(0.2, 0.12, 0.32),
@@ -224,7 +226,7 @@ static func _hot_air_balloons(track: RaceTrack, root: Node3D, animator: SceneryA
 	var holder := Node3D.new()
 	holder.name = "HotAirBalloons"
 	root.add_child(holder)
-	var mat := TrackMaterials.candy_plastic("hot_air", false, true, 0.0, {"sparkle": 0.0})
+	var mat := TrackMaterials.candy_plastic("hot_air", false, 0.0, {"sparkle": 0.0})
 	var flame := CloudLook.glow(1.6, 3.2)
 	var placed := 0
 	var tries := 0
@@ -340,7 +342,7 @@ static func apply_mood(track: RaceTrack, time_of_day: int) -> void:
 		var keeper := track.find_child("EnvKeeper", true, false) as _EnvKeeper
 		if keeper:
 			keeper.save(env)
-		env.tonemap_exposure = t.exposure * EXPOSURE
+		env.tonemap_exposure = t.exposure * (NIGHT_EXPOSURE if time_of_day == DaylightPresets.TimeOfDay.NIGHT else EXPOSURE)
 		env.glow_intensity = t.glow * GLOW
 		env.fog_aerial_perspective = AERIAL
 		env.adjustment_enabled = true

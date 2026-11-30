@@ -103,6 +103,13 @@ var onboard_rear := {
 
 var target: F1Car
 var looking_back := false
+## Tela dividida: a câmera não lê as ações globais (trocar de câmera, olhar para trás, órbita); quem
+## manda é o LocalInput do jogador (cycle_mode e look_back_held).
+var local_control := false
+var look_back_held := false
+## Camadas que esta câmera desenha antes dos ajustes de cada modo (a tela dividida tira a camada do
+## contorno da outra câmera).
+var base_cull_mask := 0xFFFFF
 ## Câmera controlada por fora (apresentação antes da largada, IntroDirector).
 var cinematic := false
 var _onboard_gear: CarOnboard
@@ -186,13 +193,25 @@ func set_mode(new_mode: Mode) -> void:
 	mode_changed.emit(MODE_NAMES[mode])
 
 
+## Passa a seguir outro carro (tela dividida: a cópia da câmera que segue o segundo jogador).
+func follow(car: F1Car) -> void:
+	target = car
+	_onboard_gear = (car.get_node_or_null("Onboard") as CarOnboard) if car else null
+	reset_after_cinematic()
+
+
+## Próximo modo da lista (C / Y; na tela dividida, o LocalInput do jogador chama).
+func cycle_mode() -> void:
+	var current: Mode = _mode_before_orbit if mode == Mode.ORBIT else mode
+	set_mode(CYCLE[(CYCLE.find(current) + 1) % CYCLE.size()])
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Controlada por fora (apresentação, espectador em TV/livre): não troca de câmera
-	if cinematic:
+	if cinematic or local_control:
 		return
 	if event.is_action_pressed("camera_next"):
-		var current: Mode = _mode_before_orbit if mode == Mode.ORBIT else mode
-		set_mode(CYCLE[(CYCLE.find(current) + 1) % CYCLE.size()])
+		cycle_mode()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("camera_orbit"):
 		set_mode(_mode_before_orbit if mode == Mode.ORBIT else Mode.ORBIT)
@@ -207,7 +226,7 @@ func _process(delta: float) -> void:
 	var xf := target.get_global_transform_interpolated()
 	if _update_fall(xf, delta):
 		return
-	looking_back = mode != Mode.ORBIT and Input.is_action_pressed("look_back")
+	looking_back = mode != Mode.ORBIT and (look_back_held if local_control else Input.is_action_pressed("look_back"))
 	_back_t = move_toward(_back_t, 1.0 if looking_back else 0.0, look_back_speed * delta)
 	var back := smoothstep(0.0, 1.0, _back_t)
 	var speed_t := clampf(target.speed_kmh / 330.0, 0.0, 1.0)
@@ -463,7 +482,7 @@ static func _heading(xf: Transform3D) -> float:
 func _apply_mode_settings() -> void:
 	near = 0.02 if mode == Mode.DRIVER else (0.03 if onboard.has(mode) else 0.08)
 	# Na 1ª pessoa a cabeça do piloto fica invisível (estaríamos dentro do capacete).
-	cull_mask = 0xFFFFF
+	cull_mask = base_cull_mask
 	if mode == Mode.DRIVER:
 		cull_mask &= ~CarAssembly.HEAD_LAYER
 	elif mode == Mode.HOOD:

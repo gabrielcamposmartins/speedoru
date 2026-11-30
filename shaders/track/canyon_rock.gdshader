@@ -26,11 +26,11 @@ uniform vec3 wet_c : source_color = vec3(0.58, 0.34, 0.27);
 uniform vec3 wet_d : source_color = vec3(0.46, 0.38, 0.53);
 uniform vec3 wet_e : source_color = vec3(0.3, 0.47, 0.43);
 // Estratos acima do mar
-uniform vec3 dry_a : source_color = vec3(0.88, 0.8, 0.64);
-uniform vec3 dry_b : source_color = vec3(0.82, 0.59, 0.34);
-uniform vec3 dry_c : source_color = vec3(0.74, 0.43, 0.28);
-uniform vec3 dry_d : source_color = vec3(0.62, 0.3, 0.22);
-uniform vec3 dry_e : source_color = vec3(0.6, 0.58, 0.53);
+uniform vec3 dry_a : source_color = vec3(0.78, 0.77, 0.7);
+uniform vec3 dry_b : source_color = vec3(0.64, 0.63, 0.56);
+uniform vec3 dry_c : source_color = vec3(0.56, 0.58, 0.52);
+uniform vec3 dry_d : source_color = vec3(0.47, 0.46, 0.43);
+uniform vec3 dry_e : source_color = vec3(0.7, 0.66, 0.58);
 uniform vec3 rock_dark : source_color = vec3(0.08, 0.1, 0.13);
 uniform vec3 rust_color : source_color = vec3(0.52, 0.25, 0.13);
 uniform vec3 vein_color : source_color = vec3(0.9, 0.88, 0.8);
@@ -134,9 +134,12 @@ void fragment() {
 		col *= mix(1.0, 0.45, smoothstep(10.0, dark_depth, depth));
 	} else {
 		// Acima do mar: vegetação nas faces de cima, líquen alaranjado e a faixa molhada
-		float veg = up * smoothstep(0.3, 0.55, mid + (fine - 0.5) * 0.6);
+		float veg = up * smoothstep(0.16, 0.42, mid + (fine - 0.5) * 0.6);
+		// Musgo e trepadeiras descendo pelas paredes, em manchas grandes (a falésia fica verde, não pelada)
+		float drape = (1.0 - up) * smoothstep(0.42, 0.62, big + (fine - 0.5) * 0.3) * smoothstep(0.3, 0.6, mid);
+		col = mix(col, moss_color * (0.75 + 0.7 * fine), drape * 0.8);
 		col = mix(col, grass_color * (0.7 + 0.6 * fine), veg);
-		col = mix(col, mix(lichen_a, lichen_b, hsh), speck * colony * (1.0 - veg) * 0.6);
+		col = mix(col, mix(lichen_a, lichen_b, hsh), speck * colony * (1.0 - veg) * (1.0 - drape) * 0.25);
 		col *= mix(0.55, 1.0, smoothstep(0.0, 5.0, -depth));
 	}
 	ALBEDO = col;

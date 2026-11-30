@@ -82,13 +82,16 @@ void fragment() {
 	if (depth < 0.0) {
 		// Acima do mar (a serra das montanhas do trecho emerso): rocha seca, vegetação nos planos e a
 		// faixa molhada perto da linha d'água
-		// (as mesmas faixas de cor das montanhas: creme, ocre, terracota e tijolo pela altura)
+		// (as mesmas faixas de calcário das montanhas, em tons de cinza pela altura, e o mato cobrindo
+		// as encostas em manchas grandes)
 		float sy = wpos.y * 0.082 + bed_fbm(p * 0.006) * 1.6;
 		float k = fract(sy) * 4.0;
-		vec3 bands = k < 1.0 ? vec3(0.88, 0.8, 0.64) : (k < 2.0 ? vec3(0.82, 0.59, 0.34) : (k < 3.0 ? vec3(0.74, 0.43, 0.28) : vec3(0.62, 0.3, 0.22)));
-		vec3 dry = bands * (0.55 + 0.5 * bed_fbm(p * 0.07));
-		float veg = smoothstep(0.72, 0.9, normalize(wnormal).y) * smoothstep(0.3, 0.55, bed_fbm(p * 0.04 + 3.0));
-		col = mix(dry, vec3(0.3, 0.48, 0.2) * (0.8 + 0.4 * bed_fbm(p * 0.3)), veg);
+		vec3 bands = k < 1.0 ? vec3(0.78, 0.77, 0.7) : (k < 2.0 ? vec3(0.64, 0.63, 0.56) : (k < 3.0 ? vec3(0.56, 0.58, 0.52) : vec3(0.47, 0.46, 0.43)));
+		vec3 dry = bands * (0.6 + 0.5 * bed_fbm(p * 0.07));
+		float tilt = normalize(wnormal).y;
+		float veg = smoothstep(0.72, 0.9, tilt) * smoothstep(0.18, 0.45, bed_fbm(p * 0.04 + 3.0));
+		veg = max(veg, smoothstep(0.35, 0.6, tilt) * smoothstep(0.42, 0.62, bed_fbm(p * 0.012 + 9.0)) * 0.85);
+		col = mix(dry, vec3(0.27, 0.46, 0.2) * (0.75 + 0.5 * bed_fbm(p * 0.3)), veg);
 		col *= mix(0.6, 1.0, smoothstep(0.0, 5.0, -depth));
 	}
 	ALBEDO = col;

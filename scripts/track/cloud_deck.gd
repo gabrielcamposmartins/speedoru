@@ -34,7 +34,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	var p := track.path
 	var n := p.size()
 	var edges := [SkyDeck.edges(track, 1), SkyDeck.edges(track, -1)]
-	var mat := TrackMaterials.candy_plastic("cloud_deck", false, true)
+	var mat := TrackMaterials.candy_plastic("cloud_deck")
 	var start := 0
 	var chunk := 0
 	while start < n:

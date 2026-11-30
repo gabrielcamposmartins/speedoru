@@ -160,6 +160,8 @@ void fragment() {
 		c *= mix(vec3(0.95, 0.97, 1.03), vec3(1.05, 1.0, 0.92), smoothstep(0.3, 0.7, tone));
 	}
 	ALBEDO = c;
-	ROUGHNESS = rough;
+	// Sem contorno anime no chão da cidade: 1.0 = fosco e sem linha, como o asfalto e o terreno
+	// (o shader não tem reflexo, `rough` não muda a luz)
+	ROUGHNESS = 1.0;
 	RIM = 0.0;
 }

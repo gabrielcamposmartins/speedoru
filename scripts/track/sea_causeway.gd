@@ -58,7 +58,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 		ground[i] = minf(SeaFloor.ground(track, p.points[i].x, p.points[i].z),
 			minf(SeaFloor.ground(track, l.x, l.z), SeaFloor.ground(track, r.x, r.z))) - 0.5
 	var mat := TrackMaterials.sea_stone("causeway", false, {"panel_size": 1.2, "grime_strength": 0.4,
-		"moss_amount": 0.55, "coral_amount": 0.25, "no_outline": true})
+		"moss_amount": 0.55, "coral_amount": 0.25})
 	_rng.seed = 5151
 	var start := 0
 	var chunk := 0

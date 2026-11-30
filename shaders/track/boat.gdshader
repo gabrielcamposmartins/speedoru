@@ -28,7 +28,8 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = mix(COLOR.rgb, hull_color, hull);
-	ROUGHNESS = 0.7;
+	// Sem contorno anime: os barcos atracados são cenário, como os prédios do cais
+	ROUGHNESS = 1.0;
 	RIM = 0.2;
 	RIM_TINT = 0.5;
 }

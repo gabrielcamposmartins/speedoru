@@ -1,6 +1,6 @@
 // Miolo das caixas de presente e estrelas grandes no ar (ver gift_common.gdshaderinc): aceso.
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, diffuse_toon, specular_disabled;
 
 #include "res://shaders/track/gift_common.gdshaderinc"
 

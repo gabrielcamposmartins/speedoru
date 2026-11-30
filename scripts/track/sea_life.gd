@@ -8,6 +8,10 @@ extends RefCounted
 ##    Ponte do Abismo e mais quatro nos trechos abertos: add_blimp_pass) e grupos de golfinhos
 ##    (add_flock);
 ## quase todos nos trechos abertos (sem cânion: SeaCanyon.open_spans), onde há espaço para nadar;
+##  * tubarões-baleia (11 a 14 m, pintados) passando junto do tubo, e raias, tartarugas, tubarões,
+##    golfinhos e tubarões-baleia indo e voltando logo acima do vidro na volta toda debaixo d'água,
+##    também nos cânions (_over_tube): de dentro do carro eles passam por cima da cabeça;
+##  * cardumes em redemoinho (_vortices): centenas de peixinhos girando em funil em três camadas;
 ##  * o polvo gigante enroscado numa coluna por fora da Curva do Polvo;
 ##  * grupos de águas-vivas brilhantes (mais fortes à noite).
 ## Os bichos grandes vêm de blender/atlantis_creatures.py (sea_creature.gdshader: dorso, ventre e
@@ -27,6 +31,8 @@ const LOOK := {
 	"whale": [Color(0.13, 0.16, 0.21), Color(0.86, 0.88, 0.9), 0.0, 1, 0.9, 0.9, 0.18, Color(0.8, 0.83, 0.84)],
 	"manta": [Color(0.06, 0.08, 0.12), Color(0.93, 0.94, 0.95), 0.0, 2, 1.1, 1.4, 0.9, Color(0.84, 0.86, 0.88)],
 	"shark": [Color(0.42, 0.47, 0.52), Color(0.94, 0.95, 0.96), 0.0, 0, 0.35, 2.4, 1.1, Color(0.88, 0.9, 0.92)],
+	# (manchas = 2: as pintas brancas em fileiras do tubarão-baleia, desenhadas no shader)
+	"whale_shark": [Color(0.13, 0.22, 0.34), Color(0.92, 0.94, 0.96), 2.0, 0, 0.7, 1.1, 0.42, Color(0.9, 0.92, 0.94)],
 	"turtle": [Color(0.3, 0.32, 0.27), Color(0.9, 0.85, 0.66), 0.0, 3, 0.25, 1.6, 0.0, Color(0.5, 0.4, 0.22)],
 	"dolphin": [Color(0.47, 0.52, 0.58), Color(0.93, 0.92, 0.93), 0.0, 1, 0.22, 3.0, 1.6, Color(0.27, 0.31, 0.37)],
 	"octopus": [Color(0.66, 0.24, 0.17), Color(0.96, 0.7, 0.58), 0.0, 4, 0.55, 0.7, 0.0, Color(0.98, 0.86, 0.78)],
@@ -48,6 +54,8 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	rng.seed = 4242
 	_schools(track, root, animator, rng)
 	_big(track, root, animator, rng)
+	root.set_meta("over_tube", _over_tube(track, parent, root, rng))
+	root.set_meta("vortices", _vortices(track, root, animator, rng))
 	_octopus(track, root)
 	_jellyfish(track, root, rng)
 
@@ -260,6 +268,20 @@ static func _big(track: RaceTrack, root: Node3D, animator: SceneryAnimator, rng:
 			animator.add_blimp_pass(w, route[0], route[1], rng.randf_range(3.5, 5.0), rng.randf())
 			w.set_meta("at", (route[0] + route[1]) * 0.5)
 			near_whales += 1
+	# Tubarões-baleia: três passando junto do tubo, devagar
+	var near_sharks := 0
+	for t in 30:
+		if near_sharks >= 3:
+			break
+		var s0 := SeaCanyon.random_open_s(track, rng)
+		var sc := rng.randf_range(1.0, 1.3)
+		var route := _pass_route(track, rng, Vector2(s0, s0), Vector2(110.0, 200.0), Vector2(6.0, 18.0), Vector2(3.0, 10.0),
+			2.2 * sc, 16)
+		var ws := creature(root, "whale_shark", sc, rng.randf() * TAU, true) if not route.is_empty() else null
+		if ws:
+			animator.add_blimp_pass(ws, route[0], route[1], rng.randf_range(2.6, 3.6), rng.randf())
+			ws.set_meta("at", (route[0] + route[1]) * 0.5)
+			near_sharks += 1
 	# Tubarões
 	for k in 7:
 		var o := _find_orbit(track, rng, open.call(), 150.0, Vector2(40, 140), Vector2(4, 14), Vector2(30, 25), Vector2(70, 55), 6.0, 0.8,
@@ -294,6 +316,172 @@ static func _big(track: RaceTrack, root: Node3D, animator: SceneryAnimator, rng:
 		animator.add_flock(pod, o2[0], o2[1], 11.0, 0.5)
 
 
+## Bichos passando logo acima do tubo de vidro, na volta toda debaixo d'água — também nos cânions, onde
+## não há espaço dos lados: a cada OVER_EVERY m, um bicho (ou um grupinho de golfinhos) indo e voltando
+## ao longo da pista (acompanha as curvas), 1,5 a 4 m acima do vidro, num trecho todo coberto pelo tubo
+## onde ele cabe abaixo da superfície. Fora das pontes de pedra do cânion. Quem anda com eles é a
+## _Patrol (um nó só para todos: o vaivém do SceneryAnimator sobe e desce 4 m, e ali não há essa folga).
+## Devolve quantos.
+const OVER_EVERY := 150.0
+## [modelo, escala mínima, máxima, meia-altura na escala 1, velocidade (m/s)]
+const OVER_KINDS := [["manta", 1.7, 2.4, 0.7, 6.0], ["turtle", 2.2, 3.0, 0.6, 2.6], ["shark", 1.5, 2.0, 0.8, 7.5],
+	["manta", 1.9, 2.6, 0.7, 5.5], ["dolphin", 1.3, 1.5, 1.6, 10.0], ["whale_shark", 0.9, 1.15, 2.0, 3.0], ["turtle", 2.0, 2.8, 0.6, 2.4]]
+## Passo (m) da tabela de alturas de cada rota.
+const OVER_STEP := 10.0
+
+
+static func _over_tube(track: RaceTrack, parent: Node3D, root: Node3D, rng: RandomNumberGenerator) -> int:
+	var p := track.path
+	var data := SeaTube.profile(track)
+	var water := track.layout.water_level
+	var canyon_ruins := parent.get_node_or_null("CanyonRuins")
+	var bridges: Array = canyon_ruins.get_meta("bridge_s", []) if canyon_ruins else []
+	var patrol := _Patrol.new()
+	patrol.name = "Patrol"
+	patrol.track = track
+	root.add_child(patrol)
+	var count := 0
+	var n := int(p.length / OVER_EVERY)
+	for k in n:
+		var kind: Array = OVER_KINDS[k % OVER_KINDS.size()]
+		var sc := rng.randf_range(kind[1], kind[2])
+		var size: float = float(kind[3]) * sc
+		for attempt in 8:
+			var s0 := (k + rng.randf_range(0.0, 0.8)) * p.length / n
+			var length := rng.randf_range(120.0, 320.0) * (1.0 if attempt < 4 else 0.5)
+			var lift := rng.randf_range(1.5, 4.0)
+			var steps := int(ceil(length / OVER_STEP))
+			var heights := PackedFloat32Array()
+			var ok := true
+			for u in steps + 1:
+				var ss := s0 + length * u / steps
+				# (o topo do tubo em volta do ponto: a rota não desce num degrau)
+				var top := -INF
+				for d: float in [-OVER_STEP, 0.0, OVER_STEP]:
+					var j := p.index_at(ss + d)
+					ok = ok and data.on[j] == 1
+					top = maxf(top, p.points[j].y + float(data.height[j]))
+				var y := top + lift + size
+				ok = ok and y + size + 0.8 < water - 1.5
+				heights.append(y)
+			for bs: float in bridges:
+				ok = ok and not track.in_span(bs, s0 - 25.0, s0 + length + 25.0)
+			if not ok:
+				continue
+			var node: Node3D
+			if kind[0] == "dolphin":
+				node = Node3D.new()
+				node.name = "OverDolphins%d" % k
+				root.add_child(node)
+				for d in 4:
+					var one := creature(node, "dolphin", sc * rng.randf_range(0.9, 1.1), d * 1.3)
+					if one:
+						one.position = Vector3(rng.randf_range(-2.5, 2.5), rng.randf_range(-0.8, 0.8), d * 3.4 - 5.0)
+			else:
+				node = creature(root, kind[0], sc, rng.randf() * TAU, true)
+			if node == null:
+				break
+			patrol.add(node, s0, length, rng.randf_range(-3.0, 3.0), heights, float(kind[4]) * rng.randf_range(0.85, 1.15), rng.randf() * 2.0)
+			node.set_meta("at", p.position_at(s0 + length * 0.5) + Vector3.UP * (heights[steps / 2] - p.height_at(s0 + length * 0.5)))
+			node.set_meta("over_tube", true)
+			count += 1
+			break
+	return count
+
+
+## Leva os bichos que passam por cima do tubo: cada um vai e volta entre s0 e s0 + length ao longo da
+## pista (a `lat` m do meio), na altura da tabela (um valor a cada OVER_STEP m), com um balanço leve.
+class _Patrol extends Node:
+	var track: RaceTrack
+	var _items: Array = []
+	var _time := 0.0
+
+	func add(node: Node3D, s0: float, length: float, lat: float, heights: PackedFloat32Array, speed: float, start: float) -> void:
+		_items.append({"node": node, "s0": s0, "length": length, "lat": lat, "heights": heights, "speed": speed, "t": start,
+			"phase": start * 3.1})
+		_place(_items[-1])
+
+	func _process(delta: float) -> void:
+		_time += delta
+		for it: Dictionary in _items:
+			it.t = fposmod(float(it.t) + delta * float(it.speed) / float(it.length), 2.0)
+			_place(it)
+
+	func _place(it: Dictionary) -> void:
+		var node: Node3D = it.node
+		if not is_instance_valid(node) or track == null or track.path == null:
+			return
+		var t: float = it.t
+		var forward := t < 1.0
+		var u := t if forward else 2.0 - t
+		var heights: PackedFloat32Array = it.heights
+		var f := u * (heights.size() - 1)
+		var k := mini(int(f), heights.size() - 2)
+		var y := lerpf(heights[k], heights[k + 1], f - k) + sin(_time * 0.5 + float(it.phase)) * 0.6
+		var s: float = float(it.s0) + u * float(it.length)
+		var frame := track.path.frame_at(s, it.lat, 0.0)
+		var dir := frame.basis.z * (1.0 if forward else -1.0)
+		dir.y = 0.0
+		# (a frente dos modelos é +Z)
+		node.global_transform = Transform3D(Basis.looking_at(-dir.normalized()), Vector3(frame.origin.x, y, frame.origin.z))
+
+
+## Cardumes em redemoinho, nos trechos abertos: um funil de peixinhos (mais largo em cima) em três
+## camadas que giram em velocidades diferentes (o nó de cada camada roda com o SceneryAnimator; os
+## peixes ficam de lado na camada, virados para onde ela gira). Devolve os centros.
+const VORTICES := 3
+const VORTEX_HEIGHT := 18.0
+
+
+static func _vortices(track: RaceTrack, root: Node3D, animator: SceneryAnimator, rng: RandomNumberGenerator) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var mesh := _fish_mesh()
+	var half := VORTEX_HEIGHT * 0.5
+	for v in VORTICES:
+		var o := _find_orbit(track, rng, SeaCanyon.random_open_s(track, rng), 140.0, Vector2(26, 70), Vector2(half + 2.0, half + 9.0),
+			Vector2(10, 10), Vector2(11, 11), half, 1.0, false, 80, 11.0)
+		if o.is_empty():
+			continue
+		var center: Vector3 = o[0]
+		var color := float(v % 4) / 3.0
+		for layer in 3:
+			var transforms: Array[Transform3D] = []
+			var data: Array[Color] = []
+			var count: int = [150, 190, 220][layer]
+			for k in count:
+				var a := rng.randf() * TAU
+				var h := rng.randf_range(-half, half)
+				# Funil: estreito embaixo, largo em cima; cada camada mais para fora
+				var r: float = (3.2 + (h + half) / VORTEX_HEIGHT * 5.5) * float([0.55, 0.8, 1.05][layer]) + rng.randf_range(-0.5, 0.5)
+				# No espaço do nó o eixo do redemoinho é o Z (o rotor gira em volta dele): o peixe olha para
+				# a tangente e fica com as costas para o eixo
+				var fwd := Vector3(-sin(a), cos(a), 0.0)
+				var up := Vector3(0.0, 0.0, 1.0)
+				var sc := rng.randf_range(1.3, 2.1)
+				transforms.append(Transform3D(Basis(up.cross(fwd), up, fwd).scaled(Vector3.ONE * sc), Vector3(cos(a) * r, sin(a) * r, h)))
+				data.append(Color(rng.randf(), rng.randf(), color, 0.0))
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = mesh
+			mm.instance_count = count
+			mm.buffer = Grandstands.pack_buffer(transforms, data)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Vortex%d_%d" % [v, layer]
+			mmi.multimesh = mm
+			mmi.material_override = _fish_mat
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = VISIBILITY
+			mmi.custom_aabb = AABB(Vector3(-12, -12, -half - 2.0), Vector3(24, 24, VORTEX_HEIGHT + 4.0))
+			root.add_child(mmi)
+			# (eixo Z do nó para cima)
+			mmi.global_transform = Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.UP), center)
+			animator.add_rotor(mmi, [0.55, 0.36, 0.24][layer])
+		SeaFloor.claim(Vector3(center.x, 0.0, center.z), 12.0, center.y + half + 1.0)
+		out.append(center)
+	return out
+
+
 ## Polvo gigante enroscado numa coluna quebrada, por fora da Curva do Polvo.
 static func _octopus(track: RaceTrack, root: Node3D) -> void:
 	var p := track.path
@@ -322,15 +510,22 @@ static func _octopus(track: RaceTrack, root: Node3D) -> void:
 # ---------------------------------------------------------------------------
 # Cardumes
 # ---------------------------------------------------------------------------
+## Cardumes: os de sempre e os pequenos que nadam bem perto do vidro.
+const SCHOOLS := 24
+const NEAR_SCHOOLS := 14
+
+
 static func _schools(track: RaceTrack, root: Node3D, animator: SceneryAnimator, rng: RandomNumberGenerator) -> void:
 	if _fish_mat == null:
 		_fish_mat = ShaderMaterial.new()
 		_fish_mat.shader = load("res://shaders/track/fish.gdshader")
 	var mesh := _fish_mesh()
 	var p := track.path
-	for f in 24:
+	for f in SCHOOLS + NEAR_SCHOOLS:
+		# (os últimos são menores e ficam bem perto do vidro)
+		var near := f >= SCHOOLS
 		var count := rng.randi_range(30, 70)
-		var spread := rng.randf_range(5.0, 11.0)
+		var spread := rng.randf_range(3.5, 6.0) if near else rng.randf_range(5.0, 11.0)
 		var color := float(rng.randi() % 4) / 3.0
 		var transforms: Array[Transform3D] = []
 		var data: Array[Color] = []
@@ -341,8 +536,9 @@ static func _schools(track: RaceTrack, root: Node3D, animator: SceneryAnimator, 
 			data.append(Color(rng.randf(), rng.randf(), color, 0.0))
 		var s0 := SeaCanyon.random_open_s(track, rng) if f % 5 != 0 else rng.randf() * p.length
 		# (o cardume: ±0,5 spread de altura e ±spread de largura, mais o vaivém dos peixes)
-		var o := _find_orbit(track, rng, s0, 100.0, Vector2(35, 200), Vector2(4, 18), Vector2(18, 14),
-			Vector2(55, 42), 6.0, spread * 0.5 + 1.5, true, 60, spread + 2.0)
+		var o := _find_orbit(track, rng, s0, 100.0, Vector2(14, 44) if near else Vector2(35, 200), Vector2(2, 12) if near else Vector2(4, 18),
+			Vector2(9, 7) if near else Vector2(18, 14), Vector2(20, 14) if near else Vector2(55, 42), 6.0, spread * 0.5 + 1.5, true, 60,
+			spread + 2.0)
 		if o.is_empty():
 			continue
 		var mm := MultiMesh.new()

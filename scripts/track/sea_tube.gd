@@ -12,8 +12,9 @@ extends RefCounted
 ## (sea_glass.gdshader), nervuras de bronze com pátina (sea_bronze.gdshader) a cada RIB_SPACING m:
 ## perfil com aba por fora e por dentro, pilastras na base com capitel dourado, luzes quentes embaixo,
 ## um friso ciano por dentro e, a cada BANNER_RIBS nervuras (entre as dos estandartes), um medalhão
-## dourado com o tridente pendurado no alto; a viga do topo com uma linha de luz. Só visual; em
-## pedaços para o recorte.
+## dourado com o tridente pendurado no alto; a viga do topo com uma linha de luz. As lâmpadas âmbar
+## das nervuras ganham um halo dourado (AtlantisRuins.add_halo) e, por cima de algumas setas de luz do
+## piso, há um painel "BOOST" pendurado (_boost_signs). Só visual; em pedaços para o recorte.
 ##
 ## Por dentro é seco: surface_carve() dá a máscara de onde ele atravessa a linha d'água (lá a
 ## superfície do mar não é desenhada) e corridor() o trecho perto da câmera, onde as partículas da
@@ -37,10 +38,10 @@ const CARVE_INSET := 0.35
 const CARVE_TEXEL := 0.75
 ## Meio comprimento do trecho do tubo passado às partículas da água (corridor()).
 const CORRIDOR := 48.0
-const METAL := Color(0.62, 0.43, 0.2)
+const METAL := Color(0.36, 0.24, 0.11)
 const GOLD := Color(1.0, 0.8, 0.32)
 const STONE := Color(0.84, 0.81, 0.74)
-const LAMP := Color(1.0, 0.82, 0.42)
+const LAMP := Color(1.0, 0.66, 0.24)
 const LED := Color(0.25, 0.95, 1.0)
 const VISIBILITY := 1100.0
 
@@ -349,6 +350,76 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 		emi.visibility_range_end = VISIBILITY
 		root.add_child(emi)
 		piece += 1
+	root.set_meta("boost_signs", _boost_signs(track, parent, root))
+
+
+## Painéis de luz "BOOST" pendurados sobre a pista (dentro do tubo e do túnel de cristal), um pouco
+## à frente de uma em cada BOOST_EVERY setas de luz do piso (TrackRoad._paint_chevrons): caixa escura
+## com a moldura acesa em ciano, o texto e as setas dos dois lados (Label3D, fonte Orbitron), presa ao
+## teto por duas hastes. Só enfeite (sem colisão). Devolve os s.
+const BOOST_EVERY := 3
+const BOOST_HEIGHT := 6.1
+const BOOST_SIZE := Vector2(7.2, 1.25)
+const BOOST_FONT := "res://assets/fonts/orbitron/Orbitron-Variable.ttf"
+
+
+static func _boost_signs(track: RaceTrack, parent: Node3D, root: Node3D) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var chevrons: PackedFloat32Array = parent.get_meta("chevrons", PackedFloat32Array())
+	var p := track.path
+	var mb := MeshBuilder.new()
+	var glow := MeshBuilder.new()
+	var k := 0
+	for cs in chevrons:
+		var s := cs + 26.0
+		var i := p.index_at(s)
+		if not (covers(track, i) or track.in_tunnel(i)):
+			continue
+		k += 1
+		if k % BOOST_EVERY != 1:
+			continue
+		var f := p.frame_at(s, 0.0, BOOST_HEIGHT)
+		var fwd := Vector3(f.basis.z.x, 0.0, f.basis.z.z).normalized()
+		var x := Vector3.UP.cross(fwd).normalized()
+		var basis := Basis(x, Vector3.UP, fwd)
+		var w := BOOST_SIZE.x
+		var h := BOOST_SIZE.y
+		mb.box(Transform3D(basis, f.origin), Vector3(w, h, 0.22), Color(0.03, 0.05, 0.08))
+		# Moldura acesa (frente e verso) e as hastes até o teto
+		for z: float in [-0.13, 0.13]:
+			for y: float in [-1.0, 1.0]:
+				glow.box(Transform3D(basis, f.origin + Vector3.UP * y * (h * 0.5 - 0.04) + fwd * z), Vector3(w, 0.07, 0.02), LED)
+			for sx: float in [-1.0, 1.0]:
+				glow.box(Transform3D(basis, f.origin + x * sx * (w * 0.5 - 0.04) + fwd * z), Vector3(0.07, h, 0.02), LED)
+		for sx: float in [-1.0, 1.0]:
+			mb.box(Transform3D(basis, f.origin + x * sx * w * 0.36 + Vector3.UP * (h * 0.5 + 1.2)), Vector3(0.1, 2.4, 0.1), METAL)
+		# Texto dos dois lados: quem vem lê "»» BOOST ««"
+		for face: float in [-1.0, 1.0]:
+			var label := Label3D.new()
+			label.text = ">>>  BOOST  <<<"
+			label.font = load(BOOST_FONT)
+			label.font_size = 150
+			label.pixel_size = 0.0058
+			label.modulate = Color(0.45, 1.0, 1.0)
+			label.outline_size = 10
+			label.outline_modulate = Color(0.0, 0.25, 0.32)
+			label.shaded = false
+			label.double_sided = false
+			label.render_priority = 2
+			label.visibility_range_end = 260.0
+			root.add_child(label)
+			# (a frente do Label3D é +Z: virado para quem vem pela pista, e o verso para o outro lado)
+			label.global_transform = Transform3D(Basis(x * -face, Vector3.UP, fwd * -face), f.origin - fwd * face * 0.135)
+		out.append(s)
+	if not mb.is_empty():
+		var mi := MeshInstance3D.new()
+		mi.name = "BoostSigns"
+		mi.mesh = mb.commit(null, TrackMaterials.sea_bronze("sea_tube"))
+		glow.commit(mi.mesh as ArrayMesh, SkyDeck.glow(0.0, 1.6, 3.2))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 600.0
+		root.add_child(mi)
+	return out
 
 
 ## Vidro e viga do topo entre as amostras i e j.
@@ -449,6 +520,7 @@ static func _rib(track: RaceTrack, data: Dictionary, mb: MeshBuilder, lamps: Mes
 		var c := point(track, data, i, t, 0.08)
 		var y3 := (point(track, data, i, t + 0.01) - point(track, data, i, t - 0.01)).normalized()
 		lamps.box(Transform3D(Basis(tangent, y3, tangent.cross(y3)).orthonormalized(), c), Vector3(thick * 0.6, 0.7, 0.06), LAMP)
+		AtlantisRuins.add_halo(c, 1.5)
 	var a2 := point(track, data, i, 0.2, 0.05)
 	for n in range(5, ARC - 4):
 		var b2 := point(track, data, i, float(n + 1) / ARC, 0.05)

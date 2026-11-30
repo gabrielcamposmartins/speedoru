@@ -15,7 +15,7 @@ const RIB_DEPTH := 0.4
 const BASE_GAP := 0.8
 const METAL := SeaTube.METAL
 const STONE := Color(0.84, 0.81, 0.74)
-const LAMP := Color(1.0, 0.82, 0.42)
+const LAMP := Color(1.0, 0.66, 0.24)
 const LED := Color(0.25, 0.95, 1.0)
 const BANNER_EVERY := 4
 const LIGHT_SPACING := 30.0
@@ -73,7 +73,7 @@ static func build(track: RaceTrack, s0: float, s1: float, parent: Node3D) -> voi
 	var mi := MeshInstance3D.new()
 	mi.name = "Frame"
 	mi.mesh = metal.commit(null, TrackMaterials.sea_bronze("glass_tunnel"))
-	stone.commit(mi.mesh as ArrayMesh, TrackMaterials.sea_stone("tunnel_portal", false, {"no_outline": true, "panel_size": 1.0}))
+	stone.commit(mi.mesh as ArrayMesh, TrackMaterials.sea_stone("tunnel_portal", false, {"panel_size": 1.0}))
 	lamps.commit(mi.mesh as ArrayMesh, SkyDeck.glow(0.0, 1.8, 3.4))
 	leds.commit(mi.mesh as ArrayMesh, SkyDeck.glow(0.35, 1.6, 3.4))
 	root.add_child(mi)
@@ -171,6 +171,7 @@ static func _rib(track: RaceTrack, mb: MeshBuilder, lamps: MeshBuilder, leds: Me
 		var c := _arc(track, i, t, 0.06)
 		var y := (_arc(track, i, t + 0.01) - _arc(track, i, t - 0.01)).normalized()
 		lamps.box(Transform3D(Basis(tangent, y, tangent.cross(y)), c), Vector3(thick * 0.6, 0.5, 0.06), LAMP)
+		AtlantisRuins.add_halo(c, 1.2)
 	var a := _arc(track, i, 0.25, 0.04)
 	for n in range(4, ARC - 3):
 		var t1 := float(n + 1) / ARC

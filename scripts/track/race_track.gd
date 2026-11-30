@@ -138,6 +138,7 @@ func rebuild(staged := false) -> void:
 	TrackMaterials.metal = layout.sky
 	TrackMaterials.marble = layout.undersea and not layout.sky
 	TrackMaterials.candy = layout.clouds and not layout.sky and not layout.undersea
+	TrackMaterials.neon = city != null and city.modern()
 	_compute_profile()
 	# [nome no log, texto na tela de carregamento, peso (≈ ms), etapa]
 	var steps := [
@@ -205,6 +206,7 @@ func rebuild(staged := false) -> void:
 		# (cachoeiras, cipós e árvores sobre a pista), a vida marinha, corais, algas e musgo
 		# (no leito e nas construções) e a água (superfície espelhada com o céu, o sol e barcos, luz,
 		# bolhas e a troca de ambiente na linha d'água); nada de campo
+		AtlantisRuins.reset_halos()
 		steps.append(["leito", "Leito do mar e montanhas", 600, func(): SeaFloor.build(self, _root)])
 		steps.append(["aqueduto", "Aqueduto e pilares", 300, func(): SeaCauseway.build(self, _root)])
 		steps.append(["tubo", "Tubo de vidro", 400, func(): SeaTube.build(self, _root)])
@@ -536,7 +538,6 @@ func apply_mood(time_of_day: int, biome: int) -> void:
 	if leaves:
 		leaves.apply_mood(time_of_day, biome)
 	if city and _root:
-		TrackCity.apply_biome(_root, biome)
 		TrackCity.set_night(night)
 	if layout and layout.sky and _root:
 		SkyWorld.apply_mood(self, time_of_day)

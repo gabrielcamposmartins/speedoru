@@ -42,6 +42,8 @@ O carro fica à direita; à esquerda, os botões grandes
   da aba e, ao voltar a uma aba, volta na última pista escolhida nela (na sala, só o anfitrião vê as
   abas). Na corrida o horário/ambiente ficam como escolhidos (N/B só no treino livre) e
   o carro não muda: a garagem do Tab só existe no treino livre (e pausa o jogo enquanto aberta).
+- **Tela dividida:** dois jogadores neste computador, cada um numa metade da tela (veja
+  [Tela dividida](#tela-dividida-multiplayer-local)).
 - **Multiplayer:** salas, amigos, grupo, ranking, perfil e a aba **Servidor** (endereço IPv4/IPv6, servidores salvos com nome, últimas conexões e **hospedar** um servidor no próprio PC) (veja [Multiplayer](#multiplayer-servidor-dedicado--turso)); convites e avisos aparecem em qualquer tela do menu.
 - **Garagem:** Estúdio, Galeria e Loja, com o carro mudando na hora ao lado. No Estúdio e na
   Galeria o painel é compacto e fica à direita (o carro vem para o centro-esquerda); a Loja usa o
@@ -856,10 +858,46 @@ acumula perto do chão e nos vales (as duas a 72% da densidade dos presets, `Day
 MSAA 4x no projeto. Na garagem o carro assenta na plataforma e fica preso nela (nivelado e
 congelado; solta para assentar de novo quando a engenharia muda).
 
-**Contorno anime:** `shaders/outline_post.gdshader` não desenha linha em superfícies com rugosidade 0
-— grama 3D, bandeirolas, barreiras e muretas, arquibancadas e público, prédio dos boxes (com vidro e anúncios), postes do alambrado, postes de luz,
-colunas, mastros, pernas de painéis e torres de pórticos (`TrackMaterials.plain()` / `pit()`; nos
-geradores, `MeshBuilder.posts()`).
+### Estilo do cenário
+
+As regras que todo item de pista segue, em todas as pistas, para as coisas combinarem umas com as
+outras (personagem em cel sobre cenário pintado):
+
+- **Contorno anime só nos personagens.** A linha do `shaders/outline_post.gdshader` é dos **carros**
+  (jogador, rivais, safety car, piloto), dos **balões de mascote** e dos **bichos do mar** de
+  Atlantis. **Nada do cenário leva contorno**, em nenhuma pista: asfalto, terreno, grama, árvores e
+  palmeiras, prédios, barreiras, alambrado, arquibancadas e público, boxes, vidros, anúncios e
+  painéis, postes, pórticos, pontes, túneis, barcos, mobiliário de rua, marcos de Las Vegas, o metal
+  da Sky Aerobase, a pedra de Atlantis e os brinquedos, as nuvens e as pelúcias da Rainbow Raceway.
+  Antes havia mistura (em Mônaco os iates e os guarda-sóis tinham linha preta grossa ao lado de
+  prédios sem linha nenhuma; em Las Vegas, as palmeiras e as passarelas).
+- **Como se marca:** o contorno lê a rugosidade gravada pelo material. **`ROUGHNESS` 0 ou 1 = sem
+  contorno** (até 0,02 de distância de 0 ou de 1: 1 para o que é fosco e não tem reflexo, 0 a 0,015
+  para o que tem brilho, como plástico, vidro e metal); qualquer valor no meio desenha a linha. Os
+  materiais do cenário (`TrackMaterials`, `building*`, `candy*`, `metal_plate*`, `glass`,
+  `vegas_icon`, `city_ground`, `boat`, `balloon`…) gravam sempre um dos dois extremos e não têm mais
+  a opção `no_outline`. (O limite antigo deixava passar o 0,015 — que o canal de 7 bits arredonda
+  para 2/127 —, e o plástico da Rainbow, o metal da Sky Aerobase e três marcos de Las Vegas saíam
+  com linha mesmo marcados como "sem contorno".) Exceção: o asfalto com reflexo (verniz da Rainbow,
+  hexágonos de Atlantis, molhado de Las Vegas) precisa da rugosidade de verdade para refletir; como
+  é chão, só aparece linha na borda de um trecho elevado.
+- **O carro nunca perde a linha.** `car_paint.gdshader` e `car_rim.gdshader` prendem a rugosidade
+  entre 0,04 e 0,96: a pintura **Fosca** (rugosidade 1) deixava a carroceria sem contorno, só com as
+  outras peças contornadas.
+- **Luz toon no que é sólido.** Construções, objetos, árvores e chão usam `diffuse_toon` (dois
+  degraus de luz, com `RIM` claro na borda). Fogem disso de propósito, por material: a **pelúcia**,
+  a **lã** e o **leito/rocha de Atlantis** (`diffuse_lambert_wrap`, luz envolvente, sem degrau), o
+  **metal da Sky Aerobase** (`diffuse_burley` + reflexo), a **água** e o **vidro transparente**
+  (reflexo de verdade). Neon, LED, telões, feixes e hologramas são `unshaded` (só acendem).
+- **Vegetação com o shader das árvores.** Tudo o que é planta usa `tree*.gdshader` /
+  `pine_fill` / `leaf` / `grass` (vento, paleta do ambiente, sem contorno) — inclusive as palmeiras
+  de Mônaco e de Las Vegas, que usavam o material das construções e pareciam recortes de papel.
+- **Como conferir:** `tests/style_inventory.gd` lista os materiais de uma pista com o modo de luz e
+  marca os que levam contorno; `tests/style_shots.gd` tira as mesmas vistas em qualquer pista, cada
+  uma também com a máscara do contorno (magenta = sem linha).
+
+Postes e pilares continuam em `MeshBuilder.posts()` / `TrackMaterials.plain()` (material liso, sem
+juntas de painel).
 
 **Texturas das construções:** `shaders/track/building*.gdshader` misturam a cor de vértice com três
 texturas projetadas no espaço do objeto (`assets/track/textures/`, geradas por
@@ -1202,8 +1240,8 @@ monta a cena certa, e para os clientes no `race_start`).
   curvo sobre a pista e luz branca) nos pontos-chave da volta, e parte das janelas dos prédios
   acende (`city_building.gdshader`, `TrackCity.set_night`).
 - **Ambiente:** as copas das árvores e a grama dos jardins seguem o tema (outono laranja, sakura
-  rosa, fantasia roxa) pelos globais do shader; as palmeiras puxam um pouco para ele
-  (`TrackCity.apply_biome`).
+  rosa, fantasia roxa) pelos globais do shader; as palmeiras puxam só um pouco para ele (o verde
+  delas entra na paleta dos pinheiros do mesmo shader).
 - **Área de escape:** a faixa asfaltada entre a pista e a barreira é o piso `RUNOFF` — anda como
   asfalto, mas conta como fora da pista para os limites (cortar a chicane por ela é infração).
 - Nenhum prédio cobre a pista fora do túnel (o gerador descarta plantas que, mesmo recortadas,
@@ -1267,6 +1305,11 @@ pistas: com o padrão (tradução) o Godot não os leva para o jogo exportado.
   tem esquinas de 90° em canto vivo: só elas são arredondadas até 17 m de raio no eixo
   (`round_corners`), o resto não muda. A Strip (Las Vegas Blvd.) tem ~1,9 km de reta; meia-largura
   6,6 m (7,4 m nas curvas fechadas). Plano: o deserto não tem desnível.
+- **Asfalto** (`TrackMaterials.neon`, ligado nas cidades "modern"): novo e quase preto
+  (`TrackRoad.NEON_ASPHALT`) e, à noite, com brilho de molhado em poças e **refletindo as luzes da
+  cidade** em riscos de cor que vêm do horizonte até a câmera (`track_surface_neon.gdshader`,
+  `SURFACE_NEON` no `track_surface_common.gdshaderinc`: colunas de cor pela direção do raio refletido,
+  mais fortes em ângulo rasante). De dia é só o asfalto escuro.
 - **Boxes:** à esquerda; a faixa real sai depois da curva 1, mas a do jogo acompanha a reta e
   termina antes dela (s = −230 a +150). O Grand Prix Plaza (o prédio real dos boxes) dá lugar ao
   complexo do jogo.
@@ -1285,6 +1328,13 @@ pistas: com o padrão (tradução) o Godot não os leva para o jogo exportado.
   escritórios e, nos lotes estreitos, lojas e motéis. Lotes achados por erosão da máscara de lugares
   livres (2 m) e crescidos lado a lado; marcados com `"f": 1` no JSON. Fachadas próprias (vidro
   dourado, bronze, branco de hotel, vidro azul, salmão) depois das 14 do OSM.
+- **Fachadas de cassino** (`vegas` = 1 no `city_building.gdshader`, só aqui; Mônaco não muda): as
+  torres ganham **vidro colorido** (dourado, bronze, azul, verde-água) e, à noite, cada prédio tem a
+  sua luz — janelas num tom próprio (quente, branco-frio, rosa, ciano, lilás) e em quantidade própria,
+  a fachada **lavada de cor** de baixo para cima e no alto (magenta, ciano, dourado, roxo, vermelho,
+  verde ou azul), **filetes de LED** nas quinas e na borda da laje. Algumas paredes grandes das torres
+  viram **telões de LED** (pixels de 1,1 m) com três shows que se alternam: ondas em diagonal, anéis
+  abrindo e barras de equalizador; de dia aparecem mais fracos.
 - **Luzes da cidade** (`scripts/track/city_neon.gd`, etapa "neon", só nas cidades "modern"): cada
   prédio traz o tipo de letreiro (`"v"`), o ponto da pista mais perto (`"tp"`) e a distância (`"td"`);
   o letreiro vai na parede virada para a pista.
@@ -1325,21 +1375,59 @@ pistas: com o padrão (tradução) o Godot não os leva para o jogo exportado.
     contidos, à noite fortes, com glow (`CityNeon.set_night`).
   - **Postes** com braço sobre a rua dos dois lados das ruas largas (≥ 9 m), alternados a cada 17 m.
 - **Marcos** (`scripts/track/city_landmarks.gd`, chave `landmarks` do JSON):
-  - **Sphere**: tela de LED esférica (`shaders/track/vegas_sphere.gdshader`) com três shows que se
-    alternam — o olho gigante (olhando para o circuito), um planeta e ondas de néon —; a grade de
-    LEDs só aparece de perto; à noite brilha forte;
-  - **Torre Eiffel** do Paris Las Vegas (165 m): treliça de bronze com lâmpadas douradas;
-  - **High Roller** (158 m de diâmetro): a roda-gigante de Suzuka em escala real, no plano mapeado;
+  - **Sphere**: tela de LED esférica (`shaders/track/vegas_sphere.gdshader`) com cinco shows que se
+    alternam — o olho gigante (olhando para o circuito), a **carinha amarela** sorrindo (olha para os
+    lados e pisca), um planeta, a **bandeira quadriculada** ondulando e ondas de néon —; a grade de
+    LEDs só aparece de perto; à noite brilha sem estourar no branco;
+  - **Torre Eiffel** do Paris Las Vegas (165 m): treliça de bronze, **dourada pelos refletores** à
+    noite, com lâmpadas ao longo das pernas e na borda dos andares **cintilando** cada uma no seu
+    ritmo e um **farol** de dois feixes girando no topo;
+  - **High Roller** (158 m de diâmetro): a roda-gigante de Suzuka em escala real, no plano mapeado,
+    com o **aro de LED** (gomos acesos nos dois aros, a luz correndo e a cor girando devagar);
   - **Fontes do Bellagio**: jatos no lago (`vegas_fountain.gdshader`), coreografia de ~36 s (ondas
     correndo pela fileira, todos juntos e o estouro final) com pausa entre os shows.
+- **Marcos montados em código** (`scripts/track/vegas_icons.gd` + `shaders/track/vegas_icon.gdshader`;
+  homenagens, sem nomes de verdade). Os que têm prédio no mapa entram no lugar dele pelo nome
+  (`CityLandmarks.NAMED`); o templo e o arco ficam num lote de preenchimento colado na pista
+  (`CityLandmarks.CLAIMS`: o do mapa fica escondido atrás de outros prédios). `CityLandmarks.prepare`
+  marca esses prédios (`"icon"`) antes de a cidade ser desenhada: o `TrackCity` não faz a caixa e o
+  `CityNeon` não põe letreiro.
+  - **Campanário** (Venetian, 96 m, a ~50 m da pista): torre de tijolo com lesenas, campanário de
+    pedra branca com os vãos em arco acesos por dentro, ático com o leão dourado, agulha verde e o anjo
+    dourado no topo;
+  - **Torre-guitarra** (Hard Rock, 170 m): corpo e braço de vidro azul, o contorno aceso mudando de
+    cor, captadores, ponte e tarraxas, **seis cordas de luz** com a luz correndo da ponte até a mão e,
+    à noite, seis feixes coloridos saindo da mão para o céu;
+  - **Arco do Triunfo** e o **balão de ar quente** do Paris (gomos dourados, anel de lâmpadas correndo,
+    cesta e mastro), ao lado da Torre Eiffel;
+  - **Templo romano** (Caesars Palace): frontão dourado, colunas, estátua alada no topo, colunatas com
+    estátuas douradas dos lados, fonte acesa e dois leões na frente;
+  - **Torre-agulha** (Stratosphere, 350 m) ao norte e **pirâmide de vidro preto** (Luxor) com a
+    esfinge, as quinas piscando e o **feixe de luz** do topo ao sul: fora do mapa, na direção real e
+    mais perto do que de verdade (`NEEDLE_AT`, `PYRAMID_AT`);
+  - **Passarelas de pedestres** sobre a Strip (`CityLandmarks.BRIDGES`, três; cada uma procura o
+    ponto mais perto em que as torres e as escadas não encostam em prédio): tabuleiro coberto a 7,6 m,
+    **faixa de LED** correndo dos dois lados, torres de elevador de vidro e escadas rolantes. Sem
+    colisão.
+  O shader lê a cor do vértice como sRGB; alfa 1 = superfície comum, que à noite recebe a luz dos
+  refletores (mais forte no pé); alfa < 1 = parte acesa, e o alfa é a fase das lâmpadas em sequência
+  (ou cintilando); `hue_cycle` gira a cor; `courses` risca fiadas de tijolo, pedra ou andares.
+- **Céu à noite** (`scripts/track/vegas_sky.gd`, nó `VegasSky`): **holofotes de estreia** no alto de
+  nove torres de cassino perto da pista — pares de feixes brancos e coloridos cruzando e varrendo o
+  céu (`searchlight.gdshader`) — e **fogos de artifício** em oito pontos em volta do circuito
+  (`shaders/track/vegas_firework.gdshader`: um quadrado de frente para a câmera; o rojão sobe e estoura
+  em dois anéis de fagulhas que caem, cintilam e somem, cada estouro numa cor). De dia tudo apagado.
 - **Elementos:** arquibancadas na reta (em frente aos boxes, coberta), na curva 1, na Koval, na
   chicane da Sphere e na curva da Harmon; áreas de escape nas frenagens fortes; anúncios e postes em
   toda a volta; pórticos e placas de frenagem; bandeira dos EUA nos mastros.
 - Recorde por pista em `best_lap_las_vegas` (volta mínima plausível de 80 s).
 - Teste: `tests/las_vegas_test.gd` (comprimento, pista plana, pisos, grid e boxes no asfalto, cidade
-  sem mar/túnel, os quatro marcos, prédios de preenchimento, letreiros e postes, nada sobre a pista);
-  capturas em `tests/las_vegas_shots.gd` (horário 2 = noite; inclui as placas famosas, um
-  dirigível e a cobertura de LED).
+  sem mar/túnel, os quatro marcos, os marcos montados em código fora da pista, os prédios que dão
+  lugar a eles, o farol, o aro de LED e os feixes, as passarelas com vão livre, holofotes e fogos, o
+  asfalto de neon e as fachadas de cassino, prédios de preenchimento, letreiros e postes, nada sobre
+  a pista); capturas em `tests/las_vegas_shots.gd` (com janela, `--offline`; horário 2 = noite; inclui
+  os marcos novos vistos da pista, uma passarela, os fogos, as placas famosas, um dirigível e a
+  cobertura de LED; o 5º argumento captura só os nomes dados).
 - Dados: © colaboradores do OpenStreetMap, licença ODbL (https://www.openstreetmap.org/copyright).
 
 ## Sky Aerobase (pista fantasia no céu)
@@ -1452,17 +1540,24 @@ Segunda pista da categoria **Fantasia**: Atlântida submersa. `scenes/tracks/atl
   reflexo, montantes a cada 8 m) e **friso de LED ciano** no alto; a colisão é a mesma das outras
   pistas. Escape maior por fora das curvas lentas; laje de colisão sob os pisos (`DeckFloor`, como
   na Sky: não há chão de colisão). 14 boxes (todo o grid online).
-- **Pista**: asfalto azul-ardósia, zebras ciano e brancas, faixa de lajes de pedra até a barreira e
-  um friso de LED ciano dentro de cada linha branca, com o pulso correndo (`TrackRoad`). Postes são
-  colunas de pedra com braço de bronze e lanterna de luz fria.
+- **Pista**: piso de **placas hexagonais de vidro azul-escuro** com as juntas acesas em ciano e
+  brilho de piso molhado (`track_surface_hex.gdshader`: a grade em coordenadas de mundo, cada placa
+  num tom, algumas acendendo devagar; some de longe), zebras ciano e brancas, faixa de lajes de pedra
+  até a barreira e um friso de LED ciano largo dentro de cada linha branca, com o pulso correndo
+  (`TrackRoad`). Nas retas, a cada ~170 m, **setas de luz** no piso (`_paint_chevrons`: moldura e três
+  setas em "V" acesas, com o mesmo pulso) e, por cima de uma em cada três, um **painel "BOOST"**
+  pendurado dentro do tubo ou do túnel (`SeaTube._boost_signs`: caixa escura com a moldura acesa e o
+  texto dos dois lados) — só enfeite, não dão impulso. Postes são colunas de pedra com braço de bronze
+  e lanterna de luz fria.
 - **Pedra de Atlântida** (`TrackMaterials.marble`, ligado pelo RaceTrack nesta pista): tudo o que
   passa por `TrackMaterials.building()` (barreiras, boxes, arquibancadas, objetos, ruínas) usa
   `sea_stone.gdshader` — o `building_common` com o cinza puxado para mármore, **sem o contorno anime**
-  (`no_outline` forçado), juntas de cantaria (blocos em fiadas desencontradas, cada um num tom),
+  (como todo o cenário), juntas de cantaria (blocos em fiadas desencontradas, cada um num tom),
   musgo em duas escalas (manchas grandes e tufos finos) nas faces de cima, fios finos de alga
   escorrendo nas paredes, colônias de coral pequenas (rosa, laranja e roxo) com borda e pólipos —
-  algas e coral só debaixo d'água; no trecho emerso a pedra fica com o musgo —, as faces de baixo
-  mais escuras, **sem reflexo do céu** (`SPECULAR = 0`: sem contorno a rugosidade é 0 e a pedra, o
+  algas e coral só debaixo d'água; no trecho emerso a pedra fica com o musgo —, a pedra
+  **envelhecida** (`aged`: manchas grandes escurecidas e escorridos descendo as paredes, mais debaixo
+  d'água que fora: as ruínas brancas pareciam novas), as faces de baixo mais escuras, **sem reflexo do céu** (`SPECULAR = 0`: sem contorno a rugosidade é 0 e a pedra, o
   leito, a rocha do cânion, os corais, o bronze e os estandartes viravam um espelho da água) e a
   **cáustica** da água (`caustics.gdshaderinc`: dois Voronoi animados, só abaixo
   da linha d'água, voltada para cima, some de longe). `TrackMaterials.set_sea` troca os parâmetros
@@ -1517,7 +1612,7 @@ Segunda pista da categoria **Fantasia**: Atlântida submersa. `scenes/tracks/atl
     do mar e viram a cadeia de montanhas** do trecho emerso (a 24 m da pista, picos de 34 a 112 m,
     rocha mais saliente e quase sem patamares). Material `canyon_rock.gdshader`, com muita **variação
     de cor**: estratos em faixas (debaixo d'água ardósia azulada, ocre, ferrugem, roxo acinzentado e
-    verde mineral; acima do mar creme, ocre, terracota, tijolo e cinza), a sequência mudando por
+    verde mineral; acima do mar calcário em tons de cinza, com musgo e trepadeiras descendo em manchas), a sequência mudando por
     região, do tom da faixa até bem escuro pela **textura de ruído** (três eixos: manchas, médias,
     grão), escorridos de ferrugem, veios claros de quartzo, rachaduras (textura de células), colônias
     de líquen e esponjas em pontinhos de cores vivas, relevo (normal map do ruído), musgo e areia nos
@@ -1562,6 +1657,13 @@ Segunda pista da categoria **Fantasia**: Atlântida submersa. `scenes/tracks/atl
     moldurada, fuste com êntase e doze caneluras em facetas (o toon mostra as listras), equino, as duas
     volutas enroladas e o ábaco; as quebradas têm o topo irregular. A muralha do anfiteatro tem
     estátuas (Poseidon e a deusa, alternando) em pedestais no alto.
+    Os **colossos** (`_colossi`): Poseidon em pé com o tridente, Poseidon no trono e o busto da deusa,
+    gigantes (até ~35 m), em pedestais saindo do leito a poucos metros do vidro nos trechos abertos, com
+    a cabeça a 3 m da superfície (da pista se vê o colosso da coxa para cima), cobertos de coral e musgo
+    (material próprio da pedra), com algas penduradas, jardins de corais no pé e lanternas nos cantos.
+    Cada lanterna (as das ruínas, das pontes, dos aquedutos e das praças) e cada lâmpada âmbar das
+    nervuras do tubo e do túnel ganha um **halo dourado** (`build_halos`: billboards aditivos do
+    `vent_glow.gdshader` num MultiMesh por célula): as ruínas ficam pontilhadas de luz quente na água azul.
   - `SeaVents` ("vulcões"): **10 vulcões de bolhas** logo ao lado do tubo nos trechos abertos (3 a 22 m
     da borda dele, sem encostar no tubo, na laje nem nos arcos) — montes de rocha vulcânica irregular
     (anéis com ruído, sulcos de lava escorrida), crostas minerais coloridas perto da boca (enxofre,
@@ -1661,7 +1763,13 @@ Segunda pista da categoria **Fantasia**: Atlântida submersa. `scenes/tracks/atl
     precisarem para passar por cima das ruínas, naufrágios e vulcões, e os bandos contam a altura e a
     largura em separado: um cardume é bem mais largo que alto), o polvo gigante numa
     coluna por fora da Curva do
-    Polvo e grupos de **águas-vivas brilhantes** (sino em domo com a borda em lóbulos, quatro braços
+    Polvo e grupos de **águas-vivas brilhantes**, **tubarões-baleia** pintados passando devagar junto do tubo, bichos
+    **passando logo acima do vidro** na volta toda debaixo d'água, também nos cânions (`_over_tube`:
+    raias, tartarugas, tubarões, golfinhos e tubarões-baleia grandes indo e voltando ao longo da pista,
+    1,5 a 4 m acima do tubo, levados pela `_Patrol` — um nó só para todos, porque o vaivém do
+    `SceneryAnimator` sobe e desce 4 m e ali não há essa folga), cardumes pequenos bem perto do vidro e
+    **cardumes em redemoinho** (`_vortices`: ~560 peixinhos num funil de 18 m em três camadas que giram
+    em velocidades diferentes) (as águas-vivas: sino em domo com a borda em lóbulos, quatro braços
     orais franzidos e dezesseis tentáculos finos; `jellyfish.gdshader`, aditivas, mais fortes à
     noite); todos andam pelo `SceneryAnimator` (Rust) e nadam no shader (`sea_creature.gdshader`: um
     material só, cor e nado por *instance uniform*, peso da animação na cor de vértice).
@@ -1672,7 +1780,8 @@ Segunda pista da categoria **Fantasia**: Atlântida submersa. `scenes/tracks/atl
   da água escorrendo (`water_exit.wav`: o estouro na superfície, um tum grave, a água escorrendo e
   pingos; bus Crowd).
 - **Linha d'água** (`SeaAtmosphere`): a altura da câmera contra `water_level` mistura (faixa de
-  ±0,8 m) o ambiente do período com o de **debaixo d'água** (`SeaWorld.UNDER`: névoa densa e azul,
+  ±0,8 m) o ambiente do período com o de **debaixo d'água** (`SeaWorld.UNDER`: névoa densa azul-turquesa — de dia mais
+  clara e com os raios de sol mais fortes, para a água ficar luminosa —,
   céu e reflexos de água, luz do sol mais fraca e fria, sem névoa rasteira nem espalhamento da luz na
   névoa; a perspectiva aérea zerada, então a névoa é só a cor da água — com o céu misturado o fundo
   ficava azul-claro e lavado —, e a névoa de altura escurecendo a água abaixo de `deep_start` m de
@@ -1695,7 +1804,10 @@ Segunda pista da categoria **Fantasia**: Atlântida submersa. `scenes/tracks/atl
     pontas pretas), **golfinho** (bico, melão, dorsal falcada, o capote escuro), **tartaruga-verde**
     (carapaça com as placas de verdade em relevo, plastrão claro, nadadeiras da frente longas como
     asas) e o **polvo** (manto rugoso, olhos com a pupila em barra, sifão, membrana e oito braços
-    com as ventosas: três descem enrolados na coluna, cinco ficam soltos com as pontas enroladas).
+    com as ventosas: três descem enrolados na coluna, cinco ficam soltos com as pontas enroladas) e
+    o **tubarão-baleia** (11 m: cabeça larga e achatada com a boca enorme na frente, olhos pequenos nos
+    cantos, cinco fendas compridas, a primeira dorsal bem atrás, peitorais grandes em foice e a cauda
+    em meia-lua; as pintas brancas em fileiras do dorso são desenhadas no shader, `spots = 2`).
     A cor de vértice vai para o `sea_creature.gdshader`: R = peso do nado, G = ventre, B =
     escurecimento (olhos, guelras, sulcos, bordas das placas, oclusão) e A = a cor de destaque; a cor
     final é `mix(mix(dorso, ventre, G), destaque, A) × (1 − 0,85·B)`, com dorso, ventre e destaque de
@@ -1731,13 +1843,16 @@ Segunda pista da categoria **Fantasia**: Atlântida submersa. `scenes/tracks/atl
   tubo com chaminés, relíquias dos trechos abertos fora do tubo, corais elaborados, cavernas,
   estandartes no tubo e no aqueduto, cipós e árvores sobre a pista com a folga dos carros, bandeiras
   nas cristas, barcos perto da pista, a janela do céu, troca de névoa na linha d'água e o
-  Environment de volta ao sair, gotas na tela e som saindo da água, carro parado nas curvas e
+  Environment de volta ao sair, gotas na tela e som saindo da água, o piso hexagonal com as setas de
+  luz e os painéis BOOST dentro do tubo, os halos das lanternas, os colossos fora do tubo e abaixo da
+  superfície, os bichos por cima do tubo, os tubarões-baleia e os redemoinhos, carro parado nas curvas e
   rampas); a galeria dos modelos em `tests/atlantis_models_gallery.gd` (com janela, `--offline`: esconde
   o cenário e monta cada peça do fundo do mar sozinha, de perto, num lugar plano do leito longe da
   pista, com os materiais e a luz do jogo — uma captura por peça); capturas em
   `tests/atlantis_abyss_shots.gd` (com janela: rode com `--offline`), inclusive
   a Chicane do Tridente (chegando, por dentro e do alto), o tridente gigante, um cardume, as
-  águas-vivas, o kelp, um recife do leito e as relíquias de perto.
+  águas-vivas, o kelp, um recife do leito e as relíquias de perto, os colossos (da pista e de fora), um
+  bicho passando por cima do tubo, o tubarão-baleia, um redemoinho, as setas de luz e um painel BOOST.
 
 ## Rainbow Raceway (pista fantasia fofa nas nuvens)
 
@@ -1759,16 +1874,28 @@ entre ilhas voadoras, arco-íris e ursinhos de pelúcia. `scenes/tracks/rainbow_
   vizinhos ficam a 60 m ou mais. A linha de corrida (`rainbow_raceway_raceline.csv`) leva a elevação, como
   a de Suzuka: o `RacingLine` projeta cada ponto com a altura e não mistura os dois níveis no cruzamento.
   Os bots fazem ~76 s (volta mínima plausível online: 55 s).
-- **Barreiras em toda a volta** (ninguém cai; não há `FallWatch`): muro acolchoado cor-de-rosa com o
-  topo arredondado, um **rolo de almofada** creme por cima e **corações acesos** na face a cada ~10 m
-  (`TrackBarriers._cloud_wall`; colisão igual à das outras pistas). Escape maior por fora das curvas
-  lentas; laje de colisão sob os pisos (`DeckFloor`); 14 boxes (todo o grid online).
-- **Pista** (`TrackRoad`, com `clouds`): **asfalto rosa envernizado** (`track_surface_gloss.gdshader`:
-  o piso de sempre com brilho e reflexo do céu), **zebras de arco-íris** (as seis cores em sequência),
-  faixa creme até a barreira com as **seis listras do arco-íris** no pé dela, **corações brancos
-  pintados** no meio da pista (vazados a cada ~55 m nas retas, com um par de pequenos cheios nas
-  faixas) e **três estrelas acesas** no piso na saída de cada curva lenta. Os postes são **bengalas de
-  doce** listradas com o gancho sobre a pista e uma estrela pendurada (luz de verdade à noite).
+- **Barreiras em toda a volta** (ninguém cai; não há `FallWatch`): muro acolchoado de plástico
+  **cor-de-rosa forte e brilhante** em gomos de 8 m (costura escura entre eles, rodapé magenta, friso
+  claro), com o topo arredondado, um **rolo de almofada** rosa-claro por cima com um filete branco, um
+  **coração aceso** com moldura no meio de cada gomo (grande e pequeno alternando) e brilhinhos de
+  quatro pontas (`TrackBarriers._cloud_wall`; colisão igual à das outras pistas). Escape maior por fora
+  das curvas lentas; laje de colisão sob os pisos (`DeckFloor`); 14 boxes (todo o grid online).
+- **Pista** (`TrackRoad`, com `clouds`): **piso cor-de-rosa envernizado em placas**
+  (`track_surface_gloss.gdshader`: o piso de sempre com brilho e reflexo do céu; as juntas das placas,
+  um tom mais escuro, são pintadas: uma atravessada a cada 6 m e duas ao longo da pista), **zebras de
+  arco-íris** (as seis cores em sequência), faixa creme até a barreira com as **seis listras do
+  arco-íris** no pé dela, **corações brancos pintados** no meio da pista (vazados a cada ~55 m nas
+  retas, com um par de pequenos cheios nas faixas) e, na saída de cada curva lenta, uma **estrela de
+  arrancada** acesa (grande, com moldura cor-de-rosa e contorno branco, o **rastro das seis cores do
+  arco-íris** chegando nela por trás e duas estrelas menores à frente; só enfeite). Os postes são
+  **bengalas de doce** listradas com o gancho sobre a pista e uma estrela pendurada (luz de verdade à
+  noite).
+- **Cores**: nesta pista a cor de vértice é lida como **sRGB** (no `candy.gdshader`, no piso
+  envernizado e no `fleece.gdshader`): a cor escrita no código é a que aparece na tela. Lidas como
+  lineares, como nas outras pistas, as cores saíam lavadas (um rosa `(1; 0,38; 0,5)` virava quase
+  branco). O contorno anime desta pista — que, como nas outras, só aparece nos carros e nos balões de
+  mascote; o cenário é macio e sem linha, como na arte de referência — é **cor de amora** e mais
+  fino (`line_color` e `line_width` do `outline_post.gdshader` na cena), não preto.
 - **Plástico pastel** (`TrackMaterials.candy`, ligado pelo RaceTrack nesta pista): tudo o que passa
   por `TrackMaterials.building()` (barreiras, boxes, arquibancadas, pórticos, castelo, enfeites) usa
   `candy.gdshader` — cinzas e brancos da cor de vértice viram lilás, rosa e creme pela claridade,
@@ -1780,9 +1907,10 @@ entre ilhas voadoras, arco-íris e ursinhos de pelúcia. `scenes/tracks/rainbow_
     fofas** (de pé nas beiradas, aparecendo um pouco acima da laje, e de cabeça para baixo no fundo,
     com umas pendentes maiores); perto do cruzamento as da pista de cima não descem sobre a de baixo.
     Pedaços de ~300 m com a nuvem detalhada até 420 m e uma simples longe.
-  - `RainbowTunnel` ("túnel"): abóbada com as seis faixas acesas subindo dos dois lados até o teto
-    lilás estrelado, **anéis de luz** a cada ~12 m com um pulso correndo no sentido da pista, portais
-    de arco-íris sólido com estrela nas duas bocas e, por fora, a casca rosa coberta de nuvens.
+  - `RainbowTunnel` ("túnel"): abóbada com as seis faixas **acesas em cores vivas** subindo dos dois
+    lados até o teto roxo estrelado, **anéis de luz** a cada ~12 m com um pulso correndo no sentido da
+    pista, portais de arco-íris translúcido e animado (como os arcos da pista) com estrela nas duas
+    bocas e, por fora, a casca rosa coberta de nuvens.
   - `CloudIslands` ("ilhas"): ~60 **ilhas voadoras** (rocha de bala afinando para baixo, em degradê
     pastel e com normais suaves, topo de grama menta ou rosa, contorno de nuvens) longe da plataforma, com **árvores de pirulito e
     de algodão-doce**, arbustos, canteiros de flores, cogumelos, balas de goma, bengalas e **casinhas
@@ -1792,27 +1920,55 @@ entre ilhas voadoras, arco-íris e ursinhos de pelúcia. `scenes/tracks/rainbow_
     borda, nuvens de névoa e arco-íris pequenos. Marcos (`CloudIslands.LANDMARKS`): a ilha do
     castelo, a **Ilha do Coração** (moldura de coração gigante), a **Ilha das Cachoeiras** (alta, três
     quedas), a **Ilha dos Ursinhos**, a do Ursinho da curva 1, a **Ilha dos Doces** (cupcakes,
-    rosquinhas e pirulitos gigantes) e a ilha da torre no meio da espiral (`spiral_center`).
+    rosquinhas e pirulitos gigantes) e a ilha da torre no meio da espiral (`spiral_center`). E os
+    **jardins** (`_gardens`, ~23): ilhas coladas na plataforma da pista (um a cada ~120 m, lados
+    alternados, onde couber: fora do túnel, dos boxes, das arquibancadas, do cruzamento e de trechos
+    inclinados), com o topo de grama na altura do asfalto — a pista passa pela beirada deles, como na
+    vista de cima da arte de referência —, árvores de pirulito e de algodão-doce grandes, canteiros,
+    casinhas, **mastros com bandeira de coração** junto da pista e a cachoeira caindo do lado de fora.
   - `CandyCastle` ("castelo"): o **Castelo de Algodão-Doce** no campo interno, de frente para a
     largada: base em degraus, muralha de oito lados com ameias e glacê escorrendo, oito torres com
     telhado de bruxa, aba dourada e bandeira, a torre principal com varanda e **janela de coração**,
     quatro torres altas e duas agulhas, portão com ponte levadiça e janelas acesas à noite, com um
-    **arco-íris sólido** por trás; e a **Torre de Algodão-Doce** (forminha listrada e uma espiral de
+    **arco-íris translúcido** por trás; e a **Torre de Algodão-Doce** (forminha listrada e uma espiral de
     sorvete subindo até ~66 m, com cereja e coração) que a pista contorna na espiral.
-  - `HeartArches` ("arcos"): o **Arco do Coração** na largada (arco fofo cor-de-rosa sobre a pista e
-    a pista dos boxes, arco-íris por dentro, coração aceso no topo, estrelas e a **faixa xadrez** que
-    segura as luzes de largada — o `TrackProps` só põe as luzes na altura `START_BEAM`), **arcos de
-    arco-íris** sólidos atravessando a pista, **portais de pirulitos gigantes** com bandeirolas pastel
-    e o arco-íris sob a ponte do cruzamento.
-  - `PlushFriends` ("pelúcias"): **ursinhos e coelhinhos de pelúcia** (`blender/cloud_plush.py`:
-    metabolas fundidas num corpo macio, olhos, nariz, boquinha, laço e coração; `blender
-    -b --factory-startup -P blender/build_clouds.py` gera os `.glb` em
-    `assets/track/rainbow_raceway/models/`) em almofadas de nuvem atrás das barreiras, **acenando**
-    para quem passa (`plush.gdshader`: o braço gira em volta do ombro, a cor do pelo e do laço vêm de
-    cada instância), o **Ursinho gigante** da Curva do Ursinho (22 m) e o piquenique na Ilha dos
-    Ursinhos.
+  - `HeartArches` ("arcos"): o **Arco do Coração** na largada — um **tubo grosso de pelúcia**
+    cor-de-rosa com manchas pastel (3,3 m de raio; `fleece.gdshader`: caroços de lã na cor e no relevo,
+    luz envolvente, borda clara, sem contorno) sobre a pista e a pista dos boxes, as seis faixas largas
+    do arco-íris por dentro, no topo a **almofada branca felpuda em forma de coração** com o coração
+    cor-de-rosa brilhante e o miolo aceso, estrelas amarelas estufadas nos ombros, montes de nuvem nos
+    pés e a **faixa xadrez** lilás e branca que segura as luzes de largada (o `TrackProps` só põe as
+    luzes na altura `START_BEAM`) —, **arcos de arco-íris translúcidos e animados** atravessando a
+    pista, **portais de pirulitos gigantes** com bandeirolas pastel e o arco-íris sob a ponte do
+    cruzamento.
+  - **Arcos de arco-íris** (`CandyDecor.add_rainbow` + `shaders/track/rainbow_glass.gdshader`): os seis
+    que cruzam a pista, o da ponte, o do letreiro, o do castelo e os dois portais do túnel são de
+    "vidro colorido": dá para ver o céu e as nuvens através deles (mais opacos de lado e nas bordas,
+    sumindo um pouco nos pés) e são animados — um clarão corre de um pé ao outro, as faixas respiram uma
+    depois da outra, a divisa entre elas ondula devagar e pontinhos cintilam na superfície. Sem luz
+    (cor própria): à noite acendem. Um nó por arco (`Rainbow<n>`, `BridgeRainbow0`, `TitleRainbow`,
+    `CastleRainbow`, `PortalRainbow<n>`; a ordem de desenho dos translúcidos é por nó), com a fase da
+    animação e o comprimento do arco por instância. Só o arco-íris de dentro do Arco do Coração
+    continua maciço (forra a pelúcia).
+  - `PlushFriends` ("pelúcias"): **ursinhos e coelhinhos de pelúcia** em cinco modelos
+    (`blender/cloud_plush.py`: metabolas fundidas num corpo gorducho — cabeça grande, bochechas,
+    focinho, orelhas, topete, braços roliços e pés grandes —, olhos com dois brilhos, **nariz de
+    coração**, boquinha, bochechas coradas e **coração na sola de cada pé**, presos na superfície por
+    raycast): acenando, **comemorando** com os dois braços, **abraçando um coração**, **dormindo** de
+    bruços e o coelhinho acenando; `blender -b --factory-startup -P blender/build_clouds.py` gera os
+    `.glb` em `assets/track/rainbow_raceway/models/`. O `plush.gdshader` dá o pelo felpudo (caroços de
+    lã, borda clara, sem contorno), o braço que acena girando em volta do ombro e, na barriga clara, um
+    **emblema** desenhado no shader (arco-íris, coração, estrela, flor, sol ou lua, um por bicho; o UV
+    da malha é a posição no emblema); a cor do pelo, do laço e o emblema vêm de cada instância. Ficam em
+    **montes de nuvem logo atrás das barreiras**, grandes (3,6 a 5,2 m; um de 7 a 9 m a cada quatro
+    grupos), virados para quem vem; os **dois ursões do Arco do Coração** (10 m: o cor-de-rosa do
+    arco-íris acenando e o lilás do coração comemorando, com um amarelinho numa nuvem), o **Ursinho
+    gigante** da Curva do Ursinho (22 m), o piquenique na Ilha dos Ursinhos e alguns nas ilhotas e nos
+    jardins.
   - `CloudProps` ("doces"): **placas** com coração e tábuas em seta com recados (Label3D na fonte
-    Bungee), o letreiro **RAINBOW RACEWAY** numa nuvem depois da largada, nomes nas ilhas grandes, o
+    Bungee), o letreiro **RAINBOW RACEWAY** em **letras 3D estufadas** cor-de-rosa com o contorno branco
+    e um coração de cada lado (`blender/cloud_title.py`, a fonte Bungee extrudada com a borda
+    arredondada) numa nuvem depois da largada, com um arco-íris translúcido atrás, nomes nas ilhas grandes, o
     **Mirante das Nuvens** (varanda com binóculos de moeda, bancos e vasos, virada para a torre),
     **caixas de presente** de vidro com coração dentro girando sobre a pista (`gift_box.gdshader`),
     cachos de **balões de coração** balançando nas barreiras (`balloon.gdshader`) e estrelas grandes
@@ -1820,16 +1976,21 @@ entre ilhas voadoras, arco-íris e ursinhos de pelúcia. `scenes/tracks/rainbow_
   - `CloudWorld` ("céu"): mar de nuvens pastel lá embaixo (`cloud_deck.gdshader` mais fechado, fundo
     lilás), nuvens 3D em tons de rosa, lilás e branco em quatro camadas, **arco-íris gigantes** saindo
     do mar de nuvens, **brilhinhos** piscando no ar (`sparkle.gdshader`), **balões de ar quente** (gomos
-    pastel ou coração estufado, passeando com o `SceneryAnimator`), pombinhas e as equipes nos boxes. `apply_mood` deixa o céu pastel em todos os períodos (azul e rosa de dia, pêssego e violeta
+    pastel ou coração estufado, passeando com o `SceneryAnimator`), pombinhas e as equipes nos boxes. `apply_mood` deixa o céu pastel em todos os períodos (**azul-claro com nuvens brancas de sombra rosada** de dia, pêssego e violeta
     no entardecer, índigo estrelado à noite), as nuvens lilases de luar à noite, menos perspectiva
-    aérea e um pouco mais de saturação; o `_EnvKeeper` devolve o Environment do Daylight ao sair.
+    aérea, um pouco mais de saturação e menos exposição (menos ainda à noite: com as luzes dos postes o
+    piso envernizado estourava no branco); o `_EnvKeeper` devolve o Environment do Daylight ao sair.
 - **Teste**: `tests/rainbow_raceway_test.gd` (traçado e desnível, o cruzamento com folga e projeção no
   nível certo, asfalto em cima e embaixo da ponte, pisos, grid e 14 boxes, barreira em toda a volta,
   vão livre e nada acima do asfalto, o mundo gerado, arcos e enfeites a mais de 5,5 m sobre a pista,
   as caixas no alto, as nuvens da ponte acima da pista de baixo, ilhas longe da plataforma,
-  cachoeiras, enfeites e casinhas, a torre no meio da espiral, pelúcias atrás das barreiras, placas e
-  textos, luzes à noite, o ambiente de volta ao sair e o carro parado no grampo, na espiral, em cima e
-  embaixo da ponte e na chicane); capturas em `tests/rainbow_raceway_shots.gd` (com janela, `--offline`).
+  os jardins colados na plataforma (fora da barreira e abaixo do asfalto), cachoeiras, enfeites e casinhas,
+  a torre no meio da espiral, pelúcias atrás das barreiras, os cinco modelos de pelúcia, o arco de
+  pelúcia com um ursão de cada lado, o letreiro em letras 3D, placas e textos, luzes à noite, o ambiente
+  de volta ao sair e o carro parado no grampo, na espiral, em cima e embaixo da ponte e na chicane);
+  capturas em `tests/rainbow_raceway_shots.gd` (com janela, `--offline`) e a galeria das peças em
+  `tests/rainbow_models_gallery.gd` (com janela, `--offline`: cada modelo de pelúcia de perto, em três
+  cores e emblemas, sem gerar a pista).
 
 ## Vitrine: balões de personagem, outdoors e murais
 
@@ -1861,6 +2022,53 @@ entre ilhas voadoras, arco-íris e ursinhos de pelúcia. `scenes/tracks/rainbow_
   - **murais**: no alto de paredes de prédios de Mônaco viradas para a pista (a 50–230 m, vistas da
     pista por cima dos outros prédios) e nas paredes laterais (sem janelas) das casas e nos
     campanários dos vilarejos ao fundo de Monza.
+
+## Tela dividida (multiplayer local)
+
+Dois jogadores no mesmo computador, numa corrida contra bots (ou só os dois), cada um numa metade
+da tela: o **jogador 1 em cima** e o **jogador 2 embaixo**. Menu → **Tela dividida**: pista, voltas,
+bots (0 a 12), dificuldade, largada (os dois lado a lado: primeira fila, meio ou última fila), DRS,
+horário, ambiente e o **controle de cada jogador**. Só offline e só corrida (sem classificatória, sem
+a apresentação antes da largada e sem modo espectador).
+
+- **Controles** (`scripts/race/local_input.gd`, um por jogador): teclado **WASD**, teclado **setas**,
+  **controle 1** ou **controle 2** — dá para jogar os dois no mesmo teclado, teclado + controle ou
+  dois controles. As teclas são fixas (a posição física no teclado, qualquer layout) e a tela do menu
+  mostra o resumo de cada esquema:
+  - **WASD:** W acelera · S freia e dá ré · A/D direção · F DRS · Espaço boost · Q/E marchas · G
+    câmbio · C câmera · V olhar para trás · R voltar à pista · B boxes (duas vezes) · Z limitador · T
+    tração;
+  - **Setas:** ↑ acelera · ↓ freia e dá ré · ←/→ direção · O DRS · P boost · vírgula/ponto marchas ·
+    / câmbio · I câmera · U olhar para trás · J voltar à pista · Backspace boxes (duas vezes) · ;
+    limitador · ' tração;
+  - **Controle:** RT acelera · LT freia · B ré · analógico esquerdo · A DRS · → do direcional boost ·
+    LB/RB marchas · X câmbio · Y câmera · R3 olhar para trás · L3 voltar à pista · Back boxes (duas
+    vezes) · ← do direcional limitador · ↑/↓ balanço de freio · Start pausa.
+  Pneu do pit stop: jogador 1 nas teclas 1/2/3, jogador 2 nas teclas 8/9/0. Esc pausa (para os dois).
+  O mapa de ações do jogo é um só e só conhece o primeiro controle, então na tela dividida os dois
+  carros ficam com `player_controlled = false` e o `LocalInput` de cada um lê o teclado ou o controle
+  direto e escreve no carro antes de cada passo de física (como o servidor faz com os carros da rede).
+- **Tela** (`scripts/race/split_screen.gd`, cena `scenes/race/split_race.tscn`; `RaceSettings.race_scene()`
+  escolhe entre ela e a da pista): duas metades, cada uma um SubViewport do tamanho exato dos pixels
+  dela (as opções de gráficos da janela são copiadas para os dois). A cena da pista inteira fica
+  dentro da primeira; a segunda usa o mesmo mundo 3D e só leva a câmera e o HUD do jogador 2. A
+  `RaceCamera` da cena segue o jogador 1 e uma cópia dela segue o jogador 2 (cada jogador troca a
+  sua câmera e olha para trás; `local_control`). O contorno anime de cada câmera vai para uma camada
+  própria (senão sairia dobrado). O HUD de cada metade (velocímetro, classificação, minimapa, voltas,
+  bandeiras e os avisos daquele jogador) é desenhado em 67% do tamanho. Com o jogo **pausado** e no
+  **fim da corrida** a primeira metade ocupa a tela inteira (pausa, resultado e pódio).
+- **Corrida** (`RaceManager.split`, `local_entries`): o segundo carro tem pintura própria (azul-claro),
+  retrovisores e display; os dois aparecem como **Jogador 1 / P1** e **Jogador 2 / P2**. A corrida só
+  termina quando **os dois** chegam (ou abandonam); penalidades, bandeira amarela, pit stop e
+  "devolva a posição" valem para cada um. O **prêmio** vai para o perfil deste computador, pela
+  corrida do jogador 1 (como numa corrida solo). Com muitos bots o grid é limitado aos boxes da pista.
+- **Limites:** o que na cena segue "a câmera" — grama em volta, plateia, som dos rivais, fumaça dos
+  pneus ao longe, a água de Atlantis — segue a do jogador 1; o som é ouvido da câmera dele (o motor do
+  jogador 2 toca sem atenuação, para os dois ouvirem); a linha ideal no asfalto é a do jogador 1; e
+  o desempenho cai para ~60% dos quadros do modo solo (são duas vistas).
+- Teste: `tests/split_screen_test.gd` (as duas metades com o mesmo mundo, os dois jogadores no grid,
+  câmera e HUD de cada um, contornos separados, comandos por dispositivo e uma corrida de uma volta
+  que só termina quando os dois chegam); capturas em `tests/split_screen_shots.gd` (com janela).
 
 ## Multiplayer (servidor dedicado + Turso)
 
@@ -2141,16 +2349,21 @@ godot --headless --path . -s res://tests/pit_collisions_test.gd -- --offline  # 
 godot --headless --path . -s res://tests/leave_after_podium_test.gd -- --offline  # online: aviso quando os 3 primeiros chegam; sair depois conta como chegada (créditos inteiros)
 godot --path . -s res://tests/capture_crash.gd -- <pasta>    # screenshots de uma batida
 godot --path . -s res://tests/capture_moods.gd -- <pasta>    # todos os horários × ambientes
+godot --path . -s res://tests/style_shots.gd -- <pasta> <pista> [horário] [quantas] --offline  # revisão de estilo: as mesmas vistas em qualquer pista, cada uma também com a máscara do contorno anime (magenta = sem linha)
+godot --headless --path . -s res://tests/style_inventory.gd -- <pista> --offline  # revisão de estilo: materiais da pista com o modo de luz, marcando os que levam contorno
 godot --path . -s res://tests/capture_boost.gd -- <pasta>    # boost, marcas de pneu, sombra, fantasia
 godot --path . -s res://tests/capture_trails.gd -- <pasta> [efeito ...]   # rastros de partículas: perseguição, lado, parado e à noite
+godot --headless --path . -s res://tests/split_screen_test.gd -- [pista] --offline  # tela dividida: duas metades com o mesmo mundo, dois jogadores locais, câmera e HUD de cada um, comandos por dispositivo (teclado e controle 2) e a corrida só termina quando os dois chegam
+godot --path . -s res://tests/split_screen_shots.gd -- <pasta> [pista] [horário] --offline  # screenshots da tela dividida (grid, corrida, câmera do piloto no jogador 2 e pausa)
 godot --headless --path . -s res://tests/race_test.gd -- 3 9 3  # corrida de 3 voltas, 9 bots, dificuldade mista (+ monaco, suzuka, las_vegas, sky_aerobase ou atlantis_abyss no fim = nessa pista)
 godot --headless --path . -s res://tests/sky_aerobase_test.gd # Sky Aerobase: traçado, bordas abertas com escape e vazio embaixo, cenário, quedas (jogador, bot, treino) voltando pelo box
 godot --path . -s res://tests/sky_aerobase_shots.gd -- <pasta> [horário] [prefixo]  # screenshots da Sky Aerobase (curvas, túnel, borda do abismo, motores, base aérea)
-godot --headless --path . -s res://tests/atlantis_abyss_test.gd # Atlantis Abyss: traçado abaixo/acima da água, Chicane do Tridente, barreiras em toda a volta, tubo cobrindo a pista submersa, cânion, montanhas, cenário, linha d'água (névoa) e carro parado nas rampas
+godot --headless --path . -s res://tests/atlantis_abyss_test.gd # Atlantis Abyss: traçado abaixo/acima da água, Chicane do Tridente, barreiras em toda a volta, tubo cobrindo a pista submersa, cânion, montanhas, cenário, linha d'água (névoa) e carro parado nas rampas; piso hexagonal com setas de luz e painéis BOOST, halos das lanternas, colossos junto do tubo, bichos passando por cima do tubo, tubarões-baleia e cardumes em redemoinho
 godot --path . -s res://tests/atlantis_models_gallery.gd -- <pasta> [só,estas] --offline  # galeria da Atlantis Abyss: cada peça do fundo do mar sozinha, de perto, num leito plano longe da pista (bichos, polvo, peixes, peixes-voadores, águas-vivas, estátuas, os 22 tipos de coral e de vida presa, naufrágio, praça, templo redondo, fonte, estátuas no pedestal, tombada e enterradas, arco de pedra, pináculos, ânforas, âncora, baú, poça de vida, vulcão e chaminé, colunas, lanterna, torre, prédio e aqueduto)
-godot --path . -s res://tests/atlantis_abyss_shots.gd -- <pasta> [horário] [prefixo] [só,estes]  # screenshots da Atlantis Abyss (tubo, cânion com pontes e fachadas, túnel de cristal, aqueduto, montanhas, cachoeiras largas e aquedutos sobre a pista, abismo, as duas chicanes e o tridente gigante, espelho d'água, vulcões, recifes, kelp, relíquias, cardumes, águas-vivas, bichos e baleias de perto, barcos)
-godot --headless --path . -s res://tests/rainbow_raceway_test.gd # Rainbow Raceway: traçado com a espiral por baixo da Reta do Mirante, barreiras em toda a volta, vão livre, arcos e enfeites altos, nuvens da ponte, ilhas longe da plataforma, pelúcias atrás das barreiras, noite e carro parado em cima e embaixo da ponte
+godot --path . -s res://tests/atlantis_abyss_shots.gd -- <pasta> [horário] [prefixo] [só,estes]  # screenshots da Atlantis Abyss (tubo, cânion com pontes e fachadas, túnel de cristal, aqueduto, montanhas, cachoeiras largas e aquedutos sobre a pista, abismo, as duas chicanes e o tridente gigante, espelho d'água, vulcões, recifes, kelp, relíquias, cardumes, águas-vivas, bichos e baleias de perto, barcos); os colossos de dentro e de fora do tubo, um bicho por cima do tubo, o tubarão-baleia, o redemoinho, as setas de luz e um painel BOOST
+godot --headless --path . -s res://tests/rainbow_raceway_test.gd # Rainbow Raceway: traçado com a espiral por baixo da Reta do Mirante, barreiras em toda a volta, vão livre, arcos e enfeites altos, nuvens da ponte, ilhas longe da plataforma, pelúcias atrás das barreiras, noite e carro parado em cima e embaixo da ponte; jardins colados na plataforma, os cinco modelos de pelúcia, o arco de pelúcia com os ursões e o letreiro em letras 3D
 godot --path . -s res://tests/rainbow_raceway_shots.gd -- <pasta> [horário] [prefixo] [só,estes] --offline  # screenshots da Rainbow Raceway (Arco do Coração, túnel, espiral e torre, ponte, castelo, ilhas, ursinhos, mirante, presentes, vistas do alto)
+godot --path . -s res://tests/rainbow_models_gallery.gd -- <pasta> [só,estas] --offline  # galeria da Rainbow Raceway: cada modelo de pelúcia de perto (três cores e emblemas por modelo), sem gerar a pista
 godot --headless --path . -s res://tests/monaco_test.gd     # Mônaco: traçado, desnível, pisos, túnel coberto, cidade, porto, carro na rampa
 godot --path . -s res://tests/monaco_shots.gd -- <pasta> [horário] [ambiente] [prefixo]  # screenshots de Mônaco (+ calçadas, navios, balões, dirigíveis e o céu visto da pista)
 godot --headless --path . -s res://tests/suzuka_test.gd     # Suzuka: traçado, desnível, cruzamento (folga, projeção nos dois níveis), nada acima do asfalto, terreno, carro na ponte e embaixo dela
@@ -2196,7 +2409,7 @@ godot --headless --path . -s res://tests/interp_test.gd -- --offline [--net-lag=
 godot --headless --path . -s res://tests/restart_jump_test.gd -- --offline [--net-lag=ms] # recomeçar acelerando: o carro não volta aos saltos para trás até a largada
 godot --path . -s res://tests/frame_probe.gd -- [monza,monaco] [segundos] [puro] [--deep=race_manager,bot_driver] # com janela: onde vai o tempo de cada quadro numa corrida com 10 carros (GDScript por função, física, render, GPU)
 godot --path . -s res://tests/online_restart_test.gd -- --offline [vezes] # corrida online com skins e bots, com janela: largada e recomeços seguidos sem o jogo travar
-godot --path . -s res://tests/perf_probe.gd -- [monza,suzuka] [grupos[@0.75]] [sombra_grupos[@0.75]] [sombras] [hud] [pinheiros] # FPS, CPU/GPU, desenhos e triângulos em pontos da volta; custo de cada grupo da pista (e da sombra dele), das cascatas e da interface
+godot --path . -s res://tests/perf_probe.gd -- [monza,suzuka] [grupos[@0.75]] [sombra_grupos[@0.75]] [sombras] [hud] [pinheiros] [noite|entardecer] # FPS, CPU/GPU, desenhos e triângulos em pontos da volta; custo de cada grupo da pista (e da sombra dele), das cascatas e da interface
 godot --path . -s res://tests/shadow_atlas_probe.gd -- <pasta> [pistas] [16384,8192] # atlas da sombra do sol: GPU de cada tamanho (alternando) e capturas para comparar a imagem
 godot --path . -s res://tests/cpu_probe.gd -- [pistas] [s] [adversários] [--trace] [--experimentos] # CPU numa corrida de verdade (física, lógica, desenho por quadro; scripts cronometrados; custo de efeitos, som, dano e IK dos rivais)
 godot --path . -s res://tests/capture_far_model.gd -- <pasta> # modelo de longe dos carros: capturas com e sem, objetos e desenhos do quadro

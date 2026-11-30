@@ -44,8 +44,26 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	var f := _focused()
 	_check(f is MenuUI.BigButton and f.title == "JOGAR SOLO", "D-pad foca o primeiro botão do menu")
+	# Tela dividida: o segundo botão; abre a tela com os controles de cada jogador e B volta
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	await _pad(JOY_BUTTON_DPAD_DOWN)
+	f = _focused()
+	_check(f is MenuUI.BigButton and f.title == "TELA DIVIDIDA", "D-pad ↓ desce até Tela dividida")
+	await _pad(JOY_BUTTON_A)
+	for i in 5:
+		await process_frame
+	var split_options := scene.find_children("*", "OptionButton", true, false).filter(func(o: Node) -> bool: return (o as Control).is_visible_in_tree())
+	_check(ui.screen == "split" and _focused() != null and _focused().is_visible_in_tree() and split_options.size() >= 9,
+		"A abre a tela dividida com algo em foco (%d opções)" % split_options.size())
+	_check(RaceSettings.mode == RaceSettings.Mode.RACE and RaceSettings.local_devices.size() == 2, "tela dividida é sempre corrida, com um controle por jogador")
+	await _pad(JOY_BUTTON_B)
+	for i in 5:
+		await process_frame
+	_check(ui.screen == "home", "B volta da tela dividida para o menu")
+	for i in 6:
+		f = _focused()
+		if f is MenuUI.BigButton and f.title == "GARAGEM":
+			break
+		await _pad(JOY_BUTTON_DPAD_DOWN)
 	f = _focused()
 	_check(f is MenuUI.BigButton and f.title == "GARAGEM", "D-pad ↓ desce até Garagem")
 	await _pad(JOY_BUTTON_A)

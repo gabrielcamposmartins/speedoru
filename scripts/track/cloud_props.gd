@@ -2,7 +2,8 @@ class_name CloudProps
 extends RefCounted
 ## Enfeites da beira da pista fofa nas nuvens (Rainbow Raceway):
 ##   * placas de madeira-doce com coração no alto e tábuas em seta, com recados fofos (SIGNS);
-##   * o letreiro "RAINBOW RACEWAY" numa nuvem perto da largada e placas de nome nas ilhas grandes;
+##   * o letreiro "RAINBOW RACEWAY" em letras 3D estufadas (blender/cloud_title.py) numa nuvem perto
+##     da largada e placas de nome nas ilhas grandes;
 ##   * o Mirante na Reta do Mirante: varanda sobre as nuvens com binóculos de moeda, bancos, vasos e
 ##     um poste (de frente para a espiral e a Torre de Algodão-Doce);
 ##   * caixas de presente de vidro com um coração dentro flutuando e girando sobre a pista (GIFTS);
@@ -135,8 +136,12 @@ static func _signpost(track: RaceTrack, root: Node3D, mb: MeshBuilder, s: float,
 	return true
 
 
-## Letreiro "RAINBOW RACEWAY" numa nuvem grande perto da largada, do lado das arquibancadas, com um
-## arco-íris atrás e corações dos lados.
+## Altura (m) de uma letra do letreiro.
+const TITLE_SIZE := 4.8
+
+
+## Letreiro "RAINBOW RACEWAY" em letras 3D estufadas cor-de-rosa numa nuvem grande perto da largada, do
+## lado das arquibancadas, com um arco-íris atrás, corações dos lados e estrelas acesas.
 static func _title(track: RaceTrack, root: Node3D, mb: MeshBuilder, glow: MeshBuilder, rng: RandomNumberGenerator) -> void:
 	var p := track.path
 	# Depois da largada, do lado de fora dos boxes: quem está no grid vê lá na frente
@@ -150,23 +155,20 @@ static func _title(track: RaceTrack, root: Node3D, mb: MeshBuilder, glow: MeshBu
 	face = face.normalized()
 	var basis := Basis(Vector3.UP.cross(face).normalized(), Vector3.UP, face)
 	var xf := Transform3D(basis, at)
-	CandyDecor.rainbow_arch(mb, xf * Transform3D(Basis(), Vector3(0, -6.0, -3.0)), 21.0, 1.4, 1.6, 36)
-	for k in 26:
-		var x := rng.randf_range(-17.0, 17.0)
-		var y := rng.randf_range(-3.5, 3.5) * (1.0 - absf(x) / 22.0)
-		var r := rng.randf_range(2.6, 4.4) * (1.0 - absf(x) / 34.0)
+	CandyDecor.add_rainbow(root, "TitleRainbow", xf * Transform3D(Basis(), Vector3(0, -7.0, -4.5)), 26.0, 1.7, 1.8, 48, 1.0, 0.2)
+	for k in 34:
+		var x := rng.randf_range(-22.0, 22.0)
+		var y := rng.randf_range(-4.5, 4.5) * (1.0 - absf(x) / 28.0)
+		var r := rng.randf_range(3.2, 5.2) * (1.0 - absf(x) / 44.0)
 		# (atrás das letras: a nuvem é o fundo da placa)
-		mb.blob(xf * Vector3(x, y, rng.randf_range(-4.5, -3.0)), Vector3(r * 1.2, r, r * 0.8), Color(1.0, 0.97, 1.0), 12, 8, 0.2)
+		mb.blob(xf * Vector3(x, y, rng.randf_range(-5.5, -4.0)), Vector3(r * 1.2, r, r * 0.8), Color(1.0, 0.97, 1.0), 12, 8, 0.2)
 	for sx: float in [-1.0, 1.0]:
-		CloudLook.slab(mb, CloudLook.heart(4.0), xf * Transform3D(Basis(Vector3.FORWARD, sx * 0.25), Vector3(sx * 18.5, 3.0, 1.2)), 1.0,
-			CloudLook.HOT_PINK, Color.WHITE)
-		CloudLook.slab(glow, CloudLook.star(1.4, 0.48), xf * Transform3D(Basis(), Vector3(sx * 13.0, 6.2, 1.6)), 0.3, CloudLook.BUTTER)
-	for line: Array in [["RAINBOW", 3.4], ["RACEWAY", -3.0]]:
-		var label := _label(line[0], 220, 0.028, CloudLook.HOT_PINK)
-		label.outline_size = 40
-		label.visibility_range_end = 2500.0
-		root.add_child(label)
-		label.global_transform = Transform3D(basis, xf * Vector3(0, float(line[1]), 1.2))
+		CloudLook.slab(glow, CloudLook.star(1.6, 0.48), xf * Transform3D(Basis(), Vector3(sx * 15.0, 7.6, 1.6)), 0.3, CloudLook.BUTTER)
+	# Letras 3D estufadas (blender/cloud_title.py: duas linhas, o contorno branco atrás e um coração de cada lado)
+	var letters := PlushFriends.mesh("title")
+	if letters:
+		var mi := CloudLook.add_mesh(root, "Title", letters, TrackMaterials.candy_plastic("title", false, 0.0, {"sparkle": 1.0}), 3000.0)
+		mi.global_transform = Transform3D(basis.scaled(Vector3.ONE * TITLE_SIZE), xf * Vector3(0, 0, -0.6))
 	root.set_meta("title", at)
 
 

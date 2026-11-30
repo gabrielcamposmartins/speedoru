@@ -1407,7 +1407,7 @@ func _on_profile_changed() -> void:
 func start_race() -> void:
 	RaceSettings.skip_menu = true
 	var loading := get_node_or_null("/root/Loading") as LoadingScreen
-	var scene := RaceSettings.track_scene(RaceSettings.track)
+	var scene := RaceSettings.race_scene()
 	if loading:
 		loading.change_scene(scene)
 	else:

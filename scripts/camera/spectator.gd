@@ -66,7 +66,7 @@ func manager() -> RaceManager:
 ## Pode entrar? (online: só depois de terminar/abandonar)
 func can_enter() -> bool:
 	var m := manager()
-	if m == null or m.track == null or m.state == RaceManager.State.MENU:
+	if m == null or m.track == null or m.state == RaceManager.State.MENU or m.split:
 		return false
 	if m.net == RaceManager.Net.CLIENT and m.player_entry and not (m.player_entry.finished or m.player_entry.retired):
 		return false

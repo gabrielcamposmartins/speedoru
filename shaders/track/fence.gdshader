@@ -24,5 +24,6 @@ void fragment() {
 	alpha = max(alpha, clamp(bar, 0.0, 1.0));
 	ALBEDO = wire_color.rgb * (1.0 - 0.25 * bar);
 	ALPHA = alpha;
-	ROUGHNESS = 0.6;
+	// Sem contorno anime (cenário); o shader não tem reflexo, a rugosidade não muda a luz
+	ROUGHNESS = 1.0;
 }

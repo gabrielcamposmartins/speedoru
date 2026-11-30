@@ -38,6 +38,8 @@ signal leader_flag(entry: RaceEntry)
 signal may_leave
 ## O servidor pagou a corrida do jogador: {reward, extras: {missions, week, achievements, spin}}.
 signal reward_received(data: Dictionary)
+## Tela dividida: os carros, as entradas e os controles dos jogadores locais estão prontos.
+signal local_ready
 
 enum Net { OFF, SERVER, CLIENT }
 
@@ -57,12 +59,18 @@ const DRIVERS := [
 ]
 
 @export var car_scene: PackedScene = preload("res://scenes/car/f1_car.tscn")
+const LocalInput := preload("res://scripts/race/local_input.gd")
 
 var state := State.MENU
 var track: RaceTrack
 var player: F1Car
 var entries: Array[RaceEntry] = []
 var player_entry: RaceEntry
+## Tela dividida (dois jogadores neste computador, RaceSettings.local_players; só offline, em
+## corrida e dentro da cena que divide a tela): as entradas dos jogadores locais, na ordem. O
+## primeiro continua sendo `player` / `player_entry` (garagem, prêmio e HUD principal).
+var split := false
+var local_entries: Array[RaceEntry] = []
 var line: RacingLine
 var race_time := 0.0
 var laps := 10
@@ -149,6 +157,8 @@ func _ready() -> void:
 		net_setup = client_setup
 		client_setup = {}
 	online_race = net == Net.CLIENT
+	split = net == Net.OFF and RaceSettings.local_players > 1 and RaceSettings.mode == RaceSettings.Mode.RACE \
+		and get_tree().get_first_node_in_group("split_screen") != null
 	match net:
 		Net.OFF:
 			drs_rule = RaceSettings.drs_rule
@@ -300,19 +310,27 @@ func _start_race() -> void:
 	if daylight:
 		daylight.allow_cycle = false
 	player.allow_quick_repair = false
-	var count := RaceSettings.opponents + 1
+	var opponents := RaceSettings.opponents
+	if split:
+		# Um box para cada carro: os dois jogadores ficam com o primeiro e o último
+		opponents = mini(opponents, track.layout.garage_count - 2)
+	var count := opponents + (2 if split else 1)
 	var player_slot := 0
 	match RaceSettings.grid:
 		RaceSettings.Grid.MIDDLE:
 			player_slot = count / 2
 		RaceSettings.Grid.BACK:
 			player_slot = count - 1
+	# Tela dividida: o segundo jogador larga ao lado do primeiro
+	var second_slot := -1
+	if split:
+		second_slot = player_slot + 1 if player_slot + 1 < count else player_slot - 1
 	# Bots: mais rápidos na frente (dificuldade mista)
 	var bot_levels: Array[int] = []
-	for k in RaceSettings.opponents:
+	for k in opponents:
 		var level := RaceSettings.difficulty
 		if level == 3:
-			level = [BotDriver.Difficulty.HARD, BotDriver.Difficulty.MEDIUM, BotDriver.Difficulty.EASY][k * 3 / maxi(RaceSettings.opponents, 1)]
+			level = [BotDriver.Difficulty.HARD, BotDriver.Difficulty.MEDIUM, BotDriver.Difficulty.EASY][k * 3 / maxi(opponents, 1)]
 		bot_levels.append(level)
 	bot_levels.sort_custom(func(a: int, b: int) -> bool: return a > b)
 	var names := DRIVERS.duplicate()
@@ -322,8 +340,11 @@ func _start_race() -> void:
 		if slot == player_slot:
 			player_entry = _make_entry(player, true, slot, 0)
 			continue
+		if slot == second_slot:
+			_spawn_local_player(1, slot, opponents + 1)
+			continue
 		bot_index += 1
-		await _loading_step(0.1 + 0.85 * bot_index / maxf(RaceSettings.opponents, 1.0), "Carros no grid %d/%d" % [bot_index, RaceSettings.opponents])
+		await _loading_step(0.1 + 0.85 * bot_index / maxf(opponents, 1.0), "Carros no grid %d/%d" % [bot_index, opponents])
 		var level: int = bot_levels[bot_index - 1]
 		var car := _spawn_bot(bot_index, names[bot_index - 1], level)
 		var entry := _make_entry(car, false, slot, bot_index)
@@ -343,6 +364,8 @@ func _start_race() -> void:
 	control.name = "RaceControl"
 	add_child(control)
 	control.setup(self)
+	if split:
+		_setup_local_players()
 	# Largada: bots atravessam uns aos outros até a saída da 1ª chicane (evita engavetamentos);
 	# o jogador colide com todos normalmente.
 	for a in entries:
@@ -351,7 +374,7 @@ func _start_race() -> void:
 				continue
 			a.car.add_collision_exception_with(b.car)
 			_add_ghost_pair(a, b)
-	if RaceSettings.quali_laps > 0:
+	if RaceSettings.quali_laps > 0 and not split:
 		if LoadingScreen.is_loading():
 			await _loading_step(1.0, "Pronto")
 			get_tree().paused = false
@@ -371,7 +394,7 @@ func _start_race() -> void:
 		LoadingScreen.done()
 	state_changed.emit(state)
 	# Apresentação dos carros e órbita no seu (o carro fica parado até ela acabar)
-	if IntroDirector.enabled(get_tree()):
+	if IntroDirector.enabled(get_tree()) and not split:
 		player_entry.car.hold = true
 		await _play_intro()
 		player_entry.car.hold = false
@@ -385,6 +408,70 @@ func _start_race() -> void:
 		track.start_lights.run_sequence()
 	else:
 		_on_lights_out()
+
+
+## Tela dividida: o carro de outro jogador deste computador (o primeiro é o `player` da cena), com
+## pintura própria e os retrovisores/display (como o do jogador); os comandos vêm do LocalInput.
+func _spawn_local_player(index: int, slot: int, garage: int) -> RaceEntry:
+	var car := car_scene.instantiate() as F1Car
+	car.name = "F1Car%d" % (index + 1)
+	car.player_controlled = false
+	var cfg := CarConfig.new()
+	cfg.primary_color = Color(0.08, 0.72, 0.95)
+	cfg.secondary_color = Color(0.97, 0.97, 1.0)
+	cfg.accent_color = Color(1.0, 0.82, 0.15)
+	cfg.paint_scheme = 3 % CarConfig.PAINT_SCHEMES.size()
+	cfg.helmet_color = Color(1.0, 0.25, 0.7)
+	cfg.suit_color = Color(0.08, 0.72, 0.95)
+	cfg.rim_color = Color(0.12, 0.12, 0.15)
+	cfg.car_name = "Jogador %d" % (index + 1)
+	cfg.tyre_compound = player.config.tyre_compound if player.config else CarConfig.TyreCompound.MEDIUM
+	car.config = cfg
+	car.allow_quick_repair = false
+	get_parent().add_child(car)
+	# O som 3D é ouvido da câmera do primeiro jogador: o motor deste toca sem atenuação nem lado,
+	# um pouco mais baixo, para o dono ouvir o próprio carro mesmo longe do outro
+	var audio := car.get_node_or_null("Audio") as CarAudio
+	if audio:
+		audio.engine_db -= 4.0
+		audio.effects_db -= 4.0
+		for node in audio.find_children("*", "AudioStreamPlayer3D", false, false):
+			var sound := node as AudioStreamPlayer3D
+			sound.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+			sound.panning_strength = 0.0
+	var e := _make_entry(car, true, slot, garage)
+	e.name = "Jogador %d" % (index + 1)
+	e.code = "P%d" % (index + 1)
+	return e
+
+
+## Tela dividida: os jogadores locais na ordem (1, 2), cada um com o seu leitor de controles
+## (LocalInput: os dois carros deixam de ler o mapa de ações) e o nome "Jogador N".
+func _setup_local_players() -> void:
+	local_entries.clear()
+	local_entries.append(player_entry)
+	for e in entries:
+		if e.is_player and e != player_entry:
+			local_entries.append(e)
+	player_entry.name = "Jogador 1"
+	player_entry.code = "P1"
+	for k in local_entries.size():
+		var e := local_entries[k]
+		var input: Node = LocalInput.new()
+		input.name = "LocalInput"
+		e.car.add_child(input)
+		var devices := RaceSettings.local_devices
+		input.call("setup", e.car, devices[k] if k < devices.size() else k, e, self)
+	local_ready.emit()
+
+
+## Todos os jogadores deste computador já terminaram (ou abandonaram)? Solo: sempre (só há um, e
+## quem pergunta é a chegada dele).
+func _locals_done() -> bool:
+	for e in local_entries:
+		if not (e.finished or e.retired):
+			return false
+	return true
 
 
 func _make_entry(car: F1Car, is_player: bool, slot: int, garage: int) -> RaceEntry:
@@ -558,12 +645,14 @@ func _on_line_crossed(e: RaceEntry) -> void:
 		if e.bot:
 			e.bot.profile = _slow_profile(e.bot.profile)
 		if e.is_player and net == Net.OFF:
-			_pay_player()
+			# (o prêmio é do perfil deste computador: o do primeiro jogador)
+			if e == player_entry:
+				_pay_player()
 			_crowd("finish")
 		if not podium_done and _finished_count() >= mini(PODIUM_SIZE, entries.size()):
 			podium_done = true
 			may_leave.emit()
-		if (e.is_player and net == Net.OFF) or _all_finished() or (net == Net.SERVER and _humans_done()):
+		if (e.is_player and net == Net.OFF and _locals_done()) or _all_finished() or (net == Net.SERVER and _humans_done()):
 			state = State.FINISHED
 			state_changed.emit(state)
 			race_finished.emit()
@@ -832,8 +921,13 @@ func retire(e: RaceEntry) -> void:
 		return
 	e.retired = true
 	e.car.hold = true
-	if e.is_player and net == Net.OFF:
+	if e == player_entry and net == Net.OFF:
 		_pay_player()
+	# Tela dividida: o outro jogador já tinha terminado e este abandonou — a corrida acaba
+	if split and state == State.RACING and e.is_player and _locals_done() and leader_finished:
+		state = State.FINISHED
+		state_changed.emit(state)
+		race_finished.emit()
 	_notify(e, "ABANDONO", "%s está fora da corrida" % e.name, false)
 	await get_tree().create_timer(4.0, false).timeout
 	_park(e)
@@ -1027,7 +1121,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if net == Net.SERVER:
 		return
 	# Select/K: voltar aos boxes, sempre com confirmação (o HUD pergunta e chama return_to_pit)
-	if event.is_action_pressed("go_to_pit") and can_return_to_pit() and hud:
+	# (na tela dividida cada jogador volta aos boxes pelo seu LocalInput: a ação global é de um só)
+	if event.is_action_pressed("go_to_pit") and can_return_to_pit() and hud and not split:
 		hud.ask_return_to_pit()
 		get_viewport().set_input_as_handled()
 		return
@@ -1045,6 +1140,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		chosen = CarConfig.TyreCompound.MEDIUM
 	elif event.is_action_pressed("pit_hard"):
 		chosen = CarConfig.TyreCompound.HARD
+	# Tela dividida: o segundo jogador escolhe o pneu do pit stop nas teclas 8 / 9 / 0
+	if split and local_entries.size() > 1 and event is InputEventKey and event.pressed and not event.echo:
+		var k2 := [KEY_8, KEY_9, KEY_0].find((event as InputEventKey).physical_keycode)
+		if k2 >= 0:
+			local_entries[1].pit_compound = k2 as CarConfig.TyreCompound
+			_notify(local_entries[1], "PNEU DO PIT STOP", CarConfig.COMPOUND_NAMES[k2], false)
 	if chosen >= 0:
 		pit_compound = chosen as CarConfig.TyreCompound
 		if player_entry:
@@ -1635,6 +1736,16 @@ var give_backs := {}
 var _restored := {}
 ## Cliente: o "devolva a posição" do jogador espelhado do servidor.
 var _client_give_back := {}
+
+
+## Posição que a entrada `e` deve devolver agora (tela dividida: cada jogador com o seu aviso).
+func give_back_for(e: RaceEntry) -> Dictionary:
+	if e == null or e == player_entry:
+		return player_give_back()
+	if not give_backs.has(e):
+		return {}
+	var d: Dictionary = give_backs[e]
+	return {"target": (d["target"] as RaceEntry).code, "left": maxf(float(d["until"]) - race_time, 0.0), "seconds": d["seconds"]}
 
 
 ## Posição que o jogador deve devolver agora: {target (código), left (s), seconds} ou vazio.

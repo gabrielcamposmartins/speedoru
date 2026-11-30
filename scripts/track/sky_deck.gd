@@ -53,7 +53,7 @@ static func glow(chase := 0.0, day := 1.4, night := 3.2, led := false) -> Shader
 ## Casco metálico (painéis de 2 m, pouca sujeira).
 static func hull() -> Material:
 	return TrackMaterials.building("sky_hull", false, {"panel_size": 2.0, "grime_strength": 0.18, "ground_dirt": 0.0,
-		"detail_strength": 0.12, "no_outline": true})
+		"detail_strength": 0.12})
 
 
 static func plume_material(core := Color(0.85, 0.95, 1.0), outer := Color(0.18, 0.5, 1.0), intensity := 1.0) -> ShaderMaterial:

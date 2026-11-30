@@ -29,7 +29,8 @@ void fragment() {
 	ALBEDO = base_color.rgb * (1.0 - reflectivity * 0.5);
 	EMISSION = refl * reflectivity * 0.55 + glow_color.rgb * glow * 2.5;
 	METALLIC = metal;
-	ROUGHNESS = rough;
+	// Sempre com o contorno anime (nunca 0 nem 1, veja outline_post.gdshader)
+	ROUGHNESS = clamp(rough, 0.04, 0.96);
 	SPECULAR = 0.8;
 	RIM = 0.4;
 	RIM_TINT = 0.8;

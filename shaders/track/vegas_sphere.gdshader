@@ -1,12 +1,13 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
-// Tela de LED da Sphere (Las Vegas): o casco inteiro é um painel. Três shows se alternam com uma
-// troca suave: o olho gigante (olhando para look_dir), um planeta e ondas de néon. A malha de
+// Tela de LED da Sphere (Las Vegas): o casco inteiro é um painel. Cinco shows se alternam com uma
+// troca suave: o olho gigante (olhando para look_dir), a carinha amarela sorrindo (olha para os
+// lados e pisca), um planeta, a bandeira quadriculada ondulando e ondas de néon. A malha de
 // pontos de LED aparece de perto; à noite brilha bem mais (night 0..1).
 
 uniform vec3 look_dir = vec3(1.0, 0.15, 0.0);
 uniform float night : hint_range(0.0, 1.0) = 0.0;
-uniform float show_time = 16.0;
+uniform float show_time = 14.0;
 
 varying vec3 n_obj;
 
@@ -88,16 +89,51 @@ vec3 neon(vec3 n) {
 	return col * (0.55 + 0.45 * bands) + vec3(sparks);
 }
 
+// Carinha amarela (o "emoji" da Sphere): olha de um lado para o outro, pisca e sorri.
+vec3 smiley(vec3 n) {
+	vec3 d = normalize(look_dir);
+	float t = TIME * 0.4;
+	d = normalize(d + cross(vec3(0.0, 1.0, 0.0), d) * 0.35 * sin(t) + vec3(0.0, 0.1 * sin(t * 0.6), 0.0));
+	vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), d));
+	vec3 up = cross(d, right);
+	vec2 q = vec2(dot(n, right), dot(n, up));
+	float facing = dot(n, d);
+	vec3 col = vec3(1.0, 0.8, 0.08) * (0.72 + 0.28 * smoothstep(-0.4, 1.0, facing + q.y * 0.5));
+	if (facing > 0.0) {
+		float blink = smoothstep(0.93, 0.96, fract(TIME * 0.17));
+		vec2 e = vec2(abs(q.x) - 0.3, (q.y - 0.25) / mix(1.7, 0.25, blink));
+		float eyes = 1.0 - smoothstep(0.1, 0.12, length(e));
+		float r = length(q - vec2(0.0, 0.08));
+		float smile = (1.0 - smoothstep(0.035, 0.055, abs(r - 0.5))) * step(q.y, -0.1) * step(abs(q.x), 0.47);
+		float cheeks = (1.0 - smoothstep(0.08, 0.14, length(vec2(abs(q.x) - 0.52, q.y + 0.02)))) * 0.5;
+		col = mix(col, vec3(1.0, 0.45, 0.2), cheeks);
+		col = mix(col, vec3(0.1, 0.05, 0.0), max(eyes, smile));
+	}
+	return col;
+}
+
+// Bandeira quadriculada ondulando em volta da esfera, com uma faixa de luzes correndo no equador.
+vec3 race(vec3 n) {
+	float a = atan(n.z, n.x);
+	vec2 q = vec2(a * 5.0 + TIME * 0.5 + sin(n.y * 4.0 + TIME) * 0.25, n.y * 6.0 + sin(a * 3.0 + TIME * 1.3) * 0.3);
+	float chk = mod(floor(q.x) + floor(q.y), 2.0);
+	vec3 col = mix(vec3(0.03), vec3(0.97), chk) * (0.8 + 0.2 * sin(a * 3.0 + TIME * 1.3));
+	float band = 1.0 - smoothstep(0.1, 0.13, abs(n.y));
+	return mix(col, vec3(1.0, 0.1, 0.25) * (0.5 + 0.5 * step(0.5, fract(a * 6.0 - TIME * 1.5))), band);
+}
+
 void fragment() {
 	vec3 n = normalize(n_obj);
 	float phase = TIME / show_time;
-	int k = int(floor(phase)) % 3;
+	int k = int(floor(phase)) % 5;
 	float blend = smoothstep(0.88, 1.0, fract(phase));
-	vec3 shows[3];
+	vec3 shows[5];
 	shows[0] = eye(n);
-	shows[1] = planet(n);
-	shows[2] = neon(n);
-	vec3 col = mix(shows[k], shows[(k + 1) % 3], blend);
+	shows[1] = smiley(n);
+	shows[2] = planet(n);
+	shows[3] = race(n);
+	shows[4] = neon(n);
+	vec3 col = mix(shows[k], shows[(k + 1) % 5], blend);
 	// Pontos de LED (grade no próprio casco): somem de longe, onde virariam moiré
 	vec2 led_uv = vec2(atan(n.z, n.x) * 260.0, n.y * 320.0);
 	vec2 fw = fwidth(led_uv);
@@ -106,5 +142,5 @@ void fragment() {
 	col *= mix(1.0, dot_mask * 1.25 + 0.15, 0.5 * near);
 	// De dia a tela fica um pouco mais escura (o sol lava); à noite brilha forte
 	ALBEDO = col * mix(0.82, 1.0, night);
-	EMISSION = col * mix(0.0, 1.7, night);
+	EMISSION = col * mix(0.0, 0.75, night);
 }

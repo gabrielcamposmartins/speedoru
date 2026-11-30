@@ -54,7 +54,7 @@ static func build(track: RaceTrack, s0: float, s1: float, parent: Node3D) -> voi
 		mb.cylinder(Transform3D(Basis(), top + Vector3.UP * 8.5), 5.2, 1.6, 2.5, HULL, 20)
 	var mi := MeshInstance3D.new()
 	mi.name = "Ship"
-	mi.mesh = mb.commit(null, TrackMaterials.building("ship", true, {"no_outline": true}))
+	mi.mesh = mb.commit(null, TrackMaterials.building("ship", true))
 	glow.commit(mi.mesh as ArrayMesh, SkyDeck.glow(0.0, 1.6, 3.6))
 	root.add_child(mi)
 	if RaceTrack.server_mode:

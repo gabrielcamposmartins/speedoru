@@ -10,6 +10,10 @@ uniform vec3 moss_color : source_color = vec3(0.2, 0.42, 0.33);
 uniform float moss_amount : hint_range(0.0, 1.0) = 0.5;
 uniform vec3 coral_color : source_color = vec3(0.92, 0.42, 0.5);
 uniform float coral_amount : hint_range(0.0, 1.0) = 0.2;
+// Pedra envelhecida: o tom para onde ela escurece (manchas grandes e escorridos nas paredes), mais
+// debaixo d'água que no trecho emerso. As ruínas brancas pareciam novas.
+uniform vec3 aged_tint : source_color = vec3(0.52, 0.55, 0.47);
+uniform float aged : hint_range(0.0, 1.0) = 0.7;
 
 // (hash sem seno: com coordenadas de mundo grandes o fract(sin(...)) perdia a precisão na placa de
 // vídeo e as células vizinhas saíam quase iguais, em faixas retas)
@@ -51,6 +55,12 @@ vec3 sea_stone_albedo(vec3 c, vec3 wp, vec3 wn) {
 	// virada para x uma das coordenadas ficaria parada e o desenho viraria faixas); no chão, x e z
 	vec2 tang = normalize(vec2(-wn.z, wn.x) + vec2(1e-4, 0.0));
 	vec2 sp = abs(wn.y) > 0.7 ? wp.xz : vec2(dot(wp.xz, tang), wp.y);
+	// Envelhecida: manchas grandes de pedra escurecida e escorridos descendo as paredes
+	float age = aged * mix(0.5, 1.0, wet) * (1.0 - smoothstep(0.08, 0.35, sat));
+	float stain = stone_fbm(sp * 0.31 + vec2(9.0, 2.0));
+	c = mix(c, c * aged_tint * (0.8 + 0.75 * stain), age);
+	float streak = stone_noise(vec2(sp.x * 1.9, sp.y * 0.1 + 3.0));
+	c *= 1.0 - 0.3 * wall * smoothstep(0.5, 0.82, streak) * age;
 	// Musgo: manchas grandes e, dentro delas, tufos (duas escalas finas)
 	float big = stone_fbm(wp.xz * 0.22 + vec2(wp.y * 0.13));
 	float fine = stone_noise(wp.xz * 3.1 + vec2(wp.y * 2.3)) * 0.6 + stone_noise(wp.xz * 7.7 - vec2(wp.y * 3.1)) * 0.4;

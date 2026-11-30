@@ -196,7 +196,7 @@ func _anim_instance(parent: Node3D, mb: MeshBuilder, id: String, fps: float) -> 
 func _signs() -> void:
 	for b: Dictionary in city.data["buildings"]:
 		var v := int(b.get("v", 0))
-		if v == 0 or not b.has("tp"):
+		if v == 0 or not b.has("tp") or CityLandmarks.replaces(b):
 			continue
 		var td := float(b["td"])
 		if td > [0.0, RANGE_TOWER, RANGE_CASINO, RANGE_SMALL][v]:

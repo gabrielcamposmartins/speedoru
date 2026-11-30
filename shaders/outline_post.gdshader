@@ -25,14 +25,18 @@ float linear_depth(vec2 uv, mat4 inv_proj) {
 	return -v.z / v.w;
 }
 
-// Rugosidade decodificada (o Godot espelha o canal em objetos dinâmicos).
+// "Distância" da rugosidade até 0 ou 1, o que estiver mais perto (0 = exatamente 0 ou 1).
+// A textura já chega decodificada pelo Godot (0..1). Tanto ROUGHNESS = 0 quanto ROUGHNESS = 1
+// marcam "sem contorno": 1 é o valor dos materiais foscos sem brilho (asfalto, terreno, árvores,
+// nuvens), 0 (ou até 0.015, para não virar espelho) o dos que têm reflexo.
 float roughness_at(vec2 uv) {
 	float r = textureLod(normal_tex, uv, 0.0).a;
-	if (r > 0.5) {
-		r = 1.0 - r;
-	}
-	return r / (127.0 / 255.0);
+	return min(r, 1.0 - r);
 }
+
+// Sem contorno: rugosidade até NO_OUTLINE_MAX de 0 ou de 1. O canal tem 7 bits (passos de 1/127 =
+// 0,0079): 0.02 cobre 0, 0.01 e 0.015 (que arredonda para 2/127) e deixa de fora 0.03 em diante.
+const float NO_OUTLINE_MAX = 0.02;
 
 vec3 view_normal(vec2 uv) {
 	return normalize(textureLod(normal_tex, uv, 0.0).xyz * 2.0 - 1.0);
@@ -44,8 +48,8 @@ void fragment() {
 	if (d0 > 11000.0) {
 		discard; // céu
 	}
-	// Rugosidade 0 marca o que não leva contorno (grama, postes, pilares, mastros)
-	if (roughness_at(SCREEN_UV) < 0.02) {
+	// Rugosidade 0 ou 1 marca o que não leva contorno (cenário; veja "Estilo do cenário" no README)
+	if (roughness_at(SCREEN_UV) < NO_OUTLINE_MAX) {
 		discard;
 	}
 	vec3 n0 = view_normal(SCREEN_UV);
@@ -61,7 +65,7 @@ void fragment() {
 		// Só desenha no pixel mais próximo da borda (contorno do objeto da frente).
 		float depth_edge = step(threshold, (d - d0) / d0);
 		float normal_edge = 0.0;
-		if (abs(d - d0) / d0 < 0.15 && roughness_at(uv) >= 0.02) {
+		if (abs(d - d0) / d0 < 0.15 && roughness_at(uv) >= NO_OUTLINE_MAX) {
 			normal_edge = step(normal_threshold, 1.0 - dot(n0, view_normal(uv)));
 		}
 		edge = max(edge, max(depth_edge, normal_edge));

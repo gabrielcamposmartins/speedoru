@@ -1,12 +1,13 @@
 // Construções da Rainbow Raceway (pista fofa nas nuvens: barreiras, boxes, arquibancadas, postes,
 // pórticos, castelo, casinhas): plástico de brinquedo / glacê em tons pastel.
 //   * a cor do vértice cinza/branca vira pastel pela claridade (escuro → lilás, meio → rosa,
-//     claro → creme); cores fortes ficam, um pouco clareadas (pastel), e as bem escuras (pneus,
+//     claro → creme); cores fortes ficam (lidas como sRGB: a cor escrita no código é a que aparece
+//     na tela — como lineares saíam lavadas), um pouco clareadas (pastel), e as bem escuras (pneus,
 //     vidros, sombras) continuam escuras;
 //   * painéis de panel_size m com um leve tom diferente por painel e junta suave (opcional);
 //   * brilho de açúcar (pontinhos que cintilam com o ângulo) de perto;
-//   * toon com borda clara e um brilho especular macio (rugosidade baixa: no_outline grava < 0,02,
-//     que o contorno anime do outline_post não desenha).
+//   * toon com borda clara e um brilho especular pequeno; sem contorno anime, como todo o cenário
+//     (rugosidade 0,015: o outline_post não desenha abaixo de 0,02).
 
 uniform vec3 dark_tint : source_color = vec3(0.66, 0.55, 0.92);
 uniform vec3 mid_tint : source_color = vec3(1.0, 0.66, 0.82);
@@ -16,7 +17,6 @@ uniform float pastel = 0.08;
 uniform float panel_size = 0.0;
 uniform float sparkle = 0.6;
 uniform float rim_amount = 0.35;
-uniform bool no_outline = false;
 global uniform float night;
 
 varying vec3 local_pos;
@@ -48,7 +48,7 @@ vec3 candy_color(vec3 v) {
 	float sat = max(v.r, max(v.g, v.b)) - min(v.r, min(v.g, v.b));
 	vec3 grey = mix(dark_tint, mid_tint, smoothstep(0.2, 0.55, lum));
 	grey = mix(grey, light_tint, smoothstep(0.62, 0.9, lum));
-	vec3 strong = mix(v, vec3(1.0), pastel * smoothstep(0.08, 0.3, lum));
+	vec3 strong = pow(mix(v, vec3(1.0), pastel * smoothstep(0.08, 0.3, lum)), vec3(2.2));
 	vec3 c = mix(grey, strong, smoothstep(0.16, 0.4, sat));
 	// Pretos e quase pretos (pneus, vãos, fundo dos vidros) continuam escuros, puxados para o lilás
 	return mix(dark_tint * 0.22 + v * 0.5, c, smoothstep(0.05, 0.16, lum + sat));
@@ -71,8 +71,8 @@ void fragment() {
 	float glint = step(0.985, h) * pow(max(sin(dot(view, vec3(13.1, 7.7, 5.3)) * 6.0 + h * 40.0), 0.0), 8.0);
 	ALBEDO = c;
 	EMISSION = c * 0.06 + vec3(1.0, 0.95, 1.0) * glint * sparkle * near * (1.0 + night);
-	SPECULAR = no_outline ? 0.2 : 0.45;
-	ROUGHNESS = no_outline ? 0.015 : 0.32;
+	SPECULAR = 0.2;
+	ROUGHNESS = 0.015;
 	RIM = rim_amount;
 	RIM_TINT = 0.6;
 #ifdef CANDY_TWO_SIDED

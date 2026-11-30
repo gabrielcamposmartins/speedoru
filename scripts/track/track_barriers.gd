@@ -29,14 +29,17 @@ const SEA_BASE := 0.62
 const SEA_THICK := 0.55
 const SEA_GLASS_TOP := 1.75
 const SEA_MULLION := Color(0.32, 0.36, 0.4)
-## Pista fofa nas nuvens: muro acolchoado cor-de-rosa com o topo arredondado, um rolo de almofada
-## creme por cima e corações acesos na face a cada CLOUD_HEART_EVERY amostras.
-const CLOUD_PINK := Color(1.0, 0.4, 0.64)
-const CLOUD_ROLL := Color(1.0, 0.93, 0.96)
+## Pista fofa nas nuvens: muro acolchoado de plástico cor-de-rosa em gomos de CLOUD_PANEL amostras,
+## com o topo arredondado, um rolo de almofada rosa-claro por cima e um coração aceso em cada gomo.
+const CLOUD_PINK := Color(1.0, 0.34, 0.62)
+const CLOUD_BASE := Color(0.86, 0.2, 0.52)
+const CLOUD_SEAM := Color(0.8, 0.18, 0.48)
+const CLOUD_TRIM := Color(1.0, 0.66, 0.82)
+const CLOUD_ROLL := Color(1.0, 0.8, 0.9)
 const CLOUD_HEIGHT := 1.2
 const CLOUD_THICK := 0.7
 const CLOUD_ROLL_RADIUS := 0.2
-const CLOUD_HEART_EVERY := 5
+const CLOUD_PANEL := 4
 const CLOUD_HEART := Color(1.0, 0.3, 0.62)
 
 
@@ -247,14 +250,23 @@ static func _round_wall(mb: MeshBuilder, track: RaceTrack, i: int, j: int, side:
 			color * 1.12, to_track * cos(am) + Vector3.UP * sin(am))
 
 
-## Pista fofa nas nuvens: muro acolchoado (i → j) com o topo arredondado, o rolo de almofada creme em
-## cima (tubo de 8 lados) e, a cada CLOUD_HEART_EVERY amostras, um coração aceso na face (um menor
-## e mais claro na frente dele).
+## Pista fofa nas nuvens: muro acolchoado (i → j) de plástico cor-de-rosa brilhante — rodapé magenta,
+## a face rosa-forte em gomos de CLOUD_PANEL amostras (uma costura escura e um friso claro entre eles),
+## o topo arredondado e um rolo de almofada rosa-claro por cima com um filete branco —, um coração
+## aceso com moldura no meio de cada gomo (grande e pequeno alternando) e brilhinhos de quatro pontas.
 static func _cloud_wall(mb: MeshBuilder, hearts: MeshBuilder, track: RaceTrack, i: int, j: int, side: int,
 		d_i: float, d_j: float, height := CLOUD_HEIGHT) -> void:
 	var p := track.path
 	var to_track := -p.lefts[i] * side
 	_round_wall(mb, track, i, j, side, d_i, d_j, CLOUD_THICK, height, CLOUD_PINK)
+	# Rodapé magenta e friso claro logo abaixo da curva do topo (um pouco à frente da face)
+	var f := 0.012
+	mb.quad(track.edge_point(i, side, d_i - f, 0.0), track.edge_point(j, side, d_j - f, 0.0),
+		track.edge_point(j, side, d_j - f, 0.2), track.edge_point(i, side, d_i - f, 0.2), CLOUD_BASE, to_track)
+	var rail := height - CLOUD_THICK * 0.5
+	mb.quad(track.edge_point(i, side, d_i - f, rail - 0.1), track.edge_point(j, side, d_j - f, rail - 0.1),
+		track.edge_point(j, side, d_j - f, rail - 0.02), track.edge_point(i, side, d_i - f, rail - 0.02), CLOUD_TRIM, to_track)
+	# Rolo de almofada rosa-claro com o filete branco de brilho
 	var r := CLOUD_ROLL_RADIUS
 	var c_i := track.edge_point(i, side, d_i + CLOUD_THICK * 0.5, height + r * 0.55)
 	var c_j := track.edge_point(j, side, d_j + CLOUD_THICK * 0.5, height + r * 0.55)
@@ -264,13 +276,29 @@ static func _cloud_wall(mb: MeshBuilder, hearts: MeshBuilder, track: RaceTrack, 
 		var a1 := TAU * (k + 1) / segs
 		var o0 := to_track * cos(a0) + Vector3.UP * sin(a0)
 		var o1 := to_track * cos(a1) + Vector3.UP * sin(a1)
-		var shade := 0.9 + 0.1 * sin((a0 + a1) * 0.5)
-		mb.quad(c_i + o0 * r, c_j + o0 * r, c_j + o1 * r, c_i + o1 * r, CLOUD_ROLL * shade, o0 + o1)
-	if i % CLOUD_HEART_EVERY == 0:
-		var face := track.edge_point(i, side, d_i - 0.03, height * 0.5)
-		var basis := Basis(Vector3.UP.cross(to_track).normalized(), Vector3.UP, to_track)
-		CloudLook.slab(hearts, CloudLook.heart(0.82, 22), Transform3D(basis, face), 0.06, CLOUD_HEART)
-		CloudLook.slab(hearts, CloudLook.heart(0.42, 16), Transform3D(basis, face + to_track * 0.035), 0.02, Color(1.0, 0.86, 0.95))
+		var col := CLOUD_ROLL if k != 1 else Color(1.0, 0.97, 0.98)
+		mb.quad(c_i + o0 * r, c_j + o0 * r, c_j + o1 * r, c_i + o1 * r, col * (0.92 + 0.08 * sin((a0 + a1) * 0.5)), o0 + o1)
+	var basis := Basis(Vector3.UP.cross(to_track).normalized(), Vector3.UP, to_track)
+	var slot := i % CLOUD_PANEL
+	if slot == 0:
+		# Costura entre os gomos
+		var along := p.tangents[i] * 0.045
+		var base := track.edge_point(i, side, d_i - f - 0.004, 0.2)
+		var top := track.edge_point(i, side, d_i - f - 0.004, rail - 0.1)
+		mb.quad(base - along, base + along, top + along, top - along, CLOUD_SEAM, to_track)
+	elif slot == CLOUD_PANEL / 2:
+		# Coração aceso: moldura rosa-clara (no muro), o coração e o miolo claro (acesos)
+		var big := (i / CLOUD_PANEL) % 2 == 0
+		var w := 0.86 if big else 0.56
+		var face := track.edge_point(i, side, d_i - 0.03, height * 0.5 - 0.02)
+		CloudLook.slab(mb, CloudLook.heart(w + 0.26, 20), Transform3D(basis, face + to_track * 0.01), 0.05, CLOUD_TRIM, CLOUD_TRIM)
+		CloudLook.slab(hearts, CloudLook.heart(w, 20), Transform3D(basis, face + to_track * 0.03), 0.06, CLOUD_HEART)
+		CloudLook.slab(hearts, CloudLook.heart(w * 0.52, 14), Transform3D(basis, face + to_track * 0.065), 0.02, Color(1.0, 0.86, 0.95))
+	elif slot == 1 or slot == CLOUD_PANEL - 1:
+		# Brilhinho de quatro pontas
+		var h := 0.42 if slot == 1 else 0.78
+		var at := track.edge_point(i, side, d_i - 0.02, h)
+		CloudLook.slab(hearts, CloudLook.star(0.11, 0.3, 4), Transform3D(basis, at), 0.012, Color(1.0, 0.92, 0.96))
 
 
 ## Fundo do mar: painel de vidro (i → j) no meio da mureta de pedra, de SEA_BASE a SEA_GLASS_TOP, com

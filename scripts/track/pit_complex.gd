@@ -89,8 +89,8 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Building"
 	mi.mesh = structure.commit(null, TrackMaterials.pit())
-	glass.commit(mi.mesh as ArrayMesh, TrackMaterials.glass(true))
-	ads.commit(mi.mesh as ArrayMesh, TrackMaterials.ads(true))
+	glass.commit(mi.mesh as ArrayMesh, TrackMaterials.glass())
+	ads.commit(mi.mesh as ArrayMesh, TrackMaterials.ads())
 	TrackFlags.commit_to(cloth, mi.mesh as ArrayMesh)
 	root.add_child(mi)
 	var body := TrackSurface.make_body("BuildingCollision", TrackSurface.Type.BARRIER)

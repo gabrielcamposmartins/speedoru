@@ -7,7 +7,6 @@ uniform vec4 tint : source_color = vec4(0.42, 0.62, 0.86, 1.0);
 uniform vec4 sky_tint : source_color = vec4(0.82, 0.92, 1.0, 1.0);
 uniform sampler2D grime_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float streak_size = 3.5;
-uniform bool no_outline = false;
 // Janelas acesas à noite (luz quente vinda de dentro)
 uniform float night_glow = 1.0;
 global uniform float night;
@@ -37,7 +36,8 @@ void fragment() {
 	float lit = step(0.35, fract(sin(dot(floor(local_pos.xz * 0.3 + local_pos.y * 0.5), vec2(12.9, 78.2))) * 43758.5));
 	EMISSION = vec3(1.0, 0.78, 0.45) * night * night_glow * (0.6 + 1.4 * lit);
 	METALLIC = 0.35;
-	ROUGHNESS = no_outline ? 0.0 : 0.12;
+	// Sem contorno anime, como todo o cenário
+	ROUGHNESS = 0.0;
 	SPECULAR = 0.8;
 	RIM = 0.4;
 }

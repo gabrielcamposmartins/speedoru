@@ -7,6 +7,9 @@ extends RefCounted
 ##  * o Tridente do abismo: um tridente gigante de bronze e ouro fincado no fundo da fossa, por fora da
 ##    Chicane do Tridente (à esquerda de quem freia para ela), com as pontas logo abaixo da superfície;
 ##  * a muralha em arcos atrás das arquibancadas do anfiteatro (dois andares, como um coliseu);
+##  * os colossos junto do tubo nos trechos abertos (_colossi): Poseidon em pé, no trono e o busto da
+##    deusa, gigantes, em pedestais saindo do leito, cobertos de coral e musgo;
+##  * o halo dourado de cada lanterna e de cada lâmpada das nervuras do tubo (add_halo / build_halos);
 ##  * prédios em ruínas, torres e aquedutos (aqueduct: dois andares, contrafortes, o canal no alto,
 ##    pontas e vãos desabados) ao longe, sobre o leito (SeaFloor.ground), com lanternas quentes,
 ##    estandartes azuis com o tridente e as estátuas (.glb) onde houver.
@@ -55,6 +58,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	_avenue(track, near, banners, rng)
 	_portal(track, near, banners, lanterns)
 	_amphitheater_wall(track, near, banners, lanterns, statues)
+	root.set_meta("colossi", _colossi(track, near, lanterns, statues, rng))
 	_commit(root, "Landmarks", near, lanterns, banners, true)
 	_giant_trident(track, root)
 	# Ao longe: por blocos espaciais
@@ -75,7 +79,7 @@ static func _commit(root: Node3D, node_name: String, mb: MeshBuilder, lanterns: 
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = mb.commit(null, TrackMaterials.sea_stone("ruins", false, {"panel_size": 1.4, "grime_strength": 0.5,
-		"moss_amount": 0.6, "coral_amount": 0.3, "no_outline": false}))
+		"moss_amount": 0.6, "coral_amount": 0.3}))
 	if not lanterns.is_empty():
 		lanterns.commit(mi.mesh as ArrayMesh, SkyDeck.glow(0.0, 1.4, 3.6))
 	mi.visibility_range_end = VISIBILITY
@@ -90,6 +94,79 @@ static func _commit(root: Node3D, node_name: String, mb: MeshBuilder, lanterns: 
 		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bmi.visibility_range_end = VISIBILITY
 		root.add_child(bmi)
+
+
+## Colossos junto do tubo, nos trechos abertos: Poseidon em pé com o tridente, Poseidon no trono e o
+## busto da deusa, gigantes ([modelo, escala]: até ~35 m), virados para a pista a COLOSSUS_GAP m do
+## vidro, sobre um pedestal em degraus saindo do leito (o topo abaixo da superfície), cobertos de coral
+## e musgo (material próprio), com algas penduradas, um jardim de corais no pé e lanternas nos cantos
+## do pedestal. Ocupam o leito (os bichos passam por cima). Devolve os lugares.
+const COLOSSI := [["poseidon_standing", 2.2], ["goddess_head", 3.4], ["poseidon_seated", 2.5], ["poseidon_standing", 1.9],
+	["goddess_head", 2.8], ["poseidon_seated", 2.1]]
+const COLOSSUS_HEIGHT := {"poseidon_standing": 15.0, "goddess_head": 7.8, "poseidon_seated": 11.0}
+const COLOSSUS_GAP := Vector2(5.0, 9.0)
+
+
+static func _colossi(track: RaceTrack, mb: MeshBuilder, lamps: MeshBuilder, statues: Array, rng: RandomNumberGenerator) -> PackedVector3Array:
+	var p := track.path
+	var water := track.layout.water_level
+	var spots := PackedVector3Array()
+	for entry: Array in COLOSSI:
+		var model: String = entry[0]
+		var sc: float = entry[1]
+		var height: float = float(COLOSSUS_HEIGHT[model]) * sc
+		var half := height * (0.3 if model == "poseidon_standing" else 0.42)
+		for attempt in 60:
+			var s := SeaCanyon.random_open_s(track, rng)
+			var i := p.index_at(s)
+			var side := 1 if rng.randf() < 0.5 else -1
+			if SeaLife._occupied(track, i, side) > 6.0:
+				side = -side
+			if SeaLife._occupied(track, i, side) > 6.0:
+				continue
+			var lat := SeaTube.clearance(track, i, side) + rng.randf_range(COLOSSUS_GAP.x, COLOSSUS_GAP.y) + half
+			var pos := p.frame_at(s, side * lat, 0.0).origin
+			pos.y = SeaFloor.ground(track, pos.x, pos.z)
+			# Fora das fossas (lá o pedestal viraria uma torre)
+			if p.points[i].y - pos.y > 42.0:
+				continue
+			# (a cabeça a 3 m da superfície: da pista se vê o colosso da coxa para cima, bem alto)
+			var ped := water - 3.0 - height - pos.y
+			if ped < 1.5:
+				continue
+			var close := false
+			for other in spots:
+				close = close or other.distance_to(pos) < 200.0
+			if close or SeaFloor.claimed(pos, half + 5.0) or SeaCanyon.in_rock(track, pos + Vector3.UP * 2.0, 3.0) \
+					or SeaTube.blocked(track, pos + Vector3.UP * (ped + height * 0.5), half + 2.0):
+				continue
+			var to_track := p.points[i] - pos
+			to_track.y = 0.0
+			to_track = to_track.normalized()
+			var basis := Basis.looking_at(-to_track)
+			var w := half * 2.3
+			mb.box(Transform3D(basis, pos + Vector3.UP * (ped * 0.5 - 1.0)), Vector3(w, ped + 2.0, w), STONE_DARK)
+			mb.box(Transform3D(basis, pos + Vector3.UP * (ped - 0.7)), Vector3(w * 1.12, 1.4, w * 1.12), STONE)
+			mb.box(Transform3D(basis, pos + Vector3.UP * 0.9), Vector3(w * 1.25, 1.8, w * 1.25), STONE)
+			statues.append([model, Transform3D(basis.scaled(Vector3.ONE * sc), pos + Vector3.UP * ped), "colossus"])
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					var corner := pos + basis * Vector3(cx * w * 0.5, ped, cz * w * 0.5)
+					lantern(mb, lamps, corner + Vector3.UP * 1.4)
+					SeaReef.cluster(corner + basis * Vector3(-cx * 1.4, 0.0, -cz * 1.4), 1.6, rng, 3)
+					SeaReef.hang(corner + basis * Vector3(cx * w * 0.06, -0.2, cz * w * 0.06), rng.randf_range(3.0, minf(ped, 9.0)), rng)
+			# Algas penduradas dos ombros e dos braços, musgo no alto, jardim de corais no pé
+			for k in 10:
+				var at := pos + basis * Vector3(rng.randf_range(-half, half) * 0.7, ped + height * rng.randf_range(0.45, 0.82),
+					rng.randf_range(-half, half) * 0.35)
+				SeaReef.hang(at, rng.randf_range(2.5, 6.0) * sqrt(sc), rng)
+			SeaReef.moss(pos + Vector3.UP * (ped + height), half * 0.8, rng)
+			SeaReef.garden(pos + to_track * (w * 0.62 + 4.0), 5.5, rng)
+			SeaReef.garden(pos - to_track * (w * 0.62 + 3.0) + basis.x * w * 0.4, 4.5, rng)
+			SeaFloor.claim(pos, half + 4.0, pos.y + ped + height + 1.0)
+			spots.append(pos)
+			break
+	return spots
 
 
 ## O tridente gigante do abismo (TRIDENT), de bronze com pátina e as pontas de ouro
@@ -426,13 +503,81 @@ static func banner_material() -> ShaderMaterial:
 	return _banner_mat
 
 
+## Lanternas postas nesta geração (todas as peças usam `lantern`): cada uma ganha um halo dourado
+## (build_halos, na última etapa do fundo do mar).
+static var halos := PackedVector3Array()
+static var halo_sizes := PackedFloat32Array()
+## Raio do halo (m) e até onde ele aparece.
+const HALO_RADIUS := 3.4
+const HALO_RANGE := 520.0
+const HALO_CELL := 260.0
+
+
+## Começo da geração da pista: esquece as lanternas da geração anterior.
+static func reset_halos() -> void:
+	halos.clear()
+	halo_sizes.clear()
+
+
+## Halo dourado em `at` com `radius` m (as lâmpadas das nervuras do tubo e do túnel também ganham um).
+static func add_halo(at: Vector3, radius := HALO_RADIUS) -> void:
+	halos.append(at)
+	halo_sizes.append(radius)
+
+
+## Halo dourado em volta de cada lanterna (billboard aditivo do vent_glow.gdshader, um MultiMesh por
+## célula do mapa para o recorte): as ruínas ficam pontilhadas de luz quente na água azul.
+static func build_halos(parent: Node3D) -> int:
+	if halos.is_empty():
+		return 0
+	var root := Node3D.new()
+	root.name = "LanternHalos"
+	parent.add_child(root)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/track/vent_glow.gdshader")
+	mat.set_shader_parameter("color", Color(1.0, 0.66, 0.26))
+	mat.set_shader_parameter("day_energy", 0.5)
+	mat.set_shader_parameter("night_energy", 1.0)
+	mat.set_shader_parameter("fade_distance", 260.0)
+	mat.set_shader_parameter("soft_distance", 1.6)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	var cells := {}
+	for k in halos.size():
+		var at := halos[k]
+		var key := Vector2i(floori(at.x / HALO_CELL), floori(at.z / HALO_CELL))
+		if not cells.has(key):
+			cells[key] = [] as Array[Transform3D]
+		(cells[key] as Array[Transform3D]).append(Transform3D(Basis().scaled(Vector3.ONE * halo_sizes[k]), at))
+	for key: Vector2i in cells:
+		var xfs: Array[Transform3D] = cells[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = quad
+		mm.instance_count = xfs.size()
+		for k in xfs.size():
+			mm.set_instance_transform(k, xfs[k])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Halos_%d_%d" % [key.x, key.y]
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = HALO_RANGE
+		mmi.custom_aabb = AABB(Vector3(key.x, -1.0, key.y) * HALO_CELL - Vector3(HALO_RADIUS, 200.0, HALO_RADIUS),
+			Vector3(HALO_CELL + HALO_RADIUS * 2.0, 400.0, HALO_CELL + HALO_RADIUS * 2.0))
+		root.add_child(mmi)
+	root.set_meta("count", halos.size())
+	return halos.size()
+
+
 ## Lanterna (globo quente) num suporte.
 ## Lanterna: a haste, o anel de bronze embaixo, o globo aceso e a tampa de bronze em cúpula com o
 ## botão no alto.
 static func lantern(mb: MeshBuilder, lamps: MeshBuilder, at: Vector3) -> void:
+	add_halo(at)
 	mb.cylinder(Transform3D(Basis(), at + Vector3.DOWN * 0.9), 0.08, 0.08, 0.5, STONE_DARK, 6, false)
 	mb.cylinder(Transform3D(Basis(), at + Vector3.DOWN * 0.46), 0.2, 0.26, 0.12, LANTERN_BRONZE, 10)
-	lamps.blob(at, Vector3(0.38, 0.42, 0.38), LANTERN, 8, 5)
+	lamps.blob(at, Vector3(0.42, 0.46, 0.42), LANTERN, 8, 5)
 	mb.lathe(Transform3D(Basis(), at + Vector3.UP * 0.3), PackedVector2Array([Vector2(0.44, 0.0), Vector2(0.4, 0.1), Vector2(0.24, 0.26),
 		Vector2(0.06, 0.34), Vector2(0.09, 0.42), Vector2(0.0, 0.48)]), LANTERN_BRONZE, 10)
 
@@ -832,8 +977,11 @@ static func _tower(mb: MeshBuilder, lamps: MeshBuilder, pos: Vector3, rng: Rando
 
 ## Estátuas (.glb, materiais trocados pela pedra); as que ainda não existem são puladas.
 static func place_statues(root: Node3D, statues: Array) -> void:
-	var mat := TrackMaterials.sea_stone("statue", false, {"moss_amount": 0.45, "coral_amount": 0.2, "panel_size": 0.0})
+	var plain := TrackMaterials.sea_stone("statue", false, {"moss_amount": 0.45, "coral_amount": 0.2, "panel_size": 0.0})
+	# Os colossos junto do tubo (terceiro item "colossus"): cobertos de coral e musgo
+	var overgrown := TrackMaterials.sea_stone("colossus", false, {"moss_amount": 0.8, "coral_amount": 0.6, "panel_size": 0.0})
 	for st: Array in statues:
+		var mat: Material = overgrown if st.size() > 2 and st[2] == "colossus" else plain
 		var path: String = MODELS + st[0] + ".glb"
 		if not ResourceLoader.exists(path):
 			continue

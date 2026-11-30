@@ -1,5 +1,5 @@
 """
-Bichos de pelúcia da Rainbow Raceway (pista fofa nas nuvens).
+Bichos de pelúcia e o letreiro em letras 3D da Rainbow Raceway (pista fofa nas nuvens).
 
 Uso (a partir da raiz do projeto):
     blender -b --factory-startup -P blender/build_clouds.py                        # gera os .glb
@@ -7,13 +7,14 @@ Uso (a partir da raiz do projeto):
     blender -b --factory-startup -P blender/build_clouds.py -- --only=bear_wave      # só esse
     blender -b --factory-startup -P blender/build_clouds.py -- --out <pasta>         # .glb em outra pasta
 
-As peças ficam em blender/cloud_plush.py, em unidades (~1 de altura, sentadas, base em z = 0), frente
+O letreiro fica em blender/cloud_title.py (a cor de vértice é a cor final). As pelúcias ficam em blender/cloud_plush.py, em unidades (~1 de altura, sentadas, base em z = 0), frente
 para -Y e z para cima; aqui a malha é reduzida (Decimate) até o número de triângulos de cada peça,
 escalada para metros (MODELS: size) e exportada com a cor de vértice (as máscaras do plush.gdshader).
 O Godot troca o material (scripts/track/plush_friends.gd). A frente (-Y no Blender) vira +Z.
 
 Saída: assets/track/rainbow_raceway/models/<nome>.glb
 """
+import math
 import os
 import sys
 
@@ -29,8 +30,10 @@ ONLY = next((a.split("=", 1)[1].split(",") for a in ARGS if a.startswith("--only
 
 sys.path.insert(0, HERE)
 import cloud_plush  # noqa: E402
+import cloud_title  # noqa: E402
 
-MODELS = cloud_plush.MODELS
+MODELS = dict(cloud_plush.MODELS)
+MODELS.update(cloud_title.MODELS)
 
 
 def finish(name, objs):
@@ -51,6 +54,15 @@ def finish(name, objs):
         mod = obj.modifiers.new("Decimate", "DECIMATE")
         mod.ratio = target / tris
         bpy.ops.object.modifier_apply(modifier=mod.name)
+    # UV = posição no emblema da barriga (plush.gdshader); fora dela, 9
+    belly = cloud_plush.BELLY.get(name)
+    uv = me.uv_layers.new(name="UVMap") if not me.uv_layers else me.uv_layers[0]
+    for loop in me.loops:
+        co = me.vertices[loop.vertex_index].co
+        if belly and co.y < belly[2] and co.y > -0.34:
+            uv.data[loop.index].uv = (co.x / belly[1], (co.z - belly[0]) / belly[1])
+        else:
+            uv.data[loop.index].uv = (9.0, 9.0)
     me.transform(Matrix.Scale(scale, 4))
     low = 0.0
     if spec.get("base"):
@@ -62,6 +74,9 @@ def finish(name, objs):
         print("  ombro (Godot): Vector3(%.3f, %.3f, %.3f)" % (sh[0] * scale, sh[2] * scale - low, -sh[1] * scale))
     for p in me.polygons:
         p.use_smooth = True
+    if spec.get("sharp"):
+        # Peças com arestas (o letreiro): liso só onde o ângulo é pequeno
+        me.set_sharp_from_angle(angle=math.radians(spec["sharp"]))
     mat = bpy.data.materials.new(name)
     me.materials.clear()
     me.materials.append(mat)
@@ -75,7 +90,7 @@ def finish(name, objs):
     obj.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True,
                               export_yup=True, export_cameras=False, export_lights=False,
-                              export_vertex_color="ACTIVE", export_materials="PLACEHOLDER")
+                              export_vertex_color="ACTIVE", export_materials="PLACEHOLDER", export_texcoords=True)
     print("  exportado:", os.path.relpath(path, ROOT))
     return obj
 

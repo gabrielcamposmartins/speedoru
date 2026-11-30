@@ -238,7 +238,9 @@ void fragment() {
 		SPECULAR = 0.0;
 	} else {
 		ALBEDO = col;
-		ROUGHNESS = rough;
+		// O carro sempre leva o contorno anime: a rugosidade nunca chega a 0 nem a 1, que marcam
+		// "sem contorno" (outline_post.gdshader). Sem isto a pintura fosca (rugosidade 1) perdia a linha.
+		ROUGHNESS = clamp(rough, 0.04, 0.96);
 		METALLIC = metal;
 		SPECULAR = spec;
 		RIM = rim_amount;

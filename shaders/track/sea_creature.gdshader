@@ -67,8 +67,15 @@ void fragment() {
 	// Dorso e ventre, destaque e escurecimento pelas máscaras pintadas no modelo (valores
 	// intermediários de propósito: a borda do capote do golfinho, a oclusão nas reentrâncias)
 	vec3 col = mix(mix(top_color, belly_color, masks.x), accent_color, masks.z);
-	// Manchas opcionais (claras, no dorso)
-	if (spots > 0.0) {
+	// Manchas opcionais (claras, no dorso); spots = 2: as pintas do tubarão-baleia (fileiras de bolinhas
+	// desencontradas, com um risco fino entre elas)
+	if (spots > 1.5) {
+		vec2 g = vec2(local_pos.x + local_pos.y * 0.35, local_pos.z) / 0.52;
+		g.x += 0.5 * floor(g.y);
+		float dot_ = 1.0 - smoothstep(0.17, 0.23, length(fract(g) - 0.5));
+		float bar = (1.0 - smoothstep(0.012, 0.035, abs(fract(g.y) - 0.02))) * 0.22;
+		col = mix(col, belly_color, max(dot_, bar) * (1.0 - masks.x) * (1.0 - masks.y));
+	} else if (spots > 0.0) {
 		float s = smoothstep(0.72, 0.78, creature_noise(local_pos.xz * 1.6 + local_pos.y * 0.7));
 		col = mix(col, belly_color * 1.05, s * spots * (1.0 - masks.x));
 	}
