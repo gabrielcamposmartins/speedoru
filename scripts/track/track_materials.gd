@@ -15,9 +15,48 @@ static var marble := false
 ## Pista fofa nas nuvens (Rainbow Raceway): as construções viram plástico pastel de brinquedo (cinzas
 ## viram lilás, rosa e creme; candy.gdshader). O RaceTrack liga/desliga ao gerar.
 static var candy := false
-## Pista na cidade do neon (Las Vegas): o asfalto novo e escuro reflete as luzes à noite
-## (track_surface_neon.gdshader). O RaceTrack liga/desliga ao gerar.
+## Pista medieval (Circuito Vale Real): as construções viram pedra de castelo e madeira (cinzas viram
+## cantaria, marrons viram tábuas, telhados ganham telhas; castle_stone.gdshader) e os anúncios viram
+## panos de brasão (RoyalLook.heraldry_atlas). O RaceTrack liga/desliga ao gerar.
+static var stone := false
+## Pista na cidade do neon (Las Vegas): asfalto novo e escuro (TrackRoad.NEON_ASPHALT). O RaceTrack
+## liga/desliga ao gerar.
 static var neon := false
+## Asfalto com reflexo (track_surface_neon*.gdshader): brilho acetinado de dia e, à noite, molhado
+## refletindo as luzes em volta em riscos de cor. Cada lugar tem as suas luzes (chave de SHINE); o
+## RaceTrack escolhe ao gerar. A Rainbow Raceway (verniz) e a Atlantis (placas de vidro) têm o
+## reflexo delas em shaders próprios.
+static var shine := "circuit"
+## Por lugar: brilho de dia (rugosidade, reflexo), quanto o asfalto escurece à noite, o brilho de
+## molhado (rugosidade, reflexo), a força dos riscos de luz e as 8 cores sorteadas para eles
+## (lineares; repetir uma cor a deixa mais comum).
+const SHINE := {
+	# Autódromos (Monza, Suzuka): refletores brancos e as placas de anúncio
+	"circuit": {"day_roughness": 0.42, "day_specular": 0.4, "neon_dark": 0.7, "neon_roughness": 0.26,
+		"neon_specular": 0.5, "neon_reflect": 0.2,
+		"tones": [Vector3(0.85, 0.92, 1.0), Vector3(1.0, 0.9, 0.72), Vector3(0.85, 0.92, 1.0), Vector3(1.0, 0.9, 0.72),
+			Vector3(0.9, 0.95, 1.0), Vector3(1.0, 0.6, 0.15), Vector3(1.0, 0.15, 0.15), Vector3(0.1, 0.7, 1.0)]},
+	# Mônaco: luz de sódio das ruas, janelas, os iates
+	"riviera": {"day_roughness": 0.42, "day_specular": 0.4, "neon_dark": 0.62, "neon_roughness": 0.24,
+		"neon_specular": 0.52, "neon_reflect": 0.3,
+		"tones": [Vector3(1.0, 0.62, 0.22), Vector3(1.0, 0.85, 0.6), Vector3(1.0, 0.62, 0.22), Vector3(1.0, 0.85, 0.6),
+			Vector3(1.0, 0.75, 0.3), Vector3(0.2, 0.85, 0.9), Vector3(1.0, 0.4, 0.6), Vector3(0.9, 0.95, 1.0)]},
+	# Las Vegas: o neon dos cassinos e o branco quente das janelas
+	"neon": {"day_roughness": 0.42, "day_specular": 0.4, "neon_dark": 0.32, "neon_roughness": 0.22,
+		"neon_specular": 0.55, "neon_reflect": 0.5,
+		"tones": [Vector3(1.0, 0.08, 0.7), Vector3(0.05, 0.8, 1.0), Vector3(1.0, 0.62, 0.1), Vector3(0.55, 0.2, 1.0),
+			Vector3(1.0, 0.12, 0.16), Vector3(0.25, 1.0, 0.3), Vector3(1.0, 0.82, 0.55), Vector3(1.0, 0.82, 0.55)]},
+	# Sky Aerobase: os LEDs da base
+	"sky": {"day_roughness": 0.4, "day_specular": 0.42, "neon_dark": 0.8, "neon_roughness": 0.22,
+		"neon_specular": 0.55, "neon_reflect": 0.34,
+		"tones": [Vector3(0.1, 0.85, 1.0), Vector3(0.2, 0.4, 1.0), Vector3(0.6, 0.3, 1.0), Vector3(0.2, 1.0, 0.5),
+			Vector3(0.1, 0.85, 1.0), Vector3(0.8, 0.9, 1.0), Vector3(1.0, 0.55, 0.15), Vector3(0.2, 0.4, 1.0)]},
+	# Vale Real: o fogo das tochas e dos braseiros, as lanternas e as janelas do castelo
+	"royal": {"day_roughness": 0.46, "day_specular": 0.36, "neon_dark": 0.66, "neon_roughness": 0.26,
+		"neon_specular": 0.5, "neon_reflect": 0.3,
+		"tones": [Vector3(1.0, 0.5, 0.12), Vector3(1.0, 0.72, 0.3), Vector3(1.0, 0.5, 0.12), Vector3(1.0, 0.72, 0.3),
+			Vector3(1.0, 0.38, 0.08), Vector3(1.0, 0.85, 0.55), Vector3(1.0, 0.6, 0.2), Vector3(0.75, 0.4, 1.0)]},
+}
 ## Materiais com a cáustica da água (pedra, leito, pista): o SeaWorld troca os parâmetros conforme
 ## o período do dia (set_sea) em todos de uma vez.
 static var _sea: Array[ShaderMaterial] = []
@@ -32,12 +71,13 @@ static func _cached(key: String, maker: Callable) -> Material:
 
 ## Piso (asfalto, zebra, cascalho, pintura): cor de vértice + granulação.
 ## Na pista no céu (metal) sem o sombreamento toon; na pista fofa nas nuvens (candy), com verniz; no
-## fundo do mar (marble), o asfalto em placas hexagonais de vidro com as juntas acesas.
+## fundo do mar (marble), o asfalto em placas hexagonais de vidro com as juntas acesas; nas outras, o
+## asfalto com reflexo do lugar (`shine`, veja SHINE).
 static func surface(kind: String) -> Material:
 	var smooth := metal
 	var gloss := candy and not metal
 	var hex := marble and not metal and kind == "asphalt"
-	var wet := neon and not metal and not gloss and not hex and kind == "asphalt"
+	var wet := (shine if SHINE.has(shine) else "circuit") if kind == "asphalt" and not gloss and not hex else ""
 	return _cached("surface_%s_%s_%s_%s_%s" % [kind, smooth, gloss, hex, wet], func() -> Material:
 		var mat := ShaderMaterial.new()
 		var shader := "res://shaders/track/track_surface_smooth.gdshader" if smooth else "res://shaders/track/track_surface.gdshader"
@@ -45,9 +85,15 @@ static func surface(kind: String) -> Material:
 			shader = "res://shaders/track/track_surface_gloss.gdshader"
 		elif hex:
 			shader = "res://shaders/track/track_surface_hex.gdshader"
-		elif wet:
-			shader = "res://shaders/track/track_surface_neon.gdshader"
+		elif wet != "":
+			shader = "res://shaders/track/track_surface_neon_smooth.gdshader" if smooth else "res://shaders/track/track_surface_neon.gdshader"
 		mat.shader = load(shader)
+		if wet != "":
+			var look: Dictionary = SHINE[wet]
+			for param: String in look:
+				if param != "tones":
+					mat.set_shader_parameter(param, look[param])
+			mat.set_shader_parameter("neon_tones", PackedVector3Array(look["tones"]))
 		match kind:
 			"asphalt":
 				mat.set_shader_parameter("grain_strength", 0.07)
@@ -114,6 +160,8 @@ static func building(key: String, two_sided := false, params := {}) -> Material:
 		return sea_stone(key, two_sided, params)
 	if candy:
 		return candy_plastic(key, two_sided, params.get("panel_size", 0.0))
+	if stone:
+		return castle_stone(key, two_sided, params)
 	return _cached("building_" + key, func() -> Material:
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/track/building_two_sided.gdshader" if two_sided else "res://shaders/track/building.gdshader")
@@ -122,6 +170,24 @@ static func building(key: String, two_sided := false, params := {}) -> Material:
 		mat.set_shader_parameter("normal_tex", load(TEXTURE_DIR + "deform_normal.png"))
 		for k in params:
 			mat.set_shader_parameter(k, params[k])
+		return mat)
+
+
+## Pedra de castelo e madeira da pista medieval (shaders/track/castle_stone*.gdshader): as texturas e
+## `params` do building(); a cor de vértice cinza vira cantaria, os marrons viram tábuas. A chave
+## "plain" (postes, pilares, mastros) fica sem as juntas dos blocos.
+static func castle_stone(key: String, two_sided := false, params := {}) -> Material:
+	return _cached("castle_%s_%s" % [key, two_sided], func() -> Material:
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/track/castle_stone_two_sided.gdshader" if two_sided else "res://shaders/track/castle_stone.gdshader")
+		mat.set_shader_parameter("detail_tex", load(TEXTURE_DIR + "material_detail.png"))
+		mat.set_shader_parameter("grime_tex", load(TEXTURE_DIR + "grime.png"))
+		mat.set_shader_parameter("normal_tex", load(TEXTURE_DIR + "deform_normal.png"))
+		for k in params:
+			if k != "panel_size":
+				mat.set_shader_parameter(k, params[k])
+		if key == "plain" or key == "rock":
+			mat.set_shader_parameter("masonry", 0.0)
 		return mat)
 
 
@@ -293,9 +359,11 @@ static func ads() -> Material:
 	# Pista no céu: todos os anúncios em holograma (fundo transparente, letras flutuando)
 	if metal:
 		return TrackAds.holo_material(false)
-	return _cached("ads", func() -> Material:
+	# Pista medieval: o mesmo atlas com panos de brasão no lugar das marcas (RoyalLook)
+	var royal := stone
+	return _cached("ads_royal" if royal else "ads", func() -> Material:
 		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = TrackAds.load_atlas()
+		mat.albedo_texture = RoyalLook.heraldry_atlas() if royal else TrackAds.load_atlas()
 		mat.vertex_color_use_as_albedo = true
 		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED

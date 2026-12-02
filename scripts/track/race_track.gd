@@ -52,6 +52,12 @@ var barrier_kind: Array[PackedInt32Array] = []
 var pit_width := PackedFloat32Array()
 ## Áreas sem árvores (polígonos no plano XZ).
 var footprints: Array[PackedVector2Array] = []
+## Áreas sem árvores longe da pista (o lago, o rio, o castelo; as de `footprints` só valem a menos de
+## 30 m dela): [caixa (Rect2), polígono].
+var wide_footprints: Array = []
+## Malhas (além dos pisos) em que a grama 3D não nasce: a água do rio e do lago, o chão da mina e o
+## calçamento da vila (pista medieval).
+var grass_blockers: Array[MeshInstance3D] = []
 var start_lights: StartLights
 ## Servidor dedicado: só gera o que tem colisão (pista, barreiras, boxes, objetos, terreno),
 ## em etapas de um quadro cada. Cada pista é gerada UMA vez (na subida do servidor, prewarm) e
@@ -66,6 +72,7 @@ static var _warming := {}
 ## Esta instância é a que gera a pista para o cache (não espera por ela mesma).
 var _for_cache := false
 const SERVER_SKIP := ["arquibancadas", "atrações", "árvores", "folhas", "pinheiros", "cenário", "grama", "prédios", "túnel", "porto",
+	"castelo", "vila", "reino",
 	"jardins", "entorno", "navios", "detalhes", "vitrine", "marcos", "neon", "plataforma", "mar e nuvens", "base aérea",
 	"leito", "aqueduto", "tubo", "cânion", "ruínas", "vulcões", "relíquias", "portão", "recifes", "oceano", "vida marinha",
 	"almofadas", "ilhas", "castelo", "arcos", "pelúcias", "doces", "céu"]
@@ -132,6 +139,8 @@ func rebuild(staged := false) -> void:
 	_root.name = "Generated"
 	add_child(_root)
 	footprints.clear()
+	wide_footprints.clear()
+	grass_blockers.clear()
 	terrain = null
 	leaves = null
 	city = TrackCity.load_city(layout.city) if layout.city != "" else null
@@ -139,6 +148,10 @@ func rebuild(staged := false) -> void:
 	TrackMaterials.marble = layout.undersea and not layout.sky
 	TrackMaterials.candy = layout.clouds and not layout.sky and not layout.undersea
 	TrackMaterials.neon = city != null and city.modern()
+	TrackMaterials.stone = layout.medieval and city == null and not layout.sky and not layout.undersea and not layout.clouds
+	TrackMaterials.shine = "sky" if layout.sky else ("neon" if TrackMaterials.neon else ("riviera" if city != null else "circuit"))
+	if TrackMaterials.stone:
+		TrackMaterials.shine = "royal"
 	_compute_profile()
 	# [nome no log, texto na tela de carregamento, peso (≈ ms), etapa]
 	var steps := [
@@ -226,6 +239,21 @@ func rebuild(staged := false) -> void:
 		steps.append_array([
 			["terreno", "Terreno e montanhas", 550, func(): terrain = TrackTerrain.build(self, _root)],
 			["ponte", "Ponte e corte", 40, func(): TrackBridge.build(self, terrain, _root)],
+		])
+		if layout.medieval:
+			# Pista medieval (Vale Real): o rio com a Cascata e a Ponte da Cascata (o tabuleiro tem
+			# colisão), o Túnel da Mina, o castelo no morro com o Portão do Castelo sobre a pista, a Vila
+			# do Mercado e os estandartes, braseiros, estátuas dos cavaleiros, o Arco da Largada e o
+			# moinho. Antes das árvores: cada um reserva o seu chão (footprints)
+			steps.append(["rio", "Rio, cascata e ponte", 150, func(): RoyalRiver.build(self, terrain, _root)])
+			if has_tunnel():
+				steps.append(["túnel", "Túnel da Mina", 100, func(): MineTunnel.build(self, layout.tunnel.x, layout.tunnel.y, _root)])
+			steps.append_array([
+				["castelo", "Castelo e Portão", 250, func(): RoyalCastle.build(self, terrain, _root)],
+				["vila", "Vila do Mercado", 200, func(): MarketVillage.build(self, terrain, _root)],
+				["reino", "Estandartes, estátuas e braseiros", 150, func(): RoyalProps.build(self, terrain, _root)],
+			])
+		steps.append_array([
 			["atrações", "Roda-gigante", 20, func(): TrackAttractions.build(self, terrain, _root)],
 			["árvores", "Árvores", 420, func(): TrackTrees.build(self, terrain, _root)],
 			["folhas", "Folhagem", 700, func(): leaves = TrackLeaves.build(self, terrain, _root)],
@@ -488,6 +516,10 @@ func structure_extent(i: int, side: int) -> float:
 	var e := hw + barrier[_si(side)][i] + 3.0
 	var s := path.s_at(i)
 	e = maxf(e, hw + outer_distance(i, side) + TrackProps._stand_clearance(self, s, side) + 3.0)
+	if layout.medieval:
+		var royal := RoyalWorld.extent(self, s, side)
+		if royal > 0.0:
+			e = maxf(e, hw + outer_distance(i, side) + royal)
 	for f in layout.features:
 		if f and f.kind == TrackFeature.Kind.FERRIS_WHEEL and side in f.sides():
 			var r := TrackAttractions.half_extent(f)
@@ -505,6 +537,17 @@ func structure_extent(i: int, side: int) -> float:
 ## Distância da borda até o lado de fora da barreira (onde começam as estruturas).
 func outer_distance(i: int, side: int) -> float:
 	return barrier[_si(side)][i] + 1.0
+
+
+## Reserva uma área sem árvores que pode ficar longe da pista (vale também como `footprints`).
+func add_wide_footprint(poly: PackedVector2Array) -> void:
+	if poly.is_empty():
+		return
+	var rect := Rect2(poly[0], Vector2.ZERO)
+	for pt in poly:
+		rect = rect.expand(pt)
+	wide_footprints.append([rect, poly])
+	footprints.append(poly)
 
 
 ## Índices das amostras entre s0 e s1 (considera a volta).
@@ -579,6 +622,9 @@ func _build_grass() -> void:
 		if body.has_meta("surface") and type in [TrackSurface.Type.ASPHALT, TrackSurface.Type.KERB, TrackSurface.Type.GRAVEL]:
 			for mi in body.find_children("*", "MeshInstance3D", false, false):
 				surfaces.append(mi)
+	for mi in grass_blockers:
+		if is_instance_valid(mi):
+			surfaces.append(mi)
 	var grass := GrassField.new()
 	grass.radius = grass_radius
 	_root.add_child(grass)

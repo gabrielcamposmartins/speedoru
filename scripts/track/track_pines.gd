@@ -3,20 +3,39 @@ extends RefCounted
 ## Pinheiros de preenchimento (modelo Tree_Pine_Light, de edit-assets-workspace/tree/tree_pine):
 ## uma faixa densa logo atrás das cercas e mais fileiras atrás dela, para fechar a vista do
 ## horizonte e encher os arredores da pista. Cor do ambiente (shaders/track/pine_fill.gdshader).
-## Perto: o modelo de agulhas (~46 mil triângulos); longe: uma versão estilizada com a mesma
-## silhueta (~130 triângulos), na mesma cor. MultiMesh por bloco para o LOD e o culling funcionarem.
+## Níveis de detalhe (LODS), por bloco de CHUNK m, pela distância da câmera ao meio do bloco:
+##  * bem perto: o modelo de agulhas inteiro (~46 mil triângulos: 17 mil agulhas de 1,4 cm de largura);
+##  * depois, três níveis do mesmo modelo com menos agulhas, mais largas e compridas (a copa continua
+##    cheia e com a mesma silhueta; a agulha fina já era menor que um pixel) e o tronco simplificado
+##    (~23 mil, ~10 mil e ~3 mil triângulos);
+##  * além de LOD_DISTANCE: uma versão estilizada com a mesma silhueta (~130 triângulos), na mesma
+##    cor, em blocos maiores (FAR_CHUNK; os níveis de perto só aparecem com ela escondida:
+##    visibility_parent).
+## Antes o modelo inteiro valia até 400 m: eram centenas de pinheiros de 46 mil triângulos na tela,
+## 6–8 ms de GPU por quadro em Monza e Suzuka (mais da metade do quadro; tests/perf_probe.gd).
 ## Sombra: calculada com a versão estilizada (só sombra, mesma silhueta) até LOD_DISTANCE — o modelo
 ## de agulhas desenhado de novo nas cascatas de sombra custava ~7 ms de GPU por quadro (Suzuka).
 
 const MODEL := "res://assets/track/trees/tree_pine_light.glb"
-const CHUNK := 160.0
+const CHUNK := 64.0
+## Blocos da versão distante e da sombra: 3 × 3 blocos de perto.
+const FAR_CHUNK := CHUNK * 3.0
 const LOD_DISTANCE := 400.0
+## Níveis de perto: [até que distância (m; 0 = sem fim), fração das agulhas que fica, quanto alarga,
+## quanto alonga, nível do tronco no LOD automático do modelo (-1 = inteiro)]. O meio do bloco fica
+## a até 45 m de um pinheiro dele, então um pinheiro bem perto da câmera pode já estar no 2º nível
+## (metade das agulhas, com 1,8× a largura: de 2–4 cm para 3–6 cm, ainda agulhas); o 3º nível só
+## aparece a mais de 40 m e o 4º a mais de 100 m.
+const LODS := [[45.0, 1.0, 1.0, 1.0, -1], [85.0, 0.5, 1.8, 1.1, 0], [150.0, 0.25, 3.0, 1.25, 1], [0.0, 0.08, 7.0, 1.6, 2]]
 
 ## Fileiras: [afastamento mínimo e máximo depois da cerca/arquibancada (m), espaçamento ao longo
 ## da pista (m), chance de existir].
 const ROWS := [[1.0, 3.5, 7.0, 0.85], [7.0, 14.0, 9.0, 0.8], [16.0, 30.0, 11.0, 0.7], [32.0, 60.0, 14.0, 0.6]]
 
 static var _far_mesh: ArrayMesh
+static var _leaf_material: ShaderMaterial
+## Malhas dos níveis de perto (LODS), montadas uma vez.
+static var _lod_meshes: Array[ArrayMesh] = []
 
 
 static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D) -> void:
@@ -62,45 +81,66 @@ static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D) -> vo
 	var root := Node3D.new()
 	root.name = "Pines"
 	parent.add_child(root)
-	var leaf_mat := ShaderMaterial.new()
-	leaf_mat.shader = load("res://shaders/track/pine_fill.gdshader")
-	var near := _near_mesh(source, leaf_mat)
+	if _leaf_material == null:
+		_leaf_material = ShaderMaterial.new()
+		_leaf_material.shader = load("res://shaders/track/pine_fill.gdshader")
+	var meshes := _near_meshes(source, _leaf_material)
 	var far := _far()
+	# Blocos grandes: versão distante e a sombra dos de perto (versão estilizada, só sombra)
+	var far_chunks := {}
+	for key: Vector2i in chunks:
+		var fkey := Vector2i(floori(float(key.x) / 3.0), floori(float(key.y) / 3.0))
+		if not far_chunks.has(fkey):
+			far_chunks[fkey] = [[] as Array[Transform3D], [] as Array[Color]]
+		far_chunks[fkey][0].append_array(chunks[key][0])
+		far_chunks[fkey][1].append_array(chunks[key][1])
+	for fkey: Vector2i in far_chunks:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = far
+		mm.instance_count = (far_chunks[fkey][0] as Array).size()
+		mm.buffer = Grandstands.pack_buffer(far_chunks[fkey][0], far_chunks[fkey][1])
+		for kind: String in ["far", "shadow"]:
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Pines_%d_%d_%s" % [fkey.x, fkey.y, kind]
+			mmi.multimesh = mm
+			mmi.material_override = _leaf_material
+			if kind == "far":
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mmi.visibility_range_begin = LOD_DISTANCE
+				mmi.visibility_range_begin_margin = 15.0
+			else:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				mmi.visibility_range_end = LOD_DISTANCE
+				mmi.visibility_range_end_margin = 15.0
+			root.add_child(mmi)
+	# Blocos pequenos: os níveis de perto, só enquanto a versão distante do bloco grande está escondida
 	var count := 0
-	for key in chunks:
+	for key: Vector2i in chunks:
 		var transforms: Array[Transform3D] = chunks[key][0]
 		var buffer := Grandstands.pack_buffer(transforms, chunks[key][1])
 		count += transforms.size()
-		var far_mm: MultiMesh
-		for lod in 2:
+		var fkey := Vector2i(floori(float(key.x) / 3.0), floori(float(key.y) / 3.0))
+		var begin := 0.0
+		for lod in LODS.size():
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
-			mm.mesh = near if lod == 0 else far
+			mm.mesh = meshes[lod]
 			mm.instance_count = transforms.size()
 			mm.buffer = buffer
 			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "Pines_%d_%d%s" % [key.x, key.y, "" if lod == 0 else "_far"]
+			mmi.name = "Pines_%d_%d_lod%d" % [key.x, key.y, lod]
 			mmi.multimesh = mm
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if lod == 0:
-				mmi.visibility_range_end = LOD_DISTANCE
-				mmi.visibility_range_end_margin = 15.0
-			else:
-				far_mm = mm
-				mmi.material_override = leaf_mat
-				mmi.visibility_range_begin = LOD_DISTANCE
-				mmi.visibility_range_begin_margin = 15.0
+			mmi.visibility_range_begin = begin
+			mmi.visibility_range_begin_margin = 6.0 if begin > 0.0 else 0.0
+			mmi.visibility_range_end = float(LODS[lod][0])
+			mmi.visibility_range_end_margin = 6.0 if float(LODS[lod][0]) > 0.0 else 0.0
+			mmi.visibility_parent = NodePath("../Pines_%d_%d_far" % [fkey.x, fkey.y])
 			root.add_child(mmi)
-		# Sombra dos de perto pela versão estilizada (mesma silhueta), só sombra
-		var shadow := MultiMeshInstance3D.new()
-		shadow.name = "Pines_%d_%d_shadow" % [key.x, key.y]
-		shadow.multimesh = far_mm
-		shadow.material_override = leaf_mat
-		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		shadow.visibility_range_end = LOD_DISTANCE
-		shadow.visibility_range_end_margin = 15.0
-		root.add_child(shadow)
+			begin = float(LODS[lod][0])
 	root.set_meta("count", count)
 
 
@@ -135,20 +175,149 @@ static func _load_model() -> ArrayMesh:
 	return mesh
 
 
-## Malha de perto: tronco com o material original (toon) e agulhas com o shader do ambiente.
-static func _near_mesh(source: ArrayMesh, leaf_mat: Material) -> ArrayMesh:
-	var mesh := source.duplicate() as ArrayMesh
-	for s in mesh.get_surface_count():
-		var mat := mesh.surface_get_material(s)
+## Malhas dos níveis de perto (LODS): tronco com o material original (toon) e agulhas com o shader
+## do ambiente. O 1º nível é o modelo; os outros, o modelo com menos agulhas e o tronco simplificado.
+static func _near_meshes(source: ArrayMesh, leaf_mat: Material) -> Array[ArrayMesh]:
+	if _lod_meshes.size() == LODS.size():
+		return _lod_meshes
+	_lod_meshes.clear()
+	var full := source.duplicate() as ArrayMesh
+	var trunk_mat: Material
+	var trunk_surface := -1
+	var leaf_surface := -1
+	for s in full.get_surface_count():
+		var mat := full.surface_get_material(s)
 		if mat and mat.resource_name == "Pine_Leaf":
-			mesh.surface_set_material(s, leaf_mat)
+			full.surface_set_material(s, leaf_mat)
+			leaf_surface = s
 		elif mat is StandardMaterial3D:
 			var trunk := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
 			trunk.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 			trunk.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 			trunk.roughness = 0.0  # sem contorno anime
-			mesh.surface_set_material(s, trunk)
-	return mesh
+			full.surface_set_material(s, trunk)
+			trunk_mat = trunk
+			trunk_surface = s
+	_lod_meshes.append(full)
+	for lod in range(1, LODS.size()):
+		var level: Array = LODS[lod]
+		if leaf_surface < 0:
+			_lod_meshes.append(full)
+			continue
+		var mesh := ArrayMesh.new()
+		if trunk_surface >= 0:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _trunk_lod(source, trunk_surface, int(level[4])))
+			mesh.surface_set_material(mesh.get_surface_count() - 1, trunk_mat)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,
+			_thin_leaves(source.surface_get_arrays(leaf_surface), float(level[1]), float(level[2]), float(level[3])))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, leaf_mat)
+		_lod_meshes.append(mesh)
+	return _lod_meshes
+
+
+## Tronco simplificado: os vértices do modelo com os índices do nível `lod` do LOD automático da
+## importação (0 = o primeiro nível simplificado). Sem esse nível, o tronco inteiro.
+static func _trunk_lod(source: ArrayMesh, surface: int, lod: int) -> Array:
+	var arrays := source.surface_get_arrays(surface)
+	var lods: Array = RenderingServer.mesh_get_surface(source.get_rid(), surface).get("lods", [])
+	if lod < 0 or lods.is_empty():
+		return arrays
+	var bytes: PackedByteArray = lods[mini(lod, lods.size() - 1)]["index_data"]
+	var index := PackedInt32Array()
+	if (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > 65535:
+		index = bytes.to_int32_array()
+	else:
+		index.resize(bytes.size() / 2)
+		for i in index.size():
+			index[i] = bytes.decode_u16(i * 2)
+	arrays[Mesh.ARRAY_INDEX] = index
+	return arrays
+
+
+## Agulhas para longe: fica uma fração `keep` das agulhas (cada uma são 4 vértices seguidos e 6
+## índices seguidos no modelo), `widen` vezes mais largas e `lengthen` vezes mais compridas, para a
+## copa continuar cheia. O sorteio é o mesmo em todos os níveis: as do nível mais ralo estão no outro.
+static func _thin_leaves(arrays: Array, keep: float, widen: float, lengthen: float) -> Array:
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var total: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7717
+	var kept := PackedInt32Array()
+	for q in index.size() / 6:
+		if rng.randf() < keep:
+			kept.append(q)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var new_index := PackedInt32Array()
+	new_index.resize(kept.size() * 6)
+	var first := PackedInt32Array()
+	first.resize(kept.size())
+	for k in kept.size():
+		var t := kept[k] * 6
+		var lo := index[t]
+		for e in range(1, 6):
+			lo = mini(lo, index[t + e])
+		first[k] = lo
+		for e in 6:
+			new_index[k * 6 + e] = index[t + e] - lo + k * 4
+	out[Mesh.ARRAY_INDEX] = new_index
+	for kind in Mesh.ARRAY_MAX:
+		var src: Variant = arrays[kind]
+		if src == null or kind == Mesh.ARRAY_INDEX:
+			continue
+		if src is PackedVector3Array:
+			var v3 := PackedVector3Array()
+			v3.resize(kept.size() * 4)
+			for k in kept.size():
+				for e in 4:
+					v3[k * 4 + e] = src[first[k] + e]
+			out[kind] = v3
+		elif src is PackedVector2Array:
+			var v2 := PackedVector2Array()
+			v2.resize(kept.size() * 4)
+			for k in kept.size():
+				for e in 4:
+					v2[k * 4 + e] = src[first[k] + e]
+			out[kind] = v2
+		elif src is PackedColorArray:
+			var col := PackedColorArray()
+			col.resize(kept.size() * 4)
+			for k in kept.size():
+				for e in 4:
+					col[k * 4 + e] = src[first[k] + e]
+			out[kind] = col
+		elif src is PackedFloat32Array:
+			# tangentes: 4 números por vértice
+			var per: int = (src as PackedFloat32Array).size() / total
+			var fl := PackedFloat32Array()
+			fl.resize(kept.size() * 4 * per)
+			for k in kept.size():
+				for e in 4 * per:
+					fl[k * 4 * per + e] = src[first[k] * per + e]
+			out[kind] = fl
+	# Alarga e alonga cada agulha em volta do meio dela: os dois vértices mais próximos um do outro
+	# são uma ponta; os outros dois, a outra
+	var v: PackedVector3Array = out[Mesh.ARRAY_VERTEX]
+	for k in kept.size():
+		var o := k * 4
+		var mate := 1
+		for e: int in [2, 3]:
+			if v[o].distance_squared_to(v[o + e]) < v[o].distance_squared_to(v[o + mate]):
+				mate = e
+		var a: Array[int] = [o, o + mate]
+		var b: Array[int] = []
+		for e: int in [1, 2, 3]:
+			if e != mate:
+				b.append(o + e)
+		var mid_a := (v[a[0]] + v[a[1]]) * 0.5
+		var mid_b := (v[b[0]] + v[b[1]]) * 0.5
+		var center := (mid_a + mid_b) * 0.5
+		for i: int in a:
+			v[i] = center + (mid_a - center) * lengthen + (v[i] - mid_a) * widen
+		for i: int in b:
+			v[i] = center + (mid_b - center) * lengthen + (v[i] - mid_b) * widen
+	out[Mesh.ARRAY_VERTEX] = v
+	return out
 
 
 ## Versão distante: tronco + 7 camadas de "saias" irregulares, mesma silhueta larga embaixo.

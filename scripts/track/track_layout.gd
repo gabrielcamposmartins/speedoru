@@ -65,6 +65,17 @@ extends Resource
 ## Altura do mar de nuvens lá embaixo (m).
 @export var cloud_floor := -320.0
 
+@export_group("Reino")
+## Pista medieval num vale (Circuito Vale Real): circuito de campo (terreno, floresta, grama) em que as
+## construções viram pedra de castelo e madeira (TrackMaterials.stone), as barreiras viram muros com
+## ameias e cercas de troncos, os postes viram lanternas, e entram o castelo no morro, o Portão do
+## Castelo sobre a pista, a Ponte da Cascata sobre o rio (com a cachoeira e o lago), o Túnel da Mina
+## (tunnel), a Vila do Mercado, o moinho e as estátuas dos cavaleiros.
+@export var medieval := false
+## Dados do mundo em volta (gerados por tools/build_vale_real.py): rio, lago e poço da cachoeira, os
+## morros do castelo e da cachoeira e o s de cada lugar (RoyalWorld).
+@export_file("*.json") var world := ""
+
 @export_group("Relevo")
 ## Relevo de base do terreno dos circuitos de campo com subidas (gerado por tools/build_suzuka.py):
 ## grade de alturas suave presa à altura da pista; os morros somam por cima. Vazio = plano.

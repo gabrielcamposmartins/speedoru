@@ -1,9 +1,11 @@
 class_name CarEffects
 extends CarEffectsCore
 ## Efeitos visuais do carro ligados à pilotagem:
-##  * Sombra de contato: um Decal escuro sob o carro (sempre visível, também à noite e com o sol
-##    baixo; a sombra do sol continua por cima). O carro fica só na camada CAR_LAYER para o
-##    decal não pintar a própria carroceria.
+##  * Sombra de contato: uma mancha escura esfumada no chão, debaixo e em volta do carro (sempre
+##    visível: à noite, com o sol baixo e na sombra dos prédios, onde não há sombra do sol; de dia
+##    a sombra do sol continua por cima). É uma caixa com o shader car_ground_shadow.gdshader, que
+##    acha o chão pela profundidade da tela e escurece a imagem pronta — vale também sobre o
+##    reflexo e o brilho do piso, que um Decal não escurece.
 ##  * Marcas de pneu: fitas escuras no chão enquanto o carro freia forte, trava ou derrapa.
 ##  * Boost da bateria (F1Car.boost_active): rodas brilhando forte na cor do boost
 ##    (CarConfig.boost_color), luz nas rodas, rastro de luz e partículas de pó mágico.
@@ -18,14 +20,20 @@ extends CarEffectsCore
 ## Marcas: vida (s); a velocidade mínima é skid_min_speed (CarEffectsCore).
 @export var skid_lifetime := 45.0
 @export var skid_width := 0.3
-@export var shadow_opacity := 0.6
+## Sombra de contato: força de dia e à noite (0 a 1) e o tamanho da caixa (largura, altura,
+## comprimento, em m; a planta do carro tem ~2,0 × 5,6 m e a mancha passa ~0,5 m dela).
+@export var shadow_opacity := 0.46
+@export var shadow_opacity_night := 0.66
+const SHADOW_BOX := Vector3(3.4, 1.0, 7.2)
+const SHADOW_SHADER := "res://shaders/car/car_ground_shadow.gdshader"
 
 var car: F1Car
 var _skids: Array[TrailRibbon] = []
 var _trails: Array[TrailRibbon] = []
 var _dust: Array[GPUParticles3D] = []
 var _lights: Array[OmniLight3D] = []
-var _decal: Decal
+var _shadow: MeshInstance3D
+static var _shadow_material: ShaderMaterial
 var _trail_material: StandardMaterial3D
 var _dust_material: StandardMaterial3D
 var _color := Color.WHITE
@@ -256,38 +264,53 @@ func _assign_brake_material() -> void:
 # Sombra de contato
 # ---------------------------------------------------------------------------
 func _build_shadow() -> void:
-	_decal = Decal.new()
-	_decal.name = "ContactShadow"
-	_decal.size = Vector3(2.3, 0.8, 5.9)
-	_decal.position = Vector3(0, 0.3, -0.15)
-	_decal.texture_albedo = _shadow_texture()
-	_decal.modulate = Color(0.02, 0.02, 0.05, shadow_opacity)
-	_decal.albedo_mix = 1.0
-	_decal.normal_fade = 0.3
-	_decal.upper_fade = 0.2
-	_decal.lower_fade = 0.3
-	_decal.cull_mask = 0xFFFFF & ~CarAssembly.OWN_LAYERS
-	add_child(_decal)
+	if _shadow_material == null:
+		_shadow_material = ShaderMaterial.new()
+		_shadow_material.shader = load(SHADOW_SHADER)
+		_shadow_material.set_shader_parameter("shape", _shadow_texture())
+		_shadow_material.set_shader_parameter("box_size", SHADOW_BOX)
+		# A origem do carro fica na altura do chão; a caixa, 10 cm acima
+		_shadow_material.set_shader_parameter("ground", -0.1)
+		_shadow_material.set_shader_parameter("opacity_day", shadow_opacity)
+		_shadow_material.set_shader_parameter("opacity_night", shadow_opacity_night)
+	var box := BoxMesh.new()
+	box.size = SHADOW_BOX
+	box.material = _shadow_material
+	_shadow = MeshInstance3D.new()
+	_shadow.name = "ContactShadow"
+	_shadow.mesh = box
+	_shadow.position = Vector3(0, 0.1, -0.15)
+	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shadow.visibility_range_end = 220.0
+	add_child(_shadow)
 
 
-## Retângulo de cantos arredondados com borda bem suave (largura x comprimento do carro).
+## Planta do carro (assoalho, asas e as quatro rodas) com a borda esfumada: 1 debaixo do carro,
+## caindo até 0 a 50 cm dele. Cobre a caixa SHADOW_BOX (x = largura, y = comprimento, frente em cima).
 static func _shadow_texture() -> ImageTexture:
-	var w := 64
-	var h := 160
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var w := 96
+	var h := 200
+	# [centro x, centro z, meia largura, meio comprimento] em metros (frente = z negativo)
+	var parts := [
+		[0.0, 0.1, 0.62, 2.0],
+		[0.0, -2.5, 0.95, 0.25], [0.0, 2.5, 0.5, 0.3],
+		[0.83, -1.72, 0.19, 0.36], [-0.83, -1.72, 0.19, 0.36],
+		[0.78, 1.7, 0.22, 0.36], [-0.78, 1.7, 0.22, 0.36],
+	]
+	var img := Image.create(w, h, false, Image.FORMAT_R8)
 	for y in h:
 		for x in w:
-			var p := Vector2((x + 0.5) / w * 2.0 - 1.0, (y + 0.5) / h * 2.0 - 1.0)
-			# Mais estreito no bico e na traseira (formato de F1 visto de cima)
-			var width := lerpf(0.55, 0.95, smoothstep(0.95, 0.2, absf(p.y + 0.1)))
-			var q := Vector2(absf(p.x) / width, absf(p.y))
-			var d := maxf(q.x, q.y)
-			var a := 1.0 - smoothstep(0.55, 1.0, d)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
+			var p := Vector2(((x + 0.5) / w - 0.5) * SHADOW_BOX.x, ((y + 0.5) / h - 0.5) * SHADOW_BOX.z)
+			var dist := 10.0
+			for part: Array in parts:
+				var q := Vector2(absf(p.x - part[0]) - part[2], absf(p.y - part[1]) - part[3])
+				dist = minf(dist, Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length())
+			var a := 1.0 - clampf(dist / 0.5, 0.0, 1.0)
+			img.set_pixel(x, y, Color(a * a, 0, 0))
 	return ImageTexture.create_from_image(img)
 
 
-## Tudo do carro só na camada CAR_LAYER (a sombra de contato e a luz de contorno usam isso);
+## Tudo do carro só na camada CAR_LAYER (o neon de baixo e a luz de contorno usam isso);
 ## a cabeça do piloto continua na HEAD_LAYER e halo, volante e corpo do piloto na INTERIOR_LAYER.
 func _retag_layers() -> void:
 	for vi in car.find_children("*", "VisualInstance3D", true, false):

@@ -17,6 +17,8 @@ const LIGHT_REACH := 1.3
 const FINISH_LIGHTS := [-70.0, -25.0, 20.0]
 const FINISH_MAST := 20.0
 const FINISH_ENERGY := 4.0
+## Pista medieval (Vale Real): cor da luz das lanternas e dos mastros à noite.
+const ROYAL_LIGHT := Color(1.0, 0.82, 0.6)
 ## Curvas com raio menor que isso recebem setas (chevrons) do lado de fora.
 const CHEVRON_MAX_RADIUS := 45.0
 
@@ -80,6 +82,16 @@ static func _finish_lights(track: RaceTrack, mb: MeshBuilder, lamps: MeshBuilder
 				d = minf(d, track.deck_edge(i, side) - p.half_width(i, side) - 1.0)
 			var base := track.edge_point(i, side, d)
 			var to_track := -p.lefts[i] * side
+			if TrackMaterials.stone:
+				# Pista medieval: mastro de madeira com uma grande lanterna de ferro no alto
+				mb.posts().cylinder(Transform3D(Basis(), base), 0.34, 0.2, height, RoyalLook.WOOD_DARK, 8)
+				mb.posts().box(Transform3D(Basis(), base + Vector3.UP * 0.5), Vector3(1.1, 1.0, 1.1), RoyalLook.STONE_DARK)
+				var top := base + Vector3.UP * height + to_track * 0.6
+				mb.posts().box(Transform3D(Basis(p.tangents[i], Vector3.UP, to_track), top + Vector3.UP * 0.9), Vector3(1.9, 0.2, 1.9), RoyalLook.IRON)
+				lamps.box(Transform3D(Basis(p.tangents[i], Vector3.UP, to_track), top), Vector3(1.4, 1.6, 1.4), Color(1.0, 0.8, 0.5))
+				mb.posts().box(Transform3D(Basis(p.tangents[i], Vector3.UP, to_track), top - Vector3.UP * 0.9), Vector3(1.7, 0.2, 1.7), RoyalLook.IRON)
+				night_light(parent, top + to_track * 0.8, p.points[i] - p.lefts[i] * side * 1.5, FINISH_ENERGY, 48.0)
+				continue
 			mb.posts().cylinder(Transform3D(Basis(), base), 0.4, 0.22, height, STEEL, 8)
 			mb.posts().box(Transform3D(Basis(), base + Vector3.UP * 0.4), Vector3(1.0, 0.8, 1.0), STEEL_DARK)
 			# Painel com 6 refletores voltado para a pista
@@ -101,7 +113,8 @@ static func night_light(parent: Node3D, pos: Vector3, target: Vector3, energy :=
 		holder.name = "NightLights"
 		parent.add_child(holder)
 	var light := SpotLight3D.new()
-	light.light_color = LIGHT_COLOR
+	# Pista medieval: luz quente de lanterna e de fogo
+	light.light_color = ROYAL_LIGHT if TrackMaterials.stone else LIGHT_COLOR
 	light.light_energy = energy
 	light.set_meta("base_energy", energy)
 	light.spot_range = (pos.distance_to(target) * 1.8 + 10.0) * LIGHT_REACH
@@ -191,6 +204,10 @@ static func _street_lamps(track: RaceTrack, f: TrackFeature, mb: MeshBuilder, la
 			else:
 				_cloud_lamp(track, i, base, to_track, mb, lamps, parent)
 			continue
+		if TrackMaterials.stone:
+			if not RoyalWorld.blocks_lamp(track, p.s_at(i)):
+				_royal_lamp(track, i, base, to_track, mb, lamps, parent)
+			continue
 		var height := 9.0
 		var dark := Color(0.16, 0.17, 0.2)
 		mb.posts().cylinder(Transform3D(Basis(), base), 0.16, 0.1, height, dark, 7)
@@ -277,6 +294,34 @@ static func _cloud_lamp(track: RaceTrack, i: int, base: Vector3, to_track: Vecto
 	var face := Basis(p.lefts[i], Vector3.UP, -p.tangents[i]).orthonormalized()
 	CloudLook.slab(lamps, CloudLook.star(0.42, 0.48), Transform3D(face, tip + Vector3.DOWN * 0.3), 0.16, CloudLook.BUTTER)
 	night_light(parent, tip + Vector3.DOWN * 0.5, p.points[i] + to_track * 0.5 + Vector3.UP * 0.1, 7.0, 68.0)
+
+
+## Pista medieval: poste de madeira com um braço de ferro sobre a pista e uma lanterna pendurada
+## (vidros acesos, mais fortes à noite) e a luz quente dela à noite.
+static func _royal_lamp(track: RaceTrack, i: int, base: Vector3, to_track: Vector3, mb: MeshBuilder, lamps: MeshBuilder,
+		parent: Node3D) -> void:
+	var p := track.path
+	var height := 6.4
+	var reach := 1.9
+	mb.posts().box(Transform3D(Basis(), base + Vector3.UP * 0.35), Vector3(0.6, 0.7, 0.6), RoyalLook.STONE_DARK)
+	mb.posts().cylinder(Transform3D(Basis(), base), 0.15, 0.11, height, RoyalLook.WOOD_DARK, 7)
+	# Braço de ferro com a mão-francesa
+	var top := base + Vector3.UP * (height - 0.3)
+	var tip := top + to_track * reach
+	var x := to_track.cross(Vector3.UP).normalized()
+	mb.posts().cylinder(Transform3D(Basis(x, to_track, x.cross(to_track)), top), 0.05, 0.04, reach, RoyalLook.IRON, 5, false)
+	var brace := top - Vector3.UP * 1.1
+	var dir := (tip - to_track * 0.5 - brace).normalized()
+	var bx := dir.cross(Vector3.UP).normalized()
+	mb.posts().cylinder(Transform3D(Basis(bx, dir, bx.cross(dir)), brace), 0.035, 0.035, brace.distance_to(tip - to_track * 0.5), RoyalLook.IRON, 5, false)
+	# Lanterna: corrente, tampa, vidros acesos e fundo
+	var basis := Basis(p.tangents[i].normalized(), Vector3.UP, to_track).orthonormalized()
+	var lantern := tip - Vector3.UP * 0.75
+	mb.posts().cylinder(Transform3D(Basis(), lantern + Vector3.UP * 0.32), 0.02, 0.02, 0.45, RoyalLook.IRON, 4, false)
+	mb.posts().cylinder(Transform3D(Basis(), lantern + Vector3.UP * 0.2), 0.3, 0.06, 0.2, RoyalLook.IRON, 6)
+	lamps.box(Transform3D(basis, lantern - Vector3.UP * 0.04), Vector3(0.36, 0.46, 0.36), Color(1.0, 0.78, 0.45))
+	mb.posts().box(Transform3D(basis, lantern - Vector3.UP * 0.3), Vector3(0.42, 0.06, 0.42), RoyalLook.IRON)
+	night_light(parent, lantern - Vector3.UP * 0.3, p.points[i] + to_track * 0.5 + Vector3.UP * 0.1, 7.0, 68.0)
 
 
 ## Debaixo de um cruzamento a bengala alta não cabe: uma estrela baixa numa haste, com a mesma luz
@@ -409,6 +454,12 @@ static func _bridge(track: RaceTrack, f: TrackFeature, mb: MeshBuilder, ads: Mes
 	# Pista fofa nas nuvens: a estrutura é o Arco do Coração (HeartArches), que segura a viga das
 	# luzes na mesma altura; aqui só as luzes
 	if track.layout.clouds:
+		if start:
+			_start_lights(track, parent, p.position_at(s), left, fwd, START_BEAM - 1.0)
+		return
+	# Pista medieval: a estrutura é o Arco da Largada (RoyalProps), de pedra, com a viga das luzes na
+	# mesma altura; aqui só as luzes
+	if TrackMaterials.stone:
 		if start:
 			_start_lights(track, parent, p.position_at(s), left, fwd, START_BEAM - 1.0)
 		return

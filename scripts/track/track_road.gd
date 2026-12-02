@@ -34,7 +34,10 @@ const LINE_WIDTH := 0.25
 ## (track_surface_hex.gdshader), zebras ciano e brancas, faixa de lajes de pedra até a barreira, um
 ## friso de LED ciano largo logo dentro de cada linha branca (com o pulso correndo, sky_glow.gdshader)
 ## e as setas de luz nas retas (_paint_chevrons).
-## Las Vegas: asfalto novo, quase preto (à noite reflete o neon: track_surface_neon.gdshader).
+## Las Vegas: asfalto novo, quase preto (à noite reflete o neon: TrackMaterials.SHINE).
+## Pista medieval (Vale Real): zebras nas cores do reino.
+const ROYAL_KERB := Color(0.42, 0.16, 0.62)
+const ROYAL_KERB_GOLD := Color(0.96, 0.76, 0.2)
 const NEON_ASPHALT := Color(0.105, 0.108, 0.125)
 const NEON_PIT_ASPHALT := Color(0.15, 0.154, 0.175)
 const SEA_ASPHALT := Color(0.045, 0.075, 0.115)
@@ -89,6 +92,9 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	elif TrackMaterials.neon:
 		asphalt = NEON_ASPHALT
 		pit_asphalt = NEON_PIT_ASPHALT
+	elif TrackMaterials.stone:
+		# Pista medieval: zebras roxas e douradas
+		_kerb_colors = [ROYAL_KERB.srgb_to_linear(), ROYAL_KERB_GOLD.srgb_to_linear()]
 	for i in n:
 		var j := (i + 1) % n
 		var hl_i := p.width_left[i]

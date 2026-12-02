@@ -36,6 +36,8 @@ var bases := PackedFloat32Array()
 var has_relief := false
 
 var _track: RaceTrack
+## Pista medieval (Vale Real): o rio, o lago e os morros do castelo e da cachoeira moldam o terreno.
+var _royal: RoyalWorld
 var _relief := PackedFloat32Array()
 var _relief_origin := Vector2.ZERO
 var _relief_cell := 16.0
@@ -78,6 +80,7 @@ func _init(seed_value := 7) -> void:
 func setup(track: RaceTrack) -> void:
 	var p := track.path
 	_track = track
+	_royal = RoyalWorld.of(track)
 	has_relief = false
 	for pt in p.points:
 		if absf(pt.y) > 0.05:
@@ -111,6 +114,13 @@ func setup(track: RaceTrack) -> void:
 				var b := base_height(wx, wz, f, true, _node_projection(z * size.x + x, wx, wz))
 				bases[z * size.x + x] = b
 				h += b
+			if _royal:
+				# Morros (castelo, cachoeira) e a calha do rio e do lago; onde a água cava, a base desce
+				# junto (o shader do terreno não trata o barranco como a parte plana do parque)
+				var shaped := _royal.shape_terrain(wx, wz, h, f)
+				if shaped < h - 0.01:
+					bases[z * size.x + x] = minf(bases[z * size.x + x], shaped - 1.0)
+				h = shaped
 			heights[z * size.x + x] = h
 			min_height = minf(min_height, h)
 			max_height = maxf(max_height, h)

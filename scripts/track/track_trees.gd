@@ -24,6 +24,15 @@ static func _in_footprint(track: RaceTrack, x: float, z: float) -> bool:
 	return false
 
 
+## Áreas reservadas longe da pista (RaceTrack.wide_footprints): a caixa primeiro, depois o polígono.
+static func _in_wide_footprint(track: RaceTrack, x: float, z: float) -> bool:
+	var pt := Vector2(x, z)
+	for e: Array in track.wide_footprints:
+		if (e[0] as Rect2).has_point(pt) and Geometry2D.is_point_in_polygon(pt, e[1]):
+			return true
+	return false
+
+
 static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D) -> void:
 	if track.tree_count <= 0:
 		return
@@ -49,6 +58,8 @@ static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D) -> vo
 		if f < 4.0:
 			continue
 		if f < 30.0 and _in_footprint(track, x, z):
+			continue
+		if f >= 30.0 and _in_wide_footprint(track, x, z):
 			continue
 		var grove := groves.get_noise_2d(x, z)
 		# Linha de árvores junto à pista, bosques e clareiras mais longe

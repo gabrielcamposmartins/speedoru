@@ -21,6 +21,11 @@ uniform float normal_strength = 0.55;
 uniform float panel_size = 0.0;
 uniform float ground_dirt : hint_range(0.0, 1.0) = 0.3;
 uniform float rim_amount = 0.2;
+#ifdef ROYAL_STONE
+// Pista medieval: força da cantaria (0 = pedra lisa: postes, pilares) e altura (m) de um bloco.
+uniform float masonry : hint_range(0.0, 1.0) = 1.0;
+uniform float stone_block = 0.62;
+#endif
 // Direção para o sol (mundo). Atualizada pelo Daylight; usada para estabilizar o normal map.
 global uniform vec3 sun_dir_world;
 global uniform float night;
@@ -64,7 +69,14 @@ void fragment() {
 	float d1 = texture(detail_tex, uv * detail_scale).r;
 	float d2 = texture(detail_tex, uv * detail_scale * 0.27 + vec2(0.31, 0.17)).r;
 	float detail = mix(d2, d1 * 0.6 + d2 * 0.4, near);
-	vec3 c = COLOR.rgb * (1.0 + (detail - 0.5) * 2.0 * detail_strength);
+#ifdef ROYAL_STONE
+	// A cor de vértice chega linear: lida como sRGB a pedra, a madeira e os telhados saem do tom em
+	// que foram escritos (sem isso tudo clareia: pedra quase branca, vermelho cor-de-rosa)
+	vec3 vcol = pow(COLOR.rgb, vec3(2.2));
+#else
+	vec3 vcol = COLOR.rgb;
+#endif
+	vec3 c = vcol * (1.0 + (detail - 0.5) * 2.0 * detail_strength);
 
 	float grime = texture(grime_tex, uv * grime_scale + vec2(0.13, 0.41)).r;
 	c *= mix(1.0, grime, grime_strength);
@@ -72,6 +84,41 @@ void fragment() {
 	float wall = 1.0 - abs(normalize(local_normal).y);
 	c *= 1.0 - ground_dirt * (1.0 - smoothstep(0.0, 1.4, world_pos.y)) * wall;
 
+#ifdef ROYAL_STONE
+	{
+		// O que a cor de vértice é: cinza = pedra, marrom apagado = madeira, o resto fica (panos,
+		// telhas, ouro)
+		vec3 vc = COLOR.rgb;
+		float mx = max(vc.r, max(vc.g, vc.b));
+		float mn = min(vc.r, min(vc.g, vc.b));
+		float sat = (mx - mn) / max(mx, 0.001);
+		float is_stone = 1.0 - smoothstep(0.16, 0.26, sat);
+		float is_wood = step(vc.b + 0.03, vc.g) * step(vc.g + 0.04, vc.r) * smoothstep(0.26, 0.36, sat)
+			* (1.0 - smoothstep(0.64, 0.74, mx));
+		// Cantaria: blocos mais largos que altos, fiadas desencontradas, cada bloco num tom
+		vec2 bu = uv / vec2(stone_block * 1.9, stone_block);
+		bu.x += 0.5 * mod(floor(bu.y), 2.0);
+		vec2 bg = abs(fract(bu) - 0.5);
+		float baa = fwidth(bu.x) * 1.5;
+		float bseam = smoothstep(0.5 - 0.03 - baa, 0.5 - 0.008, max(bg.x, bg.y));
+		float btone = fract(sin(dot(floor(bu), vec2(12.9898, 78.233))) * 43758.5453);
+		vec3 stone_c = c * vec3(1.0, 0.985, 0.94) * (0.9 + 0.2 * btone) * (1.0 - 0.34 * bseam * near);
+		c = mix(c, stone_c, is_stone * masonry);
+		// Madeira: tábuas de 26 cm (deitadas nas paredes), cada uma num tom, com um veio fino
+		float pv = uv.y / 0.26;
+		float pg = abs(fract(pv) - 0.5);
+		float pseam = smoothstep(0.5 - 0.05 - fwidth(pv) * 1.5, 0.5 - 0.01, pg);
+		float ptone = fract(sin(floor(pv) * 91.7) * 4375.85);
+		float grain = sin(uv.x * 9.0 + ptone * 40.0 + sin(uv.x * 2.3) * 2.0) * 0.5 + 0.5;
+		vec3 wood_c = c * (0.86 + 0.24 * ptone) * (1.0 - 0.3 * pseam * near) * (0.95 + 0.07 * grain * near);
+		c = mix(c, wood_c, is_wood);
+		// Telhas: fiadas a cada 42 cm de altura nas faces inclinadas de cor forte
+		float ny = abs(normalize(local_normal).y);
+		float sloped = smoothstep(0.2, 0.3, ny) * (1.0 - smoothstep(0.93, 0.98, ny));
+		float tile = fract(world_pos.y / 0.42);
+		c *= 1.0 - (1.0 - is_stone) * (1.0 - is_wood) * sloped * 0.22 * (1.0 - smoothstep(0.0, 0.45, tile)) * mix(0.4, 1.0, near);
+	}
+#else
 	if (panel_size > 0.0) {
 #ifdef SEA_STONE
 		// Cantaria (pedra de Atlântida): blocos mais largos que altos em fiadas desencontradas, cada
@@ -89,6 +136,7 @@ void fragment() {
 		c *= 1.0 - 0.22 * seam * near;
 #endif
 	}
+#endif
 	ALBEDO = c;
 	NORMAL_MAP = texture(normal_tex, uv * normal_scale + vec2(0.57, 0.23)).rgb;
 	// Com sombreamento toon (dois degraus) o relevo faz o pixel alternar entre luz e sombra onde a

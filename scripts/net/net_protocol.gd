@@ -18,7 +18,8 @@ extends RefCounted
 ## 9: Chicane do Tridente na Atlantis Abyss (o traçado e a colisão mudaram: um cliente antigo
 ## correria na pista de antes).
 ## 10: pista Rainbow Raceway (um cliente antigo não a conhece).
-const VERSION := 10
+## 11: pista Circuito Vale Real (um cliente antigo não a conhece).
+const VERSION := 11
 ## O servidor aceita o carro (skins, peças e engenharia) que o jogador traz do aparelho, sem
 ## conferir se a conta tem os itens.
 ## PENDENTE (produção): desligar e validar no servidor que a conta tem as skins e peças.
@@ -94,7 +95,7 @@ const MIN_PLAUSIBLE_LAP := 78.0
 ## rápidas, um grampo e duas chicanes: os bots fazem ~78 s; a Rainbow Raceway tem 4,2 km com uma
 ## espiral, um grampo e uma chicane: os bots fazem ~76 s).
 const MIN_LAP_BY_TRACK := {"monza": MIN_PLAUSIBLE_LAP, "monaco": 55.0, "suzuka": 85.0, "las_vegas": 80.0, "sky_aerobase": 50.0,
-	"atlantis_abyss": 55.0, "rainbow_raceway": 55.0}
+	"atlantis_abyss": 55.0, "rainbow_raceway": 55.0, "vale_real": 60.0}
 
 
 ## Lê o endereço que o jogador digitou: "host", "host:porta", IPv6 puro ("2001:db8::1") ou IPv6

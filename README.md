@@ -32,7 +32,7 @@ O carro fica à direita; à esquerda, os botões grandes
 (`scripts/menu/menu_ui.gd`):
 
 - **Jogar solo:** pista (abas **Reais**: Monza, Mônaco, Suzuka ou Las Vegas; **Fantasia**: Sky
-  Aerobase, Atlantis Abyss ou Rainbow Raceway), modo, voltas, adversários, dificuldade, largada, horário
+  Aerobase, Atlantis Abyss, Rainbow Raceway ou Circuito Vale Real), modo, voltas, adversários, dificuldade, largada, horário
   e ambiente → Correr. A pista se escolhe num **carrossel** (`scripts/menu/track_carousel.gd`, o
   mesmo dos ajustes da sala multiplayer): o traçado de cada pista (linha central do CSV, norte para
   cima) num anel que gira ao trocar; a da frente fica grande, com nome, extensão, largada (sentido da
@@ -811,8 +811,20 @@ Garagem). O item focado ganha um contorno no acento secundário, e as listas rol
   vermelha no chão atrás do carro. Os LEDs do volante não são afetados.
 - **Marcas de pneu:** fitas escuras no asfalto/zebra ao frear forte, travar, patinar ou derrapar;
   somem em ~45 s. Só os carros a até 150 m da câmera deixam marcas (e fumaça/pó dos pneus).
-- **Sombra de contato:** um `Decal` sob o carro, sempre visível (também à noite e com o sol baixo).
-  O carro fica só na camada `CarAssembly.CAR_LAYER` para o decal não pintar a carroceria.
+- **Sombra de contato:** uma mancha escura esfumada no chão, debaixo e em volta do carro (a planta
+  dele — assoalho, asas e as quatro rodas — passando ~50 cm para fora), sempre visível: à noite, com
+  o sol baixo e **na sombra dos prédios e das arquibancadas**, onde o carro não tem sombra do sol; de
+  dia, ao sol, ela fica por baixo da sombra do sol. É uma caixa em volta do assoalho com o shader
+  `shaders/car/car_ground_shadow.gdshader` (`CarEffects._build_shadow`): lê a profundidade da tela,
+  acha o ponto do chão dentro da caixa e mistura preto por cima da imagem pronta — então escurece
+  também o **reflexo e o brilho do piso** (os riscos de neon de Las Vegas, o molhado à noite), que
+  um `Decal` não alcança. Só pinta a faixa de altura do chão (a carroceria fica de fora; some aos
+  poucos com o carro no ar), mais forte à noite (`shadow_opacity` 0,46 de dia, `shadow_opacity_night`
+  0,66), um material só para todos os carros e sem script por quadro. Antes era um `Decal` do tamanho
+  exato do carro: ficava todo escondido debaixo dele, e à noite ou na sombra (a reta dos boxes de Las
+  Vegas inteira) o carro parecia flutuar, sem sombra nenhuma.
+  O carro fica só na camada `CarAssembly.CAR_LAYER` (o neon de baixo e a luz de contorno não pintam a
+  carroceria).
 
 ## Dano e destruição
 
@@ -868,7 +880,8 @@ outras (personagem em cel sobre cenário pintado):
   Atlantis. **Nada do cenário leva contorno**, em nenhuma pista: asfalto, terreno, grama, árvores e
   palmeiras, prédios, barreiras, alambrado, arquibancadas e público, boxes, vidros, anúncios e
   painéis, postes, pórticos, pontes, túneis, barcos, mobiliário de rua, marcos de Las Vegas, o metal
-  da Sky Aerobase, a pedra de Atlantis e os brinquedos, as nuvens e as pelúcias da Rainbow Raceway.
+  da Sky Aerobase, a pedra de Atlantis, os brinquedos, as nuvens e as pelúcias da Rainbow Raceway e
+  a pedra, a madeira, os panos e as estátuas do Circuito Vale Real.
   Antes havia mistura (em Mônaco os iates e os guarda-sóis tinham linha preta grossa ao lado de
   prédios sem linha nenhuma; em Las Vegas, as palmeiras e as passarelas).
 - **Como se marca:** o contorno lê a rugosidade gravada pelo material. **`ROUGHNESS` 0 ou 1 = sem
@@ -878,9 +891,9 @@ outras (personagem em cel sobre cenário pintado):
   `vegas_icon`, `city_ground`, `boat`, `balloon`…) gravam sempre um dos dois extremos e não têm mais
   a opção `no_outline`. (O limite antigo deixava passar o 0,015 — que o canal de 7 bits arredonda
   para 2/127 —, e o plástico da Rainbow, o metal da Sky Aerobase e três marcos de Las Vegas saíam
-  com linha mesmo marcados como "sem contorno".) Exceção: o asfalto com reflexo (verniz da Rainbow,
-  hexágonos de Atlantis, molhado de Las Vegas) precisa da rugosidade de verdade para refletir; como
-  é chão, só aparece linha na borda de um trecho elevado.
+  com linha mesmo marcados como "sem contorno".) Exceção: o asfalto com reflexo (todas as
+  pistas: veja "Asfalto com reflexo" abaixo) precisa da rugosidade de verdade para refletir; como é
+  chão, só aparece linha na borda de um trecho elevado.
 - **O carro nunca perde a linha.** `car_paint.gdshader` e `car_rim.gdshader` prendem a rugosidade
   entre 0,04 e 0,96: a pintura **Fosca** (rugosidade 1) deixava a carroceria sem contorno, só com as
   outras peças contornadas.
@@ -898,6 +911,34 @@ outras (personagem em cel sobre cenário pintado):
 
 Postes e pilares continuam em `MeshBuilder.posts()` / `TrackMaterials.plain()` (material liso, sem
 juntas de painel).
+
+### Asfalto com reflexo
+
+O asfalto de **todas as pistas** reflete (antes só o de Las Vegas à noite e o verniz da Rainbow
+Raceway):
+
+- **De dia:** brilho acetinado — o céu refletido em ângulo rasante (o asfalto clareia ao longe) e o
+  clarão do sol na direção dele —, um pouco mais áspero fora das manchas lisas.
+- **À noite:** o asfalto escurece e brilha como molhado, em poças: as luzes de verdade da pista
+  (refletores, postes, lanternas dos carros) deixam o clarão delas no chão e as luzes distantes
+  aparecem em **riscos de cor** que vêm do horizonte até a câmera (colunas de cor pela direção do
+  raio refletido, mais fortes em ângulo rasante).
+- **As luzes de cada lugar** (`TrackMaterials.SHINE`, escolhido pelo `RaceTrack`): **autódromos**
+  (Monza e Suzuka: branco frio e quente dos refletores e algumas cores das placas), **Mônaco** (o
+  âmbar das ruas, janelas, o turquesa dos iates), **Las Vegas** (o neon dos cassinos, o mais forte
+  e com o asfalto quase preto), **Sky Aerobase** (ciano, azul e roxo dos LEDs) e **Vale Real** (o
+  laranja do fogo das tochas e dos braseiros e o âmbar das lanternas e das janelas). Cada preset tem o
+  brilho de dia (`day_roughness`, `day_specular`), quanto escurece à noite (`neon_dark`), o molhado
+  (`neon_roughness`, `neon_specular`), a força dos riscos (`neon_reflect`) e as 8 cores sorteadas
+  (`neon_tones`).
+- **Onde:** `SURFACE_NEON` no `track_surface_common.gdshaderinc`, nos shaders
+  `track_surface_neon.gdshader` (toon) e `track_surface_neon_smooth.gdshader` (Sky Aerobase, sem o
+  degrau do toon). Vale para o asfalto da pista, dos boxes, das áreas de escape e das ruas da
+  cidade; zebras, brita e pintura continuam foscas. A **Rainbow Raceway** (verniz,
+  `track_surface_gloss.gdshader`) e a **Atlantis Abyss** (placas de vidro,
+  `track_surface_hex.gdshader`) já tinham o reflexo delas e não mudaram.
+- A sombra de contato do carro escurece também esse reflexo (veja "Bateria, boost, marcas de pneu e
+  sombra").
 
 **Texturas das construções:** `shaders/track/building*.gdshader` misturam a cor de vértice com três
 texturas projetadas no espaço do objeto (`assets/track/textures/`, geradas por
@@ -1051,6 +1092,18 @@ cena: fica no filho `Generated`.
   silhueta): o modelo de agulhas (~46 mil triângulos) desenhado de novo nas cascatas de sombra
   custava ~7 ms de GPU por quadro — em Suzuka o pior trecho foi de 61 para ~99 fps, sem mudar o
   visual (`tests/perf_probe.gd`). `pines` no nó `Track` liga/desliga.
+  **Níveis de detalhe** (`TrackPines.LODS`, por bloco de 64 m, pela distância da câmera ao meio do
+  bloco): o modelo inteiro (17 mil agulhas de 1,4 cm de largura) só até 45 m; depois, três versões
+  do mesmo modelo com **menos agulhas, mais largas e compridas** (metade com 1,8× a largura até
+  85 m, um quarto com 3× até 150 m, 8% com 7× até 400 m; `_thin_leaves`, sorteio igual em todos os
+  níveis) e o tronco simplificado (os níveis do LOD automático da importação) — ~46 mil, ~23 mil,
+  ~10 mil e ~3,6 mil triângulos, com a copa igualmente cheia e a mesma silhueta (a agulha fina já
+  era menor que um pixel nessas distâncias). A versão distante e a sombra ficam em blocos de 192 m,
+  e os níveis de perto só aparecem com a distante escondida (`visibility_parent`). Antes o modelo
+  inteiro valia até 400 m (o LOD automático do Godot num MultiMesh vale para o bloco todo e, no
+  Ultra, quase nunca trocava): eram centenas de pinheiros de 46 mil triângulos por quadro, **mais
+  da metade do tempo de GPU** em Monza e Suzuka. Medido alternando a versão anterior e a nova (Ultra, corrida de 10 carros, RTX 5070): Monza de ~128 para ~205 fps na média da volta (GPU de 7,6 para 4,7 ms; pior trecho de 94 para 143 fps) e Suzuka de ~120 para ~181 fps (GPU de 8,4 para 5,4 ms; pior trecho de 85 para 128 fps). `tests/perf_probe.gd -- … pinheiros` mostra
+  o custo de cada nível e quantos pinheiros ele está desenhando.
 - **Árvores folhosas** (`track_leaves.gd`): logo atrás das barreiras, com copas de centenas de
   folhas individuais (dupla face, tremulando), soltando folhas que caem girando com o vento
   (`GPUParticles3D`, `shaders/track/leaf.gdshader`; pétalas no sakura). Folhas no chão e na pista em
@@ -1309,7 +1362,8 @@ pistas: com o padrão (tradução) o Godot não os leva para o jogo exportado.
   (`TrackRoad.NEON_ASPHALT`) e, à noite, com brilho de molhado em poças e **refletindo as luzes da
   cidade** em riscos de cor que vêm do horizonte até a câmera (`track_surface_neon.gdshader`,
   `SURFACE_NEON` no `track_surface_common.gdshaderinc`: colunas de cor pela direção do raio refletido,
-  mais fortes em ângulo rasante). De dia é só o asfalto escuro.
+  mais fortes em ângulo rasante; preset `"neon"` de `TrackMaterials.SHINE`). De dia, o brilho
+  acetinado de todas as pistas (veja "Asfalto com reflexo").
 - **Boxes:** à esquerda; a faixa real sai depois da curva 1, mas a do jogo acompanha a reta e
   termina antes dela (s = −230 a +150). O Grand Prix Plaza (o prédio real dos boxes) dá lugar ao
   complexo do jogo.
@@ -1471,7 +1525,8 @@ Primeira pista da categoria **Fantasia** (`"category": "fantasy"` em `RaceSettin
     parafusos nos cantos e no meio dos lados maiores e relevo feito da forma das placas (chanfro nas
     bordas e cabeça abaulada dos parafusos), com iluminação realista (sem o degrau do toon) e pouco
     reflexiva; a faixa entre a pista e a barreira também é de placas. Asfalto bem mais escuro, também
-    sem o toon (`track_surface_smooth.gdshader`).
+    sem o toon e com reflexo (`track_surface_neon_smooth.gdshader`, as luzes dos LEDs da base à
+    noite; zebras e pintura em `track_surface_smooth.gdshader`).
   - **Barreiras**: metal com o topo arredondado, friso de LED e a faixa de anúncios em **holograma
     correndo** (`holo_ads.gdshader`, `TrackAds.holo_material`): fundo transparente, letras
     flutuando e faixas em cima e embaixo na cor da marca. Todos os anúncios da pista (pórticos, boxes,
@@ -1992,6 +2047,126 @@ entre ilhas voadoras, arco-íris e ursinhos de pelúcia. `scenes/tracks/rainbow_
   `tests/rainbow_models_gallery.gd` (com janela, `--offline`: cada modelo de pelúcia de perto, em três
   cores e emblemas, sem gerar a pista).
 
+## Circuito Vale Real (pista fantasia medieval)
+
+Quarta pista da categoria **Fantasia**, feita a partir de um desenho de conceito (sete setores: Largada
+/ Arquibancada Real, Floresta do Vale, Ponte da Cascata, Portão do Castelo, Túnel da Mina, Vila do
+Mercado e Reta Final / Castelo; paleta roxo, vermelho, ouro, pedra e verde; brasão do leão dourado).
+É um **circuito de campo** como Monza e Suzuka (terreno com morros, floresta, grama 3D, pinheiros,
+público) com o tema por cima. `scenes/tracks/vale_real.tscn` + `resources/tracks/vale_real_layout.tres`
+(grupo "Reino" do `TrackLayout`: `medieval = true` e `world`, os dados do mundo; o túnel em `tunnel`;
+o relevo em `relief`).
+
+- **Traçado** (`python tools/build_vale_real.py [--debug pasta]`, o método por trechos da Sky Aerobase;
+  o gerador também escreve o relevo, os dados do mundo e o próprio layout `.tres`, com os `s` de cada
+  lugar). 5,15 km, horário, de 14 a 33 m de altura, comprido no sentido norte-sul (no mapa a reta
+  principal sobe pelo lado esquerdo, como no conceito): **Reta Real** (boxes, grid, Arquibancada
+  Real; ~750 m somando a **Reta dos Cavaleiros** do fim da volta, e ela **aponta para o castelo**),
+  os cinco **Esses da Floresta** (direita-esquerda-direita-esquerda-direita, raios de 115 a 190 m,
+  subindo), Descida do Vale, Curva do Lenhador, a **Ponte da Cascata** (reta de 180 m, o ponto mais
+  baixo desse lado), Curva da Muralha, a subida do **Portão do Castelo**, o **Grampo do Castelo** (110°,
+  raio 48 m, o ponto mais alto), a Descida da Mina, o **Túnel da Mina** (351 m numa curva longa de raio
+  520 m), a **Chicane do Mercado** (esquerda-direita de raio 32 m), a **Rua do Mercado** (420 m), os
+  Esses do Vale, a Reta da Colheita, Curva do Ferreiro, Subida do Moinho, o **Grampo do Moinho** (140°,
+  raio 55 m), a Reta das Bandeiras e a **Curva da Coroa** (90°, raio 110 m). As duas retas livres do
+  fechamento são perpendiculares (a Reta Real e a Reta das Bandeiras): ida e volta correm paralelas,
+  a ~400 m uma da outra. O gerador confere que só a ponte passa sobre a água e que os trechos não
+  vizinhos ficam a 90 m ou mais. Os bots fazem ~78 s no difícil (volta mínima plausível online: 60 s).
+- **O mundo** (`assets/track/vale_real/vale_real_world.json`, lido por `RoyalWorld`): o **rio** (uma
+  polilinha com 8 m de meia-largura) que sai do **poço da cachoeira** (do lado de fora do circuito),
+  passa sob a ponte e deságua no **lago** (uma elipse de borda ondulada no miolo do circuito), a 16,5 m
+  de altura — a ponte passa 6 m acima; o **morro do castelo** (topo plano 52 m acima do grampo, 215 m
+  além dele, bem no eixo da Reta Real) e o **platô da cachoeira**; e o `s` de cada lugar (ponte, portão,
+  túnel, vila, relógio, estátuas, moinho) e de cada trecho pelo nome.
+- **Terreno** (`TrackTerrain` chama `RoyalWorld.shape_terrain` em cada nó da grade): os morros sobem
+  até a altura pedida (nunca sobre a pista: somem junto da área ocupada) e a água **cava** a calha —
+  fundo 0,7 a 2,6 m abaixo do nível, margem subindo 0,75 m por metro —, inclusive debaixo da ponte
+  (ali o chão normalmente ficaria na altura da pista). Atrás do poço o terreno sobe livre: quem faz o
+  paredão é uma malha. O relevo de base (`vale_real_relief.json`, Laplace) já desce para a água. As
+  árvores, os pinheiros e a grama 3D não nascem na água nem nas construções: áreas reservadas em
+  `track.footprints` (junto da pista) e `track.add_wide_footprint` (longe dela: lago, rio, castelo,
+  moinho — `TrackTrees` só conferia as primeiras a menos de 30 m da pista) e malhas em
+  `track.grass_blockers` (água, chão da mina, calçamento da vila). O terreno fica plano até o fundo
+  das construções (`RoyalWorld.extent`, somado em `RaceTrack.structure_extent`).
+- **Tema** (`TrackMaterials.stone`, ligado pelo `RaceTrack` com `layout.medieval`): o material das
+  construções vira **pedra de castelo e madeira** (`shaders/track/castle_stone*.gdshader`,
+  `ROYAL_STONE` no `building_common.gdshaderinc`): cor de vértice cinza vira cantaria (blocos em fiadas
+  desencontradas, cada um num tom), marrom vira tábuas com veio, e cores fortes em faces inclinadas
+  ganham fiadas de telha; o que vai em `MeshBuilder.posts()` fica liso (reboco, troncos). A cor de
+  vértice é lida como sRGB nesses shaders (ela chega linear: sem isso a pedra fica quase branca e o
+  vermelho, cor-de-rosa). Com isso arquibancadas, boxes, muros e objetos mudam sem código próprio. O
+  resto:
+  - **Barreiras** (`TrackBarriers._royal_wall` / `_royal_fence`): o muro (`BARRIER` variant 1) é de
+    pedra com **ameias** (um dente de 1 m por amostra); a barreira comum é uma **cerca de troncos** com
+    mourões a cada 4 m. Nenhuma leva alambrado. Colisão igual à das outras pistas.
+  - **Panos de brasão** no lugar dos anúncios: `TrackMaterials.ads()` usa
+    `assets/track/vale_real/heraldry_atlas.png` — o atlas de anúncios com um pano (vermelho ou roxo,
+    com leões, flores-de-lis, losangos ou asnas) em cada célula de marca e as placas de frenagem, setas
+    e boxes como estão. `python tools/generate_heraldry.py` desenha o **leão rampante** (`lion.png`,
+    por polígonos) e monta o atlas.
+  - **Zebras** roxas e douradas; asfalto com o reflexo `"royal"` (veja "Asfalto com reflexo").
+  - **Lanternas** (`LIGHTS` variant 1 → `TrackProps._royal_lamp`): poste de madeira com braço de ferro
+    e lanterna pendurada, luz quente à noite (`TrackProps.ROYAL_LIGHT`); na linha de chegada, mastros de
+    madeira com lanternões.
+  - **Arquibancadas** de madeira com mureta de pedra, toldo vermelho e camarote de panos roxos e
+    vermelhos no lugar dos vidros (`Grandstands`, bancos `ROYAL_SEATS`).
+  - **Cenário**: sem turbinas eólicas nem dirigíveis de anúncio (`TrackScenery`); pedestres na vila
+    andam na rua entre as barracas e as casas (`RoyalWorld.walk_lane`).
+- **Peças comuns** (`scripts/track/royal_look.gd`): a paleta, os materiais (pano com o leão —
+  `royal_banner.gdshader`, que balança mais longe do alto; ferro; luzes — `royal_glow.gdshader`, com
+  força de dia e de noite, tremida e pulso; fogo — `royal_fire.gdshader`; água — `royal_water.gdshader`)
+  e as peças: estandarte em mastro, pano pendurado, escudo, braseiro em pedestal, tocha de parede,
+  torre redonda com cornija, ameias, seteiras acesas e telhado em cone, ameias avulsas, flâmula.
+  `RoyalLook.Kit` junta as malhas de uma construção (pedra, telhado, ferro, panos, luzes, brasas,
+  chamas) e as luzes de fogo da noite (grupo `night_lights`).
+- **Rio, Cascata e Ponte da Cascata** (`royal_river.gd`): a água é **uma malha só** (grade de 4 m no
+  nível da água, só nas células com água; cor de vértice = fundura e corrente; riscos de luz correndo
+  no rio, parada no lago, espuma na margem, reflexo do céu). A **Cascata**: paredão de rocha em
+  ferradura atrás do poço (a altura de cada coluna é a do terreno logo atrás; topo de grama com o
+  shader do terreno), três lâminas d'água caindo em arco (`waterfall.gdshader` modo 3), névoa e
+  espuma. A **ponte**: três arcos de pedra (intradorso em meia-elipse, `RoyalRiver.soffit`), pilares
+  com quebra-mares, torreões nos quatro cantos, estandartes pendurados e tochas; o parapeito é a
+  barreira (muro com ameias a 2 m da pista) e o **tabuleiro** entre o asfalto e o parapeito tem
+  colisão (piso de escape) — embaixo dele o terreno está cavado.
+- **Castelo e Portão** (`royal_castle.gd`): no morro, muralha de 10 lados com torres redondas, a
+  torre de menagem com torreões, a grande torre (o conjunto passa de 80 m sobre o morro), torres
+  finas, o salão, janelas acesas e flâmulas. Dele desce uma muralha com torres de vigia até o **Portão
+  do Castelo** sobre a pista: duas torres quadradas com ameias e telhado, o arco (vão de 8,4 m no
+  meio), a grade de ferro levantada, o escudo do leão, estandartes, tochas e braseiros. Sem colisão
+  sobre a pista (as torres ficam atrás do muro).
+- **Túnel da Mina** (`mine_tunnel.gd`): galeria escavada num **morro de rocha que é uma malha** (o
+  terreno embaixo é plano; grama no alto e rocha nas encostas, o shader do terreno): paredes e teto de
+  rocha irregular, pórticos de madeira a cada 8 m, lanternas penduradas com luz quente, chão de terra
+  batida e, na galeria atrás da cerca, **cristais azuis** acesos (alguns com luz), barris e trilhos
+  com vagonetes de minério. Em cada ponta a boca da mina: frente de rocha, pórtico reforçado com as
+  picaretas cruzadas, tochas, pedras e o corte de rocha na chegada. Sondas de reflexo com ambiente
+  escuro deixam o interior na penumbra de dia.
+- **Vila do Mercado** (`market_village.gd`): dos dois lados da Rua do Mercado e da chicane, atrás do
+  muro: calçamento de pedra, **barracas de feira** (toldo listrado, balcão, cestos de frutas, pães e
+  abóboras), caixotes e barris, e as **casas de enxaimel** (térreo de pedra, reboco claro com vigas
+  escuras, andar de cima saliente, telhado de duas águas, chaminé, tabuleta, janelas acesas à noite);
+  a **Torre do Relógio** (quatro mostradores acesos) na saída da chicane. O lado de dentro das curvas
+  fechadas fica sem casas.
+- **Objetos do reino** (`royal_props.gd`): o **Arco da Largada** de pedra (torre do lado da
+  arquibancada, pilar sobre o muro dos boxes, viga com ameias e o escudo; segura as luzes de largada
+  do `TrackProps`), estandartes com o leão a cada ~46 m, as **estátuas dos cavaleiros** na Reta dos
+  Cavaleiros (armadura, elmo com penacho, capa, lança com flâmula e o escudo do leão, sobre pedestais,
+  com braseiros e estandartes entre elas), braseiros na chegada das curvas fechadas, o **moinho de
+  vento** ao lado da Subida do Moinho (as pás giram) e medas e fardos de feno na Reta da Colheita.
+- **Noite**: asfalto molhado refletindo o fogo; janelas do castelo, das casas e das torres todas
+  acesas (de dia, só algumas: alfa da cor de vértice no `royal_glow`); braseiros, tochas e lanternas com
+  luz (251 luzes no grupo `night_lights`, dosadas pelo `NightLightBalance`).
+- **Online**: `NetProtocol.VERSION` = 11 (um cliente antigo não conhece a pista): o servidor precisa
+  de deploy junto com a release que a levar. No servidor, o rio e a ponte são gerados (o tabuleiro tem
+  colisão e o terreno é cavado); castelo, vila, mina e objetos não (`SERVER_SKIP`).
+- **Desempenho** (Ultra, corrida de 10 carros, RTX 5070, uma medição): ~203 fps de média (GPU 5,1 ms),
+  ao lado de ~213 fps de Monza na mesma rodada.
+- **Teste**: `tests/vale_real_test.gd` (traçado e desnível, o tema, os dados do mundo, o terreno
+  cavado e abaixo do asfalto, a ponte com o tabuleiro, vão livre e nada acima do asfalto na volta toda,
+  grid e boxes, as construções, as áreas sem árvores, o chão plano sob a vila e o portão, e um carro
+  parado na ponte, no túnel e na subida do portão); capturas em `tests/vale_real_shots.gd` (com
+  janela, `--offline`).
+
 ## Vitrine: balões de personagem, outdoors e murais
 
 `scripts/track/track_showcase.gd` (etapa "vitrine" da geração, nas duas pistas; o servidor pula):
@@ -2361,6 +2536,8 @@ godot --path . -s res://tests/sky_aerobase_shots.gd -- <pasta> [horário] [prefi
 godot --headless --path . -s res://tests/atlantis_abyss_test.gd # Atlantis Abyss: traçado abaixo/acima da água, Chicane do Tridente, barreiras em toda a volta, tubo cobrindo a pista submersa, cânion, montanhas, cenário, linha d'água (névoa) e carro parado nas rampas; piso hexagonal com setas de luz e painéis BOOST, halos das lanternas, colossos junto do tubo, bichos passando por cima do tubo, tubarões-baleia e cardumes em redemoinho
 godot --path . -s res://tests/atlantis_models_gallery.gd -- <pasta> [só,estas] --offline  # galeria da Atlantis Abyss: cada peça do fundo do mar sozinha, de perto, num leito plano longe da pista (bichos, polvo, peixes, peixes-voadores, águas-vivas, estátuas, os 22 tipos de coral e de vida presa, naufrágio, praça, templo redondo, fonte, estátuas no pedestal, tombada e enterradas, arco de pedra, pináculos, ânforas, âncora, baú, poça de vida, vulcão e chaminé, colunas, lanterna, torre, prédio e aqueduto)
 godot --path . -s res://tests/atlantis_abyss_shots.gd -- <pasta> [horário] [prefixo] [só,estes]  # screenshots da Atlantis Abyss (tubo, cânion com pontes e fachadas, túnel de cristal, aqueduto, montanhas, cachoeiras largas e aquedutos sobre a pista, abismo, as duas chicanes e o tridente gigante, espelho d'água, vulcões, recifes, kelp, relíquias, cardumes, águas-vivas, bichos e baleias de perto, barcos); os colossos de dentro e de fora do tubo, um bicho por cima do tubo, o tubarão-baleia, o redemoinho, as setas de luz e um painel BOOST
+godot --headless --path . -s res://tests/vale_real_test.gd # Circuito Vale Real: traçado, tema de pedra, rio/lago cavados no terreno, Ponte da Cascata com tabuleiro, túnel, vão livre, grid, boxes, construções e áreas sem árvores
+godot --path . -s res://tests/vale_real_shots.gd -- <pasta> [horário] [prefixo] [só,estes] --offline  # screenshots do Circuito Vale Real (os sete setores do conceito e cada peça de perto)
 godot --headless --path . -s res://tests/rainbow_raceway_test.gd # Rainbow Raceway: traçado com a espiral por baixo da Reta do Mirante, barreiras em toda a volta, vão livre, arcos e enfeites altos, nuvens da ponte, ilhas longe da plataforma, pelúcias atrás das barreiras, noite e carro parado em cima e embaixo da ponte; jardins colados na plataforma, os cinco modelos de pelúcia, o arco de pelúcia com os ursões e o letreiro em letras 3D
 godot --path . -s res://tests/rainbow_raceway_shots.gd -- <pasta> [horário] [prefixo] [só,estes] --offline  # screenshots da Rainbow Raceway (Arco do Coração, túnel, espiral e torre, ponte, castelo, ilhas, ursinhos, mirante, presentes, vistas do alto)
 godot --path . -s res://tests/rainbow_models_gallery.gd -- <pasta> [só,estas] --offline  # galeria da Rainbow Raceway: cada modelo de pelúcia de perto (três cores e emblemas por modelo), sem gerar a pista
@@ -2409,7 +2586,7 @@ godot --headless --path . -s res://tests/interp_test.gd -- --offline [--net-lag=
 godot --headless --path . -s res://tests/restart_jump_test.gd -- --offline [--net-lag=ms] # recomeçar acelerando: o carro não volta aos saltos para trás até a largada
 godot --path . -s res://tests/frame_probe.gd -- [monza,monaco] [segundos] [puro] [--deep=race_manager,bot_driver] # com janela: onde vai o tempo de cada quadro numa corrida com 10 carros (GDScript por função, física, render, GPU)
 godot --path . -s res://tests/online_restart_test.gd -- --offline [vezes] # corrida online com skins e bots, com janela: largada e recomeços seguidos sem o jogo travar
-godot --path . -s res://tests/perf_probe.gd -- [monza,suzuka] [grupos[@0.75]] [sombra_grupos[@0.75]] [sombras] [hud] [pinheiros] [noite|entardecer] # FPS, CPU/GPU, desenhos e triângulos em pontos da volta; custo de cada grupo da pista (e da sombra dele), das cascatas e da interface
+godot --path . -s res://tests/perf_probe.gd -- [monza,suzuka] [grupos[@0.75]] [sombra_grupos[@0.75]] [sombras] [hud] [pinheiros] [noite|entardecer] # FPS, CPU/GPU, desenhos e triângulos em pontos da volta; custo de cada grupo da pista (os nós em blocos contam juntos; e da sombra dele), das cascatas, da interface e de cada nível de detalhe dos pinheiros
 godot --path . -s res://tests/shadow_atlas_probe.gd -- <pasta> [pistas] [16384,8192] # atlas da sombra do sol: GPU de cada tamanho (alternando) e capturas para comparar a imagem
 godot --path . -s res://tests/cpu_probe.gd -- [pistas] [s] [adversários] [--trace] [--experimentos] # CPU numa corrida de verdade (física, lógica, desenho por quadro; scripts cronometrados; custo de efeitos, som, dano e IK dos rivais)
 godot --path . -s res://tests/capture_far_model.gd -- <pasta> # modelo de longe dos carros: capturas com e sem, objetos e desenhos do quadro

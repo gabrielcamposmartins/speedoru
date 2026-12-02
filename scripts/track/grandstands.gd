@@ -24,6 +24,14 @@ const SEATS := [
 	[Color(0.78, 0.6, 0.12), Color(0.7, 0.1, 0.13)],
 ]
 
+## Pista medieval: bancos nas cores do reino.
+const ROYAL_SEATS := [
+	[Color(0.66, 0.1, 0.12), Color(0.52, 0.36, 0.2)],
+	[Color(0.38, 0.16, 0.56), Color(0.52, 0.36, 0.2)],
+	[Color(0.66, 0.1, 0.12), Color(0.38, 0.16, 0.56)],
+	[Color(0.8, 0.6, 0.14), Color(0.66, 0.1, 0.12)],
+]
+
 static var _quad: QuadMesh
 
 
@@ -71,6 +79,15 @@ static func _build_one(track: RaceTrack, f: TrackFeature, side: int, rng: Random
 	var back := rows * depth
 	var top := base_h + rows * rise
 	var palette: Array = SEATS[f.variant % SEATS.size()]
+	# Pista medieval (Vale Real): tribuna de madeira com a mureta de pedra, toldo vermelho e, no
+	# lugar dos camarotes envidraçados, um camarote de madeira com panos roxos
+	var royal := TrackMaterials.stone
+	var concrete := RoyalLook.WOOD_LIGHT if royal else CONCRETE
+	var grey := RoyalLook.WOOD_DARK if royal else GREY
+	var roof_color := RoyalLook.ROOF_RED if royal else ROOF
+	var front_wall := RoyalLook.STONE if royal else CONCRETE
+	if royal:
+		palette = ROYAL_SEATS[f.variant % ROYAL_SEATS.size()]
 
 	var mb := MeshBuilder.new()
 	var ads := MeshBuilder.new()
@@ -103,12 +120,12 @@ static func _build_one(track: RaceTrack, f: TrackFeature, side: int, rng: Random
 			var tie: Vector3 = u.call(-1.4, top + 4.3) if f.roof else u.call(back + 0.15, top + 2.6)
 			rail_points.append(tie)
 			if not f.roof:
-				mb.posts().box(Transform3D(Basis(), tie - Vector3.UP * 0.75), Vector3(0.08, 1.6, 0.08), GREY)
+				mb.posts().box(Transform3D(Basis(), tie - Vector3.UP * 0.75), Vector3(0.08, 1.6, 0.08), grey)
 			if k % 12 == 0:
 				pole_points.append(u.call(-0.9, top + 4.6) if f.roof else u.call(back + 0.15, top + 1.1))
 		# Mureta da frente
 		if not standing:
-			mb.quad(u.call(0.0, 0.0), v.call(0.0, 0.0), v.call(0.0, base_h), u.call(0.0, base_h), CONCRETE, to_track)
+			mb.quad(u.call(0.0, 0.0), v.call(0.0, 0.0), v.call(0.0, base_h), u.call(0.0, base_h), front_wall, to_track)
 			var uv := TrackAds.ad_uv((k / 6) * 3 + f.variant)
 			var a := float(k % 6) / 6.0
 			var b := float(k % 6 + 1) / 6.0
@@ -126,34 +143,38 @@ static func _build_one(track: RaceTrack, f: TrackFeature, side: int, rng: Random
 			var y1 := y0 + rise
 			var u0 := r * depth
 			var u1 := u0 + depth
-			var seat: Color = BANK if standing else (GREY if aisle else palette[(r / 3 + k / 9) % 2])
+			var seat: Color = BANK if standing else (grey if aisle else palette[(r / 3 + k / 9) % 2])
 			mb.quad(u.call(u0, y0), v.call(u0, y0), v.call(u1, y0), u.call(u1, y0), seat, Vector3.UP)
 			mb.quad(u.call(u1, y0), v.call(u1, y0), v.call(u1, y1), u.call(u1, y1),
-				BANK.darkened(0.1) if standing else CONCRETE.darkened(0.08), to_track)
-		mb.quad(u.call(back, top), v.call(back, top), v.call(back + 0.3, top), u.call(back + 0.3, top), CONCRETE, Vector3.UP)
+				BANK.darkened(0.1) if standing else concrete.darkened(0.08), to_track)
+		mb.quad(u.call(back, top), v.call(back, top), v.call(back + 0.3, top), u.call(back + 0.3, top), concrete, Vector3.UP)
 		# Fundo fechado
 		mb.quad(u.call(back + 0.3, 0.0), v.call(back + 0.3, 0.0), v.call(back + 0.3, top + 1.1), u.call(back + 0.3, top + 1.1),
-			GREY, -to_track)
-		mb.quad(u.call(back, top), v.call(back, top), v.call(back, top + 1.1), u.call(back, top + 1.1), GREY.lightened(0.2), to_track)
+			grey, -to_track)
+		mb.quad(u.call(back, top), v.call(back, top), v.call(back, top + 1.1), u.call(back, top + 1.1), grey.lightened(0.2), to_track)
 		# Cobertura com camarotes envidraçados no alto (entre a última fileira e o telhado)
 		if f.roof:
 			var g0 := top + 1.25
 			var g1 := top + 3.45
-			glass.quad(u.call(back - 0.05, g0), v.call(back - 0.05, g0), v.call(back - 0.05, g1), u.call(back - 0.05, g1),
-				Color.WHITE, to_track)
+			if royal:
+				mb.quad(u.call(back - 0.05, g0), v.call(back - 0.05, g0), v.call(back - 0.05, g1), u.call(back - 0.05, g1),
+					RoyalLook.PURPLE if (k / 3) % 2 == 0 else RoyalLook.RED, to_track)
+			else:
+				glass.quad(u.call(back - 0.05, g0), v.call(back - 0.05, g0), v.call(back - 0.05, g1), u.call(back - 0.05, g1),
+					Color.WHITE, to_track)
 			mb.quad(u.call(back - 0.6, g0 - 0.15), v.call(back - 0.6, g0 - 0.15), v.call(back - 0.6, g0), u.call(back - 0.6, g0),
-				GREY, to_track)
+				grey, to_track)
 			if k % 2 == 0:
-				mb.posts().box(Transform3D(Basis(), (u.call(back - 0.12, (g0 + g1) * 0.5) as Vector3)), Vector3(0.12, g1 - g0, 0.12), GREY)
+				mb.posts().box(Transform3D(Basis(), (u.call(back - 0.12, (g0 + g1) * 0.5) as Vector3)), Vector3(0.12, g1 - g0, 0.12), grey)
 			var r0 := top + 4.6
 			var r1 := top + 3.8
-			mb.quad(u.call(-1.5, r0), v.call(-1.5, r0), v.call(back + 0.6, r1), u.call(back + 0.6, r1), ROOF, Vector3.UP)
+			mb.quad(u.call(-1.5, r0), v.call(-1.5, r0), v.call(back + 0.6, r1), u.call(back + 0.6, r1), roof_color, Vector3.UP)
 			mb.quad(u.call(-1.5, r0 - 0.25), v.call(-1.5, r0 - 0.25), v.call(back + 0.6, r1 - 0.25), u.call(back + 0.6, r1 - 0.25),
-				GREY, Vector3.DOWN)
+				grey, Vector3.DOWN)
 			mb.quad(u.call(-1.5, r0 - 0.25), v.call(-1.5, r0 - 0.25), v.call(-1.5, r0), u.call(-1.5, r0), palette[0], to_track)
 			if k % 4 == 0:
 				var col_pos: Vector3 = u.call(back + 0.15, 0.0)
-				mb.posts().box(Transform3D(Basis(), col_pos + Vector3.UP * (r1 * 0.5)), Vector3(0.35, r1, 0.35), GREY)
+				mb.posts().box(Transform3D(Basis(), col_pos + Vector3.UP * (r1 * 0.5)), Vector3(0.35, r1, 0.35), grey)
 		# Público
 		var seg := p.points[i].distance_to(p.points[j]) * (1.0 + side * p.curvature[i] * (dist[k] + back * 0.5))
 		if aisle:
@@ -187,7 +208,7 @@ static func _build_one(track: RaceTrack, f: TrackFeature, side: int, rng: Random
 		pts.append(track.edge_point(i, side, dist[end] + back + 0.3, 0.0))
 		var normal := p.tangents[i] * (-1.0 if end == 0 else 1.0)
 		for q in range(1, pts.size() - 1):
-			mb.tri(pts[0], pts[q], pts[q + 1], CONCRETE.darkened(0.05), normal)
+			mb.tri(pts[0], pts[q], pts[q + 1], concrete.darkened(0.05), normal)
 
 	for k in rail_points.size() - 1:
 		TrackFlags.bunting(cloth, rail_points[k], rail_points[k + 1], 0.7, 0.8, k * 3)

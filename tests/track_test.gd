@@ -56,6 +56,7 @@ func _run() -> void:
 		or track.barrier[0][p.index_at(100.0)] < 2.0, "grama fora da pista")
 
 	_terrain_checks()
+	_look_checks()
 	await _launch_test()
 	await _kerb_test()
 	await _gravel_test()
@@ -84,6 +85,49 @@ func _report_nodes() -> void:
 		stands.get_child_count() if stands else 0, crowd, trees, tris])
 	_check(crowd > 10000, "público nas arquibancadas")
 	_check(trees > 2000, "árvores")
+
+
+## Asfalto com reflexo, níveis de detalhe dos pinheiros e a sombra de contato do carro.
+func _look_checks() -> void:
+	var gen := track.get_node("Generated")
+	var road_body := gen.find_child("Road", true, false)
+	var road := road_body.get_node_or_null("Mesh") as MeshInstance3D if road_body else null
+	var road_mat := (road.mesh.surface_get_material(0) if road and road.mesh else null) as ShaderMaterial
+	var tones: Variant = road_mat.get_shader_parameter("neon_tones") if road_mat else null
+	_check(road_mat != null and road_mat.shader.resource_path.ends_with("track_surface_neon.gdshader")
+		and tones is PackedVector3Array and (tones as PackedVector3Array).size() == 8
+		and float(road_mat.get_shader_parameter("day_roughness")) < 0.9, "asfalto com reflexo (brilho de dia, luzes à noite)")
+	var pines := gen.get_node_or_null("Pines")
+	var total := int(pines.get_meta("count", 0)) if pines else 0
+	var per_level := {}
+	var tris := {}
+	var parents_ok := true
+	if pines:
+		for c in pines.get_children():
+			var mmi := c as MultiMeshInstance3D
+			var level := str(c.name).get_slice("_", str(c.name).get_slice_count("_") - 1)
+			per_level[level] = int(per_level.get(level, 0)) + mmi.multimesh.instance_count
+			var mesh := mmi.multimesh.mesh
+			var n := 0
+			for surf in mesh.get_surface_count():
+				n += (mesh.surface_get_array_index_len(surf) if mesh.surface_get_array_index_len(surf) > 0 else mesh.surface_get_array_len(surf)) / 3
+			tris[level] = n
+			if level.begins_with("lod"):
+				var far := mmi.get_node_or_null(mmi.visibility_parent) as MultiMeshInstance3D
+				parents_ok = parents_ok and far != null and str(far.name).ends_with("_far") and far.visibility_range_begin > 0.0
+	var levels_ok := total > 1000 and parents_ok
+	for k in TrackPines.LODS.size():
+		var level := "lod%d" % k
+		levels_ok = levels_ok and int(per_level.get(level, 0)) == total
+		if k > 0:
+			levels_ok = levels_ok and int(tris.get(level, 0)) < int(tris.get("lod%d" % (k - 1), 0)) * 0.7
+	levels_ok = levels_ok and int(per_level.get("far", 0)) == total and int(per_level.get("shadow", 0)) == total
+	_check(levels_ok, "pinheiros em níveis de detalhe (%d pinheiros; triângulos por nível: %s, %s, %s, %s; longe %s)" % [
+		total, tris.get("lod0", 0), tris.get("lod1", 0), tris.get("lod2", 0), tris.get("lod3", 0), tris.get("far", 0)])
+	var shadow := car.get_node_or_null("Effects/ContactShadow") as MeshInstance3D
+	var shadow_mat := (shadow.mesh.surface_get_material(0) if shadow and shadow.mesh else null) as ShaderMaterial
+	_check(shadow_mat != null and shadow_mat.shader.resource_path.ends_with("car_ground_shadow.gdshader")
+		and shadow_mat.get_shader_parameter("shape") is Texture2D, "sombra de contato do carro")
 
 
 func _surface_at(pos: Vector3) -> int:

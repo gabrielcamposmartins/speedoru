@@ -3,7 +3,9 @@
 // track_surface.gdshader (sombreamento toon), track_surface_smooth.gdshader (sem toon: pista no céu)
 // track_surface_gloss.gdshader (toon com brilho de verniz: pista fofa nas nuvens, SURFACE_GLOSS) e
 // track_surface_hex.gdshader (placas hexagonais de vidro com as juntas acesas: fundo do mar, SURFACE_HEX)
-// e track_surface_neon.gdshader (asfalto que reflete o neon à noite: Las Vegas, SURFACE_NEON).
+// e track_surface_neon.gdshader / track_surface_neon_smooth.gdshader (asfalto com reflexo: brilho
+// acetinado de dia e, à noite, molhado refletindo as luzes em riscos de cor; SURFACE_NEON — o asfalto
+// de Las Vegas e, com as luzes de cada lugar, o de Monza, Suzuka, Mônaco e da Sky Aerobase).
 
 uniform float grain_scale = 6.0;
 uniform float grain_strength : hint_range(0.0, 0.5) = 0.06;
@@ -34,12 +36,17 @@ global uniform float night;
 #endif
 
 #ifdef SURFACE_NEON
-// Asfalto de Las Vegas à noite: quanto escurece, o brilho de molhado e a força dos riscos de luz
-// refletida (as luzes da cidade, em colunas de cor que vêm do horizonte até a câmera).
+// Asfalto com reflexo. De dia: brilho acetinado (reflete o céu em ângulo rasante e o clarão do sol);
+// day_roughness = 1 deixa fosco. À noite: quanto escurece, o brilho de molhado e a força dos riscos
+// de luz refletida (as luzes em volta da pista, em colunas de cor que vêm do horizonte até a
+// câmera; neon_tones = as 8 cores sorteadas, lineares: repetir uma cor a deixa mais comum).
+uniform float day_roughness = 0.5;
+uniform float day_specular = 0.35;
 uniform float neon_dark = 0.32;
 uniform float neon_roughness = 0.22;
 uniform float neon_specular = 0.55;
 uniform float neon_reflect = 0.5;
+uniform vec3 neon_tones[8];
 global uniform float night;
 #endif
 
@@ -59,16 +66,9 @@ float value_noise(vec2 p) {
 }
 
 #ifdef SURFACE_NEON
-// Cor de um letreiro distante pela coluna `id` (as cores do neon da cidade e o branco quente das janelas).
+// Cor de uma luz distante pela coluna `id` (uma das 8 de neon_tones: letreiros, refletores, janelas).
 vec3 neon_tone(float id) {
-	float h = hash(vec2(id, 7.3));
-	if (h < 0.16) return vec3(1.0, 0.08, 0.7);
-	if (h < 0.32) return vec3(0.05, 0.8, 1.0);
-	if (h < 0.46) return vec3(1.0, 0.62, 0.1);
-	if (h < 0.58) return vec3(0.55, 0.2, 1.0);
-	if (h < 0.68) return vec3(1.0, 0.12, 0.16);
-	if (h < 0.76) return vec3(0.25, 1.0, 0.3);
-	return vec3(1.0, 0.82, 0.55);
+	return neon_tones[int(hash(vec2(id, 7.3)) * 7.999)];
 }
 
 // Luz refletida numa direção horizontal (ângulo `az`, rad): colunas de cor de larguras e forças variadas.
@@ -130,29 +130,33 @@ void fragment() {
 	EMISSION = hex_line * (hline * hex_glow + blink * 0.3) * (0.75 + 0.1 * night);
 #endif
 #ifdef SURFACE_NEON
-	// Noite: asfalto escuro com poças de brilho (mais liso onde o ruído é alto) refletindo o neon
-	float wet = smoothstep(0.25, 0.7, value_noise(world_pos.xz * 0.11) * 0.65 + value_noise(world_pos.xz * 0.43 + 9.0) * 0.35);
-	wet = mix(0.45, 1.0, wet) * night;
+	// Manchas mais lisas e mais ásperas (de dia variam o brilho; à noite são as poças)
+	float puddle = smoothstep(0.25, 0.7, value_noise(world_pos.xz * 0.11) * 0.65 + value_noise(world_pos.xz * 0.43 + 9.0) * 0.35);
+	// Noite: asfalto escuro com poças de brilho (mais liso onde o ruído é alto) refletindo as luzes
+	float wet = mix(0.45, 1.0, puddle) * night;
 	c *= mix(1.0, neon_dark, night);
-	vec3 to_cam = CAMERA_POSITION_WORLD - world_pos;
-	float cam_dist = length(to_cam);
-	vec3 view_w = to_cam / max(cam_dist, 0.001);
-	// Reflexo num chão plano: a direção horizontal do raio refletido aponta para a luz distante
-	float az = atan(-view_w.z, -view_w.x);
-	// (a granulação entorta um pouco o reflexo: riscos tremidos de perto)
-	az += (value_noise(world_pos.xz * 1.7) - 0.5) * 0.016 * clamp(14.0 / max(cam_dist, 1.0), 0.0, 1.0);
-	vec3 lights = neon_columns(az, 46.0, 0.0) + neon_columns(az + 0.37, 113.0, 40.0) * 0.6;
-	// Mais forte em ângulo rasante (longe da câmera), some bem debaixo dela
-	float graze = pow(1.0 - clamp(view_w.y, 0.0, 1.0), 4.0);
-	EMISSION = lights * graze * wet * neon_reflect * (0.8 + 0.4 * value_noise(gp * 0.5) * fade);
+	if (night > 0.001) {
+		vec3 to_cam = CAMERA_POSITION_WORLD - world_pos;
+		float cam_dist = length(to_cam);
+		vec3 view_w = to_cam / max(cam_dist, 0.001);
+		// Reflexo num chão plano: a direção horizontal do raio refletido aponta para a luz distante
+		float az = atan(-view_w.z, -view_w.x);
+		// (a granulação entorta um pouco o reflexo: riscos tremidos de perto)
+		az += (value_noise(world_pos.xz * 1.7) - 0.5) * 0.016 * clamp(14.0 / max(cam_dist, 1.0), 0.0, 1.0);
+		vec3 lights = neon_columns(az, 46.0, 0.0) + neon_columns(az + 0.37, 113.0, 40.0) * 0.6;
+		// Mais forte em ângulo rasante (longe da câmera), some bem debaixo dela
+		float graze = pow(1.0 - clamp(view_w.y, 0.0, 1.0), 4.0);
+		EMISSION = lights * graze * wet * neon_reflect * (0.8 + 0.4 * value_noise(gp * 0.5) * fade);
+	}
 #endif
 	ALBEDO = c;
 #ifdef SURFACE_GLOSS
 	ROUGHNESS = gloss_roughness;
 	SPECULAR = gloss_specular;
 #elif defined(SURFACE_NEON)
-	ROUGHNESS = mix(1.0, neon_roughness, wet);
-	SPECULAR = mix(0.1, neon_specular, wet);
+	// De dia o acetinado (um pouco mais áspero fora das manchas lisas); à noite o molhado das poças
+	ROUGHNESS = mix(min(day_roughness + 0.1 * (1.0 - puddle), 1.0), mix(1.0, neon_roughness, mix(0.45, 1.0, puddle)), night);
+	SPECULAR = mix(day_specular, mix(0.1, neon_specular, mix(0.45, 1.0, puddle)), night);
 #elif defined(SURFACE_HEX)
 	ROUGHNESS = hex_roughness;
 	SPECULAR = hex_specular;

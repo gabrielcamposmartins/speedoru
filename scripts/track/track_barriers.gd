@@ -41,6 +41,13 @@ const CLOUD_THICK := 0.7
 const CLOUD_ROLL_RADIUS := 0.2
 const CLOUD_PANEL := 4
 const CLOUD_HEART := Color(1.0, 0.3, 0.62)
+## Pista medieval (Vale Real): o muro (CONCRETE) é de pedra com ameias e a barreira comum (ARMCO) é
+## uma cerca de troncos com mourões a cada 4 m; nenhuma leva alambrado.
+const ROYAL_WALL := 1.2
+const ROYAL_WALL_THICK := 0.7
+const ROYAL_MERLON := 0.42
+const ROYAL_FENCE := 1.1
+const ROYAL_FENCE_THICK := 0.3
 
 
 
@@ -53,6 +60,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	var sky := track.layout.sky
 	var sea := track.layout.undersea
 	var clouds := track.layout.clouds
+	var royal := TrackMaterials.stone
 	var hearts := MeshBuilder.new()
 	var glass := MeshBuilder.new()
 	var leds := MeshBuilder.new()
@@ -87,6 +95,10 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 				height = CLOUD_HEIGHT
 				thick = CLOUD_THICK
 				protect = false
+			elif royal:
+				height = ROYAL_WALL if kind == RaceTrack.Barrier.CONCRETE else ROYAL_FENCE
+				thick = ROYAL_WALL_THICK if kind == RaceTrack.Barrier.CONCRETE else ROYAL_FENCE_THICK
+				protect = false
 			var front_i := d_i
 			var front_j := d_j
 			if protect:
@@ -102,6 +114,10 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 				_glass_panel(glass, walls, leds, track, i, j, side, d_i + thick * 0.5, d_j + thick * 0.5)
 			elif clouds:
 				_cloud_wall(walls, hearts, track, i, j, side, d_i, d_j)
+			elif royal and kind == RaceTrack.Barrier.CONCRETE:
+				_royal_wall(walls, track, i, j, side, d_i, d_j, ROYAL_WALL, not track.in_tunnel(i))
+			elif royal:
+				_royal_fence(walls, track, i, j, side, d_i, d_j)
 			elif kind == RaceTrack.Barrier.CONCRETE:
 				var top := RED if (i / 2) % 2 == 0 else WHITE
 				_wall(walls, track, i, j, side, d_i, d_j, thick, height, [[0.0, 1.0, CONCRETE], [1.0, height, top]])
@@ -125,8 +141,8 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 				leds.quad(track.edge_point(i, side, d_i - 0.02, 0.76), track.edge_point(j, side, d_j - 0.02, 0.76),
 					track.edge_point(j, side, d_j - 0.02, 0.86), track.edge_point(i, side, d_i - 0.02, 0.86),
 					SkyDeck.LED, -p.lefts[i] * side, Vector2(s_i, 0), Vector2(s_j, 0), Vector2(s_j, 1), Vector2(s_i, 1))
-			elif sea or clouds:
-				pass  # o vidro (no mar) e o rolo de almofada (nas nuvens) fazem o papel do alambrado
+			elif sea or clouds or royal:
+				pass  # o vidro (no mar), o rolo de almofada (nas nuvens) e as ameias (pista medieval) fazem o papel do alambrado
 			elif not track.in_tunnel(i):
 				fence.quad(track.edge_point(i, side, fl_i, height), track.edge_point(j, side, fl_j, height),
 					track.edge_point(j, side, fl_j, height + FENCE_HEIGHT), track.edge_point(i, side, fl_i, height + FENCE_HEIGHT),
@@ -301,6 +317,52 @@ static func _cloud_wall(mb: MeshBuilder, hearts: MeshBuilder, track: RaceTrack, 
 		CloudLook.slab(hearts, CloudLook.star(0.11, 0.3, 4), Transform3D(basis, at), 0.012, Color(1.0, 0.92, 0.96))
 
 
+## Pista medieval: muro de pedra (i → j) com rodapé mais escuro, capa clara e, com `crenels`, uma
+## ameia de 1 m por amostra (1 m de dente, 1 m de vão).
+static func _royal_wall(mb: MeshBuilder, track: RaceTrack, i: int, j: int, side: int, d_i: float, d_j: float,
+		height := ROYAL_WALL, crenels := true) -> void:
+	var p := track.path
+	_wall(mb, track, i, j, side, d_i, d_j, ROYAL_WALL_THICK, height,
+		[[0.0, 0.22, RoyalLook.STONE_DARK], [0.22, height - 0.14, RoyalLook.STONE], [height - 0.14, height, RoyalLook.STONE_LIGHT]])
+	if not crenels:
+		return
+	var a := track.edge_point(i, side, d_i + ROYAL_WALL_THICK * 0.5, height)
+	var b := track.edge_point(j, side, d_j + ROYAL_WALL_THICK * 0.5, height)
+	var along := b - a
+	var length := along.length()
+	if length < 0.5:
+		return
+	var x := along / length
+	var z := x.cross(Vector3.UP).normalized()
+	var basis := Basis(x, z.cross(x), z)
+	mb.box(Transform3D(basis, (a + b) * 0.5 - x * length * 0.25 + basis.y * ROYAL_MERLON * 0.5),
+		Vector3(length * 0.5, ROYAL_MERLON, ROYAL_WALL_THICK), RoyalLook.STONE)
+
+
+## Pista medieval: cerca de troncos (i → j): três varas deitadas e um mourão a cada 4 m.
+static func _royal_fence(mb: MeshBuilder, track: RaceTrack, i: int, j: int, side: int, d_i: float, d_j: float) -> void:
+	var p := track.path
+	var to_track := -p.lefts[i] * side
+	var t := ROYAL_FENCE_THICK
+	for rail: Array in [[0.24, 0.42], [0.56, 0.74], [0.86, 1.02]]:
+		var y0: float = rail[0]
+		var y1: float = rail[1]
+		var col := RoyalLook.WOOD if y0 > 0.5 and y0 < 0.8 else RoyalLook.WOOD_LIGHT
+		mb.quad(track.edge_point(i, side, d_i + 0.06, y0), track.edge_point(j, side, d_j + 0.06, y0),
+			track.edge_point(j, side, d_j + 0.06, y1), track.edge_point(i, side, d_i + 0.06, y1), col, to_track)
+		mb.quad(track.edge_point(i, side, d_i + 0.06, y1), track.edge_point(j, side, d_j + 0.06, y1),
+			track.edge_point(j, side, d_j + t - 0.06, y1), track.edge_point(i, side, d_i + t - 0.06, y1), col.lightened(0.08), Vector3.UP)
+		mb.quad(track.edge_point(i, side, d_i + t - 0.06, y0), track.edge_point(j, side, d_j + t - 0.06, y0),
+			track.edge_point(j, side, d_j + t - 0.06, y1), track.edge_point(i, side, d_i + t - 0.06, y1), col.darkened(0.15), -to_track)
+	if i % 2 == 0:
+		var flat := Vector3(p.tangents[i].x, 0.0, p.tangents[i].z).normalized()
+		var base := track.edge_point(i, side, d_i + t * 0.5, 0.0)
+		mb.posts().box(Transform3D(Basis.looking_at(flat), base + Vector3.UP * (ROYAL_FENCE + 0.12) * 0.5),
+			Vector3(0.26, ROYAL_FENCE + 0.12, 0.26), RoyalLook.WOOD_DARK)
+		mb.posts().box(Transform3D(Basis.looking_at(flat), base + Vector3.UP * (ROYAL_FENCE + 0.16)),
+			Vector3(0.32, 0.08, 0.32), RoyalLook.WOOD)
+
+
 ## Fundo do mar: painel de vidro (i → j) no meio da mureta de pedra, de SEA_BASE a SEA_GLASS_TOP, com
 ## friso de LED ciano no alto (UV.x = s, para o pulso) e um montante de metal a cada 4 amostras.
 static func _glass_panel(glass: MeshBuilder, walls: MeshBuilder, leds: MeshBuilder, track: RaceTrack, i: int, j: int,
@@ -386,6 +448,11 @@ static func _build_pit_wall(track: RaceTrack, walls: MeshBuilder, fence: MeshBui
 		elif track.layout.clouds and hearts:
 			# Nuvens: o mesmo muro acolchoado das barreiras (sem tela)
 			_cloud_wall(walls, hearts, track, i, j, side, 1.2, 1.2, 1.1)
+			collision.append(_wall_box(track.edge_point(i, side, 1.2), track.edge_point(j, side, 1.2), p.lefts[i] * side, 0.6))
+			continue
+		elif TrackMaterials.stone:
+			# Pista medieval: o muro de pedra com ameias das barreiras (sem tela)
+			_royal_wall(walls, track, i, j, side, 1.2, 1.2, 1.05)
 			collision.append(_wall_box(track.edge_point(i, side, 1.2), track.edge_point(j, side, 1.2), p.lefts[i] * side, 0.6))
 			continue
 		else:

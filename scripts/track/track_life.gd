@@ -51,6 +51,14 @@ static func _walkers(track: RaceTrack, terrain: TrackTerrain, rng: RandomNumberG
 			if lay.has_pit and side == lay.pit_side and track.pit_width[i] > 0.0:
 				continue
 			var off := track.outer_distance(i, side) + TrackProps._stand_clearance(track, s, side) + rng.randf_range(2.5, 7.0)
+			if lay.medieval:
+				# Pista medieval: na vila andam na rua entre as barracas e as casas; no túnel, no
+				# portão, na ponte e junto das estátuas não há corredor
+				var lane := RoyalWorld.walk_lane(track, s, side)
+				if lane.x < 0.0:
+					continue
+				if lane.y > 0.0:
+					off = track.outer_distance(i, side) + rng.randf_range(lane.x, lane.y)
 			var pos := track.edge_point(i, side, off)
 			var dir := p.tangents[i]
 			var length := rng.randf_range(12.0, 45.0)

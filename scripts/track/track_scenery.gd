@@ -28,7 +28,10 @@ static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D) -> vo
 	animator.name = "Animator"
 	animator.terrain = terrain
 	root.add_child(animator)
-	_turbines(terrain, rng, root, animator)
+	# Pista medieval (Vale Real): sem turbinas eólicas nem dirigíveis de anúncios
+	var medieval := track.layout.medieval
+	if not medieval:
+		_turbines(terrain, rng, root, animator)
 	_balloons(terrain, rng, root, animator)
 	# Dirigíveis: [cor da faixa, anúncio, altura, raios (fração do raio da pista), velocidade, sentido]
 	var blimps := [
@@ -39,6 +42,8 @@ static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D) -> vo
 		[Color(0.55, 0.3, 0.85), 5, 300.0, Vector2(0.35, 0.6), 10.0, -1.0],
 		[Color(1.0, 0.5, 0.15), 13, 160.0, Vector2(0.25, 0.2), 7.0, -1.0],
 	]
+	if medieval:
+		blimps = []
 	for k in blimps.size():
 		var b: Array = blimps[k]
 		var height: float = b[2]
@@ -65,6 +70,8 @@ static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D) -> vo
 		[Color(1.0, 0.85, 0.2), 2, 60.0, 4950.0, Vector2(140, 120), 7.0],
 		[Color(0.6, 0.35, 0.9), 9, 50.0, 300.0, Vector2(120, 260), -6.0],
 	]
+	if medieval:
+		low = []
 	for k in low.size():
 		var b: Array = low[k]
 		var at := track.path.position_at(b[3])
@@ -75,6 +82,8 @@ static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D) -> vo
 		[Color(0.9, 0.4, 0.9), 12, 65.0, 2400.0, 1.9],
 		[Color(1.0, 0.6, 0.2), 14, 90.0, 4300.0, 3.1],
 	]
+	if medieval:
+		passes = []
 	for k in passes.size():
 		var b: Array = passes[k]
 		var at := track.path.position_at(b[3])

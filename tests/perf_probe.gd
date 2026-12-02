@@ -179,38 +179,36 @@ func _shadows(scene: Node, manager: RaceManager) -> void:
 	sun.directional_shadow_max_distance = base_dist
 
 
-## Opções para os pinheiros (o grupo mais caro na GPU), no ponto dado.
+## Pinheiros (eram o grupo mais caro na GPU), no ponto dado: quanto custa cada nível de detalhe
+## (TrackPines.LODS: "_lod0" = modelo inteiro, "_lod1" a "_lod3" = agulhas ralas; "_far" = versão
+## estilizada; "_shadow" = a sombra) e quantos pinheiros cada um está desenhando.
 func _pines(manager: RaceManager, s: float) -> void:
 	var car := manager.player
 	car.global_transform = manager.track.path.frame_at(s, 0.0, 0.6)
 	car.reset_physics_interpolation()
 	await _frames(20)
 	var root := manager.track.get_node("Generated/Pines")
-	var near: Array[GeometryInstance3D] = []
-	var far: Array[GeometryInstance3D] = []
-	for c in root.get_children():
-		if str(c.name).ends_with("_shadow"):
-			continue
-		(far if str(c.name).ends_with("_far") else near).append(c)
+	var cam := root.get_viewport().get_camera_3d().global_position
 	var base := await _sample(SAMPLE_S)
-	print("  pinheiros (base %.1f ms GPU, %.0f mil triângulos):" % [base[2], base[4]])
-	for n in near:
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var r := await _sample(SAMPLE_S)
-	print("    sem sombra dos de perto → GPU %.1f ms, %.0f mil triângulos" % [r[2], r[4]])
-	for n in near:
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for d in [250.0, 150.0]:
-		for n in near:
-			n.visibility_range_end = d
-		for f in far:
-			f.visibility_range_begin = d
-		r = await _sample(SAMPLE_S)
-		print("    versão leve a partir de %.0f m → GPU %.1f ms, %.0f mil triângulos" % [d, r[2], r[4]])
-	for n in near:
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	r = await _sample(SAMPLE_S)
-	print("    leve a partir de 150 m e sem sombra → GPU %.1f ms, %.0f mil triângulos" % [r[2], r[4]])
+	print("  pinheiros (base %.1f ms GPU, %.0f mil triângulos, %d ao todo):" % [base[2], base[4], int(root.get_meta("count", 0))])
+	for suffix: String in ["_lod0", "_lod1", "_lod2", "_lod3", "_far", "_shadow"]:
+		var nodes: Array[MultiMeshInstance3D] = []
+		var shown := 0
+		for c in root.get_children():
+			if not str(c.name).ends_with(suffix):
+				continue
+			var mmi := c as MultiMeshInstance3D
+			nodes.append(mmi)
+			# (pela distância ao meio do bloco, como o visibility_range; sem contar a câmera olhando)
+			var d := cam.distance_to(mmi.global_transform * mmi.get_aabb().get_center())
+			if d >= mmi.visibility_range_begin and (mmi.visibility_range_end <= 0.0 or d < mmi.visibility_range_end):
+				shown += mmi.multimesh.instance_count
+		for n in nodes:
+			n.visible = false
+		var r := await _sample(SAMPLE_S)
+		for n in nodes:
+			n.visible = true
+		print("    sem %-8s (%4d pinheiros na faixa de distância) → GPU %+.1f ms, %+.0f mil triângulos" % [suffix, shown, r[2] - base[2], r[4] - base[4]])
 
 
 ## Custo da sombra de cada grupo de nós da pista (só o cast_shadow desligado; o grupo continua
@@ -275,15 +273,28 @@ func _groups(manager: RaceManager, s: float) -> void:
 	var base := await _sample(SAMPLE_S)
 	print("  grupos (base %.1f ms quadro, %.1f ms GPU, %d desenhos):" % [base[1], base[2], base[3]])
 	var gen := manager.track.get_node("Generated")
+	# Os nós em blocos ("Trees_4_3_-4", "Trees_4_3_-4_lod1"…) contam juntos, pelo nome antes do número
+	var groups := {}
+	var order: Array[String] = []
+	var cut := RegEx.create_from_string("_-?\\d.*$")
 	for child in gen.get_children():
 		if not child is Node3D:
 			continue
-		var node := child as Node3D
-		node.visible = false
+		var key := cut.sub(str(child.name), "")
+		if not groups.has(key):
+			groups[key] = [] as Array[Node3D]
+			order.append(key)
+		(groups[key] as Array[Node3D]).append(child as Node3D)
+	for key in order:
+		var nodes: Array[Node3D] = groups[key]
+		var shown: Array[Node3D] = nodes.filter(func(n: Node3D) -> bool: return n.visible)
+		for node in shown:
+			node.visible = false
 		var r := await _sample(1.5)
-		node.visible = true
+		for node in shown:
+			node.visible = true
 		var saved_ms: float = base[1] - r[1]
 		var saved_gpu: float = base[2] - r[2]
 		if saved_ms > 0.3 or saved_gpu > 0.3 or base[3] - r[3] > 20:
 			print("    sem %-24s → quadro -%.1f ms, GPU -%.1f ms, -%d desenhos, -%.0f mil triângulos" % [
-				node.name, saved_ms, saved_gpu, base[3] - r[3], base[4] - r[4]])
+				key if nodes.size() == 1 else "%s (%d nós)" % [key, nodes.size()], saved_ms, saved_gpu, base[3] - r[3], base[4] - r[4]])
