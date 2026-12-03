@@ -9,6 +9,8 @@ extends Node3D
 
 ## Tamanho da textura de cada retrovisor (proporção do vidro ≈ 2,7:1).
 @export var mirror_resolution := Vector2i(432, 160)
+## Resolução do retrovisor para o qual o piloto está olhando (ele ocupa boa parte da tela).
+@export var mirror_focus_resolution := Vector2i(1080, 400)
 @export var mirror_fov := 24.0
 ## Giro das câmeras dos retrovisores para fora (graus), para enxergar as laterais traseiras.
 @export var mirror_outward_deg := 13.0
@@ -24,6 +26,8 @@ extends Node3D
 const DISPLAY_HZ := 30.0
 
 var mirrors_active := false
+## Retrovisor que o piloto está olhando (0 esquerdo, 1 direito; -1 = nenhum): veja _process.
+var focus_mirror := -1
 
 var car: F1Car
 var _mirror_views: Array[SubViewport] = []
@@ -140,7 +144,13 @@ func _process(delta: float) -> void:
 	var alternate := Engine.get_frames_per_second() < mirror_alternate_below_fps
 	for i in 2:
 		var update: bool
-		if mirrors_active:
+		# Retrovisor em foco (o piloto olhando para ele, com zoom): mais definição e todo quadro
+		var size := mirror_focus_resolution if i == focus_mirror else mirror_resolution
+		if _mirror_views[i].size != size:
+			_mirror_views[i].size = size
+		if i == focus_mirror:
+			update = true
+		elif mirrors_active:
 			update = not alternate or (_frame + i) % 2 == 0
 		else:
 			update = (_frame + i * idle_mirror_interval / 2) % idle_mirror_interval == 0

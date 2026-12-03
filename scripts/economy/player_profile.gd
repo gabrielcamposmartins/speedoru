@@ -342,6 +342,10 @@ func can_use_decal(id: String) -> bool:
 ## Variantes de uma peça que a conta pode montar (a padrão sempre).
 func owned_variants(slot: String, with_other := false) -> Array[String]:
 	var out: Array[String] = [CarPartCatalog.default_variant(slot)]
+	if slot in CarPartCatalog.FREE_SLOTS:
+		for v in CarPartCatalog.variants(slot):
+			if not v in out:
+				out.append(v)
 	for id in owned_of_type("part", with_other):
 		var it := ShopCatalog.item(id)
 		if it["slot"] == slot and not it["variant"] in out:
@@ -817,7 +821,7 @@ func apply_to_config(config: CarConfig) -> void:
 	if config == null:
 		return
 	clamp_equipped()
-	for slot in CarPartCatalog.all_slots():
+	for slot in CarPartCatalog.all_slots() + CarPartCatalog.look_slots():
 		var want: String = equipped["parts"].get(slot, CarPartCatalog.default_variant(slot))
 		if config.get_part(slot) != want:
 			config.set_part(slot, want)

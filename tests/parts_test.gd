@@ -56,7 +56,8 @@ func _run() -> void:
 				"nose", "sidepods", "engine_cover":
 					var piece: String = {"nose": "nose", "sidepods": "sidepod_L", "engine_cover": "engine_cover"}[slot]
 					_check(damage.health.has(piece), label + ": dano encontra a peça")
-			if v != CarPartCatalog.default_variant(slot):
+			# (os slots gratuitos, como o piloto, não passam pela loja)
+			if v != CarPartCatalog.default_variant(slot) and not slot in CarPartCatalog.FREE_SLOTS:
 				_check(ShopCatalog.ITEMS.has("part_%s_%s" % [slot, v]), label + ": está numa roleta")
 	print("Falhas: %d" % failures)
 	quit(1 if failures > 0 else 0)

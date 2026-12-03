@@ -122,8 +122,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif screen == "garage" and event is InputEventJoypadButton and event.pressed \
 			and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
-		# LB/RB: aba anterior/próxima (Estúdio, Galeria, Loja)
-		garage_tab = posmod(garage_tab + (1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1), 3)
+		# LB/RB: aba anterior/próxima (Estúdio, Galeria, Loja, Piloto)
+		garage_tab = posmod(garage_tab + (1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1), GARAGE_TABS.size())
 		show_screen("garage")
 		get_viewport().set_input_as_handled()
 
@@ -222,7 +222,10 @@ func show_screen(name: String) -> void:
 			_build_garage()
 		"multiplayer":
 			_build_multiplayer()
-	var studio := name == "garage" and garage_tab in [0, 1]
+	var studio := name == "garage" and garage_tab in [0, 1, 3]
+	# Tela do piloto: ele aparece em pé ao lado do carro, com a câmera nele
+	if menu and menu.has_method("show_pilot"):
+		menu.show_pilot(name == "garage" and garage_tab == 3)
 	# Degradê de leitura do lado do painel (mais leve no Estúdio, para o carro aparecer)
 	_shade.flip_h = studio
 	_shade.anchor_left = 0.55 if studio else 0.0
@@ -742,20 +745,24 @@ func _solo_option(col: VBoxContainer, r: Array) -> void:
 		item.add_child(cb)
 
 
+const GARAGE_TABS := ["ESTÚDIO", "GALERIA", "LOJA", "PILOTO"]
+const PILOT_PANEL := preload("res://scripts/economy/pilot_panel.gd")
+
+
 func _garage_tabs(box: Container, compact: bool) -> void:
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 6)
+	head.add_theme_constant_override("separation", 4 if compact else 6)
 	box.add_child(head)
-	for k in 3:
+	for k in GARAGE_TABS.size():
 		var b := Button.new()
-		b.text = ["ESTÚDIO", "GALERIA", "LOJA"][k]
+		b.text = GARAGE_TABS[k]
 		b.custom_minimum_size = Vector2(0 if compact else 150, 36)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if compact else Control.SIZE_FILL
 		b.add_theme_font_override("font", Retro.display(700))
-		b.add_theme_font_size_override("font_size", 11 if compact else 13)
+		b.add_theme_font_size_override("font_size", 10 if compact else 13)
 		if k == garage_tab:
 			b.theme_type_variation = "PrimaryButton"
-			b.add_theme_font_size_override("font_size", 10 if compact else 12)
+			b.add_theme_font_size_override("font_size", 9 if compact else 12)
 		b.pressed.connect(func() -> void:
 			garage_tab = k
 			show_screen("garage"))
@@ -773,7 +780,7 @@ func _garage_tabs(box: Container, compact: bool) -> void:
 
 
 func _build_garage() -> void:
-	if garage_tab in [0, 1]:
+	if garage_tab in [0, 1, 3]:
 		_build_side_panel()
 	else:
 		var box := _panel("GARAGEM", 0.6)
@@ -803,7 +810,7 @@ func _build_side_panel() -> void:
 	panel.offset_bottom = -34
 	Retro.add_corners(panel)
 	_body.add_child(panel)
-	var tag := Retro.tag_label("ESTÚDIO" if garage_tab == 0 else "GALERIA", 13)
+	var tag := Retro.tag_label(GARAGE_TABS[garage_tab], 13)
 	tag.anchor_left = 1.0
 	tag.anchor_right = 1.0
 	tag.offset_left = -LEFT - 382
@@ -836,6 +843,10 @@ func _build_side_panel() -> void:
 				menu.clear_focus()
 			else:
 				menu.focus_on("mirrors" if key == "signal" else key))
+	elif garage_tab == 3:
+		var pilot: VBoxContainer = PILOT_PANEL.new()
+		scroll.add_child(pilot)
+		pilot.setup(menu)
 	else:
 		var gallery := GalleryPanel.new()
 		gallery.on_go_shop = func(_roulette: String) -> void:

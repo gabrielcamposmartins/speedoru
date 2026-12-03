@@ -50,10 +50,10 @@ var onboard_rear := {
 ## Distância a mais por G longitudinal (acelerando afasta, freando aproxima), em m/G.
 @export var chase_accel_pull := 0.28
 ## Deslize lateral para fora da curva (m/G) e inclinação (rad/G).
-@export var chase_lateral_swing := 0.3
+@export var chase_lateral_swing := 0.55
 @export var chase_roll_per_g := 0.022
 ## Quanto o olhar entra na curva pela velocidade de giro do carro.
-@export var chase_look_into_turn := 0.9
+@export var chase_look_into_turn := 1.4
 ## Quanto a câmera acompanha a direção do movimento numa derrapagem (0..1).
 @export var chase_slide_follow := 0.45
 ## Tremida: na velocidade máxima, em zebras/brita e em batidas (m).
@@ -128,6 +128,8 @@ var _noise := FastNoiseLite.new()
 var _prev_velocity := Vector3.ZERO
 var _prev_pos := Vector3.ZERO
 var _mirror_index := 0
+## Para qual retrovisor a câmera do piloto olha: 0 = esquerdo, 1 = direito, com passagem suave.
+var _mirror_side := 0.0
 var _mode_before_orbit: Mode = Mode.CHASE
 var _orbit_yaw := 0.0
 var _orbit_pitch := 0.3
@@ -246,7 +248,20 @@ func _process(delta: float) -> void:
 				_mirror_index = 1
 			elif target.steer_input > 0.2 or _back_t <= 0.0:
 				_mirror_index = 0
-			var mirror := _onboard_gear.get_mirror_position(_mirror_index) if _onboard_gear else head.origin
+			# Troca de retrovisor: a mira desliza de um para o outro (antes pulava de uma vez)
+			_mirror_side = move_toward(_mirror_side, float(_mirror_index), 4.5 * delta) if _back_t > 0.0 else float(_mirror_index)
+			var mirror := head.origin - head.basis.z
+			if _onboard_gear:
+				# O vidro no espaço do carro, levado pela transformação interpolada (a mesma da
+				# câmera). Com a posição global do vidro, que só anda a cada passo da física, a
+				# mira saltava vários graus por quadro com o carro em velocidade: o tremor que
+				# se via ao olhar o retrovisor.
+				var to_car := target.global_transform.affine_inverse()
+				var left_glass := xf * (to_car * _onboard_gear.get_mirror_position(0))
+				var right_glass := xf * (to_car * _onboard_gear.get_mirror_position(1))
+				mirror = left_glass.lerp(right_glass, smoothstep(0.0, 1.0, _mirror_side))
+				# O retrovisor para o qual se olha é desenhado a cada quadro e com mais definição
+				_onboard_gear.focus_mirror = (0 if _mirror_side < 0.5 else 1) if _back_t > 0.0 else -1
 			var at_mirror := Transform3D(Basis(), head.origin).looking_at(mirror, xf.basis.y)
 			global_transform = head.interpolate_with(at_mirror, back)
 			target_fov = lerpf(driver_fov + speed_fov_boost * 0.4 * speed_t, mirror_zoom_fov, back)
@@ -256,6 +271,8 @@ func _process(delta: float) -> void:
 	fov = lerpf(fov, target_fov, 1.0 - exp(-(12.0 if looking_back else 3.0) * delta))
 	if _onboard_gear:
 		_onboard_gear.mirrors_active = mode in [Mode.DRIVER, Mode.T_CAM, Mode.HOOD]
+		if mode != Mode.DRIVER:
+			_onboard_gear.focus_mirror = -1
 
 
 # --- Queda (pista no céu) -------------------------------------------------------

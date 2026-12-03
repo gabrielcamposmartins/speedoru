@@ -86,6 +86,27 @@ func _run() -> void:
 	gallery._select("decal_sakura")
 	await create_timer(1.6).timeout
 	await _snap("menu_gallery_decal")
+	# Tela do piloto: o piloto em pé ao lado do carro; capacete, macacão e quem pilota
+	ui.garage_tab = 3
+	ui.show_screen("garage")
+	await create_timer(1.8).timeout
+	await _snap("menu_pilot_helmet")
+	profile.equip_part("helmet_shape", "cat_ears")
+	profile.equip_part("helmet_skin", "flames")
+	profile.equip_part("suit_skin", "lightning")
+	await _frames(20)
+	await _snap("menu_pilot_cat")
+	var panel_script := load("res://scripts/economy/pilot_panel.gd") as Script
+	panel_script.set("section", "suit")
+	profile.equip_part("helmet_shape", "gladiator")
+	await _frames(20)
+	await _snap("menu_pilot_suit")
+	panel_script.set("section", "driver")
+	profile.equip_part("driver", "racer_girl")
+	profile.equip_part("helmet_shape", "viking")
+	await _frames(20)
+	await _snap("menu_pilot_girl")
+	panel_script.set("section", "helmet")
 	ui.garage_tab = 2
 	ui.show_screen("garage")
 	await _frames(20)

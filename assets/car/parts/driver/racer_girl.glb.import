@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b4adpgveeyegs"
-path="res://.godot/imported/standard.glb-94a512635628f35335d37cb6b244736f.scn"
+uid="uid://d1oesbo4avpjf"
+path="res://.godot/imported/racer_girl.glb-586865bda6163fb1f85c2d76e9d5b67e.scn"
 
 [deps]
 
-source_file="res://assets/car/parts/driver/standard.glb"
-dest_files=["res://.godot/imported/standard.glb-94a512635628f35335d37cb6b244736f.scn"]
+source_file="res://assets/car/parts/driver/racer_girl.glb"
+dest_files=["res://.godot/imported/racer_girl.glb-586865bda6163fb1f85c2d76e9d5b67e.scn"]
 
 [params]
 

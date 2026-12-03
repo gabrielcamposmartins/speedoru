@@ -71,8 +71,13 @@ var _steering_wheel_rest := Transform3D.IDENTITY
 @onready var assembly: CarAssembly = $Visual
 
 
+## Força extra com a bateria (N): os 4200 N do código nativo mais 75%.
+const BATTERY_FORCE := 4200.0 * 1.75
+
+
 func _ready() -> void:
 	_core_ready()
+	boost_force = BATTERY_FORCE
 	if not Engine.is_editor_hint():
 		_create_tire_smoke()
 		_create_dust()

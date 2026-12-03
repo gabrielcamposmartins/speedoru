@@ -91,9 +91,12 @@ func _run() -> void:
 	_check(is_equal_approx(float(damage.health["nose"]), hurt)
 		and car.find_children("Damaged_*", "MeshInstance3D", true, false).size() == copies, "trocar a cor mantém o dano")
 
-	# 6) Reparo
+	# 6) Reparo (com o carro parado: se ainda estiver quicando no muro, toma dano de novo logo
+	# depois do conserto)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
 	car.repair()
-	await _physics(5)
+	# (conferido na hora: encostado no muro, o carro pode raspar de novo nos quadros seguintes)
 	_check(damage.get_overall() > 0.999 and damage.detached.is_empty() and car.damage_front_downforce == 1.0
 		and not car.wheel_broken.has(true), "reparo zera o dano (geral %.3f, soltas %s, downforce %.2f, rodas quebradas %s)" % [
 			damage.get_overall(), damage.detached.keys(), car.damage_front_downforce, car.wheel_broken])

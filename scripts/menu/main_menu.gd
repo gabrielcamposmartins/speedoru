@@ -7,6 +7,11 @@ extends Node3D
 ## painel fica à direita); na Galeria e na Loja ele vai para a direita.
 
 const CAR_SCENE := preload("res://scenes/car/f1_car.tscn")
+const DRIVER_LOOK := preload("res://scripts/car/driver_look.gd")
+## Tela "Piloto": onde ele fica em pé, ao lado do carro, na plataforma (x e z no espaço do carro)
+## e para onde olha (giro em relação ao carro: de frente para a câmera do foco "pilot").
+const PILOT_SPOT := Vector2(-1.75, 0.95)
+const PILOT_YAW := -0.72
 
 ## Direção da câmera: nordeste do carro (frente-direita; o carro olha para +Z, a direita é -X).
 const BASE_YAW := deg_to_rad(-45.0)
@@ -168,6 +173,7 @@ const FOCUS := {
 	"engine_cover": [Vector3(0, 0.75, -1.0), PI - 0.9, 32.0, 4.6],
 	"rim": [Vector3(-0.85, 0.33, 1.62), -PI / 2.0 + 0.45, 10.0, 3.6],
 	"helmet": [Vector3(0, 0.85, 0.35), -0.5, 28.0, 3.6],
+	"pilot": [Vector3(-1.75, 0.82, 0.95), -0.72, 7.0, 4.3],
 	"suit": [Vector3(0, 0.8, 0.2), -0.6, 34.0, 3.8],
 	"neon": [Vector3(0, 0.05, 0.0), -0.9, 6.0, 6.0],
 	"boost": [Vector3(-0.85, 0.33, -1.55), -PI / 2.0 - 0.4, 10.0, 4.0],
@@ -1399,6 +1405,46 @@ func _pin_car() -> void:
 func _on_profile_changed() -> void:
 	if car and car.config:
 		_profile.apply_to_config(car.config)
+	refresh_pilot()
+
+
+# ---------------------------------------------------------------------------
+# Tela "Piloto": o piloto em pé ao lado do carro
+# ---------------------------------------------------------------------------
+var _pilot: Node3D
+var _pilot_on := false
+
+
+## Mostra (ou tira) o piloto em pé ao lado do carro e leva a câmera até ele.
+func show_pilot(on: bool) -> void:
+	if on == _pilot_on:
+		return
+	_pilot_on = on
+	if on:
+		refresh_pilot()
+		focus_on("pilot")
+	else:
+		if is_instance_valid(_pilot):
+			_pilot.queue_free()
+		_pilot = null
+		clear_focus()
+
+
+## Reaplica no piloto em pé o que está equipado (outro modelo de piloto: monta de novo).
+func refresh_pilot() -> void:
+	if not _pilot_on or car == null or car.config == null:
+		return
+	if is_instance_valid(_pilot) and DRIVER_LOOK.refresh(_pilot, car.config):
+		return
+	if is_instance_valid(_pilot):
+		_pilot.queue_free()
+	_pilot = DRIVER_LOOK.figure(car.config, "hips")
+	if _pilot == null:
+		return
+	add_child(_pilot)
+	var spot := car.global_transform * Vector3(PILOT_SPOT.x, 0.0, PILOT_SPOT.y)
+	_pilot.global_transform = Transform3D(Basis(Vector3.UP, car.global_rotation.y + PILOT_YAW),
+		Vector3(spot.x, PLATFORM_H, spot.z))
 
 
 # ---------------------------------------------------------------------------

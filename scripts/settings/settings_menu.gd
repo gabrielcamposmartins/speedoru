@@ -412,6 +412,8 @@ func _build_graphics() -> void:
 			_settings.apply_preset(i)
 			_show_tab.call_deferred(2))
 	_row("Predefinição", p, "ajusta tudo abaixo de uma vez")
+	_option("graphics", "style", "Estilo visual", ["Anime (traço e sombra chapada)", "Realista (reflexos e metal)"],
+		"Realista (padrão): luz física, metal e verniz refletindo o céu e a cena. Anime: sombra chapada e traço de contorno")
 	_slider("graphics", "render_scale", "Escala de renderização 3D", 0.5, 1.0, 0.05, _pct)
 	_option("graphics", "upscaler", "Ampliação (upscaler)", ["Bilinear", "AMD FSR 1.0", "AMD FSR 2.2"],
 		"FSR fica mais nítido abaixo de 100%")

@@ -40,7 +40,7 @@ const ACTIONS := [
 	["pit_limiter", "Limitador de velocidade (boxes e bandeira amarela)", "Corrida"],
 	["go_to_pit", "Voltar aos boxes (pede confirmação)", "Corrida"],
 	["pass_signal", "Pedir passagem (pisca a luz dos retrovisores)", "Corrida"],
-	["vote_yes", "Votar sim (votações da corrida online)", "Corrida"],
+	["vote_yes", "Votar sim · no controle: abre a votação (A aceita, B recusa) ou leva o carro quebrado ao box", "Corrida"],
 	["pit_soft", "Pneu do pit: macio", "Corrida"],
 	["pit_medium", "Pneu do pit: médio", "Corrida"],
 	["pit_hard", "Pneu do pit: duro", "Corrida"],
@@ -97,7 +97,10 @@ const LOD_THRESHOLDS := [4.0, 2.0, 1.0, 0.5]
 const DEFAULTS := {
 	"display": {"window_mode": 0, "resolution": 2, "vsync": 1, "max_fps": 0, "ui_scale": 0, "fov": 68.0},
 	"graphics": {"preset": 2, "render_scale": 1.0, "upscaler": 0, "msaa": 2, "screen_aa": 1, "taa": false,
-		"shadows": 2, "ssao": true, "ssil": false, "glow": true, "volumetric_fog": true, "lod": 2},
+		"shadows": 2, "ssao": true, "ssil": false, "glow": true, "volumetric_fog": true, "lod": 2,
+		# Estilo visual: 0 = anime (toon + contorno), 1 = realista, o padrão (veja
+		# scripts/world/render_style.gd)
+		"style": 1},
 	"performance": {"overlay": 0, "corner": 2, "online": 1},
 	"gameplay": {"racing_line": 2, "auto_update": true, "race_intro": true},
 	"audio": {"master": 1.0, "car": 1.0, "music": 1.0, "ambient": 1.0, "music_on": true, "track": 0, "mute_unfocused": true},
@@ -480,9 +483,61 @@ func _apply_ui_scale() -> void:
 		get_tree().root.content_scale_factor = chosen
 
 
+const RENDER_STYLE := preload("res://scripts/world/render_style.gd")
+
+
+## Estilo visual (anime ou realista): troca os shaders e o sombreado dos materiais da cena, tira
+## (ou devolve) o traço de contorno e liga os reflexos e o tonemap de filme no ambiente.
+func _apply_style() -> void:
+	# (sem janela — servidor dedicado e testes — nada é desenhado: os materiais ficam como são)
+	var real := int(values["graphics"].get("style", DEFAULTS["graphics"]["style"])) == 1 		and DisplayServer.get_name() != "headless"
+	var tree := get_tree()
+	if RENDER_STYLE.realistic != real:
+		RENDER_STYLE.realistic = real
+		RENDER_STYLE.apply_tree(tree.root)
+	# Contorno: o quadro "Outline" na frente de cada câmera fica sem linha no estilo realista
+	for n in tree.root.find_children("Outline*", "MeshInstance3D", true, false):
+		_style_outline(n as MeshInstance3D, real)
+	var world := get_viewport().find_world_3d()
+	var env := world.environment if world else null
+	if env == null:
+		return
+	if real:
+		if not env.has_meta("anime_env"):
+			env.set_meta("anime_env", [env.tonemap_mode, env.ssr_enabled, env.ssr_max_steps, env.ssr_fade_in,
+				env.ssr_fade_out, env.ssr_depth_tolerance])
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.ssr_enabled = true
+		env.ssr_max_steps = 56
+		env.ssr_fade_in = 0.12
+		env.ssr_fade_out = 2.2
+		env.ssr_depth_tolerance = 0.35
+	elif env.has_meta("anime_env"):
+		var was: Array = env.get_meta("anime_env")
+		env.tonemap_mode = was[0]
+		env.ssr_enabled = was[1]
+		env.ssr_max_steps = was[2]
+		env.ssr_fade_in = was[3]
+		env.ssr_fade_out = was[4]
+		env.ssr_depth_tolerance = was[5]
+
+
+func _style_outline(node: MeshInstance3D, real: bool) -> void:
+	var mat := node.get_active_material(0) as ShaderMaterial if node and node.mesh else null
+	if mat == null or mat.shader == null or not mat.shader.resource_path.ends_with("outline_post.gdshader"):
+		return
+	if not mat.has_meta("anime_line"):
+		# (sem valor próprio no material vale o padrão do shader)
+		var cur: Variant = mat.get_shader_parameter("line_color")
+		mat.set_meta("anime_line", cur if cur is Color else Color(0.07, 0.05, 0.13, 1.0))
+	var line: Color = mat.get_meta("anime_line")
+	mat.set_shader_parameter("line_color", Color(line, 0.0) if real else line)
+
+
 func _apply_graphics() -> void:
 	var vp := get_viewport()
 	var g: Dictionary = values["graphics"]
+	_apply_style()
 	vp.scaling_3d_scale = clampf(g["render_scale"], 0.5, 1.0)
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR,
 		Viewport.SCALING_3D_MODE_FSR2][clampi(g["upscaler"], 0, 2)]
@@ -515,6 +570,12 @@ func _apply_graphics() -> void:
 func _on_node_added(node: Node) -> void:
 	if node is WorldEnvironment:
 		_apply_graphics.call_deferred()
+	elif RENDER_STYLE.realistic and node is GeometryInstance3D:
+		# Estilo realista: o que entra na cena depois (carros, peças, cenário) também troca
+		if str(node.name).begins_with("Outline"):
+			_apply_style.call_deferred()
+		else:
+			RENDER_STYLE.apply_node.call_deferred(node)
 
 
 func _apply_audio() -> void:

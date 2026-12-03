@@ -32,6 +32,7 @@ var _podium: PodiumScreen
 var pause_menu: Control
 ## Popup "voltar aos boxes?" (Select/K).
 var pit_confirm: Control
+var vote_popup: Control
 
 
 ## A entrada que este HUD acompanha.
@@ -129,6 +130,18 @@ func _move_base_hud() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo() or secondary:
 		return
+	if vote_popup:
+		# Votação aberta pelo controle: A aceita, B recusa (Enter e Esc no teclado)
+		var pad := event as InputEventJoypadButton
+		if event.is_action_pressed("ui_accept") or (pad and pad.pressed and pad.button_index == JOY_BUTTON_A):
+			_answer_vote(true)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause") \
+				or (pad and pad.pressed and pad.button_index == JOY_BUTTON_B):
+			_answer_vote(false)
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("toggle_help"):
 		var help := get_parent().get_node_or_null("HUD/Help") as Control
 		if help:
@@ -141,7 +154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_close_pit_confirm(true)
 	elif pit_confirm and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
 		_close_pit_confirm(false)
-	elif event.is_action_pressed("vote_yes") and manager.vote_hotkey():
+	elif event.is_action_pressed("vote_yes") and _vote_button(event):
 		pass
 	elif event.is_action_pressed("pause") and manager.state != RaceManager.State.MENU:
 		_toggle_pause()
@@ -179,6 +192,80 @@ func ask_return_to_pit() -> void:
 	var yes := _button(box, "Voltar aos boxes %s" % RaceControl.key_label("go_to_pit"), _close_pit_confirm.bind(true), true)
 	_button(box, "Cancelar", _close_pit_confirm.bind(false))
 	yes.grab_focus.call_deferred()
+
+
+## Tecla de voto. No teclado vota sim direto (ou retira o voto). No controle (Touchpad) é o botão de
+## contexto: com uma votação aberta, ou a corrida pausada, abre a votação (A aceita, B recusa);
+## sem votação e com o carro quebrado, leva direto ao box, sem perguntar.
+func _vote_button(event: InputEvent) -> bool:
+	if not (event is InputEventJoypadButton):
+		return manager.vote_hotkey()
+	if pause_menu or menu or pit_confirm or (spectator and spectator.active):
+		return false
+	var kind := manager.vote_pending()
+	if kind != "":
+		_open_vote_popup(kind)
+		return true
+	if not manager.split and _car_broken() and manager.can_return_to_pit():
+		manager.return_to_pit()
+		return true
+	return false
+
+
+func _car_broken() -> bool:
+	var e := manager.player_entry
+	if e == null or not is_instance_valid(e.car):
+		return false
+	var damage := e.car.get_node_or_null("Damage") as CarDamage
+	return (damage != null and damage.get_overall() < 0.97) or (manager.control != null and manager.control.is_involved(e))
+
+
+func _open_vote_popup(kind: String) -> void:
+	if vote_popup:
+		return
+	var box := _panel("VOTAÇÃO", str(RaceManager.VOTE_NAMES.get(kind, kind)).to_upper() + "?", 460, 0.3)
+	vote_popup = box.get_meta("root")
+	vote_popup.set_meta("kind", kind)
+	var status := Label.new()
+	status.theme_type_variation = "RetroMuted"
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.custom_minimum_size = Vector2(400, 0)
+	box.add_child(status)
+	var keys := Label.new()
+	keys.text = "[A] Aceitar        [B] Recusar"
+	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(keys)
+	# O texto acompanha a votação; se ela acabar, o quadro fecha sozinho
+	var refresh := func() -> void:
+		if manager.vote_pending() != kind:
+			_close_vote_popup()
+			return
+		var v: Dictionary = manager.vote_state
+		status.text = ("%d de %d votos · faltam %d s%s" % [int(v.get("yes", 0)), int(v.get("needed", 0)),
+			ceili(manager.vote_left()), " · você já votou sim" if manager.my_vote else ""]) if not v.is_empty() \
+			else "A corrida está pausada. Aceitar abre a votação para retomar."
+	var tick := Timer.new()
+	tick.wait_time = 0.2
+	tick.autostart = true
+	tick.process_mode = Node.PROCESS_MODE_ALWAYS
+	tick.timeout.connect(refresh)
+	vote_popup.add_child(tick)
+	refresh.call()
+
+
+func _close_vote_popup() -> void:
+	if vote_popup:
+		vote_popup.queue_free()
+		vote_popup = null
+
+
+func _answer_vote(yes: bool) -> void:
+	if vote_popup == null:
+		return
+	var kind := str(vote_popup.get_meta("kind"))
+	_close_vote_popup()
+	if yes or not manager.vote_state.is_empty():
+		manager.vote(kind, yes)
 
 
 func _close_pit_confirm(confirm: bool) -> void:

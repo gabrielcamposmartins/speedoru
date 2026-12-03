@@ -34,7 +34,6 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	rng.seed = 7123
 	_clouds(track, root, animator, rng, center, radius)
 	TrackLife._birds(track, null, rng, root, animator)
-	TrackLife._garage_crews(track, rng, root)
 
 
 static func _sea(track: RaceTrack, root: Node3D, center: Vector3) -> void:

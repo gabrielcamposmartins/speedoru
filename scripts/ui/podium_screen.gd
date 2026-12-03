@@ -12,6 +12,14 @@ extends CanvasLayer
 signal closed
 
 const CAR_SCENE := preload("res://scenes/car/f1_car.tscn")
+const DRIVER_LOOK := preload("res://scripts/car/driver_look.gd")
+## O piloto de cada posição, em pé ao lado do carro (o banco fica vazio): [lado (+1 = esquerda do
+## carro, à direita de quem olha de frente), quanto à frente do meio do carro (m), pose].
+## O 1º comemora com o punho no alto, o 2º acena e o 3º fica com as mãos na cintura; os dos lados
+## ficam do lado de fora, para ninguém ficar atrás de um carro.
+const PILOTS := [[1.0, 1.1, "winner"], [-1.0, 0.7, "wave"], [1.0, 0.7, "hips"]]
+## Do meio do carro ao piloto, para o lado (m).
+const PILOT_SIDE := 1.5
 ## Por posição (1º, 2º, 3º): [lateral (m; + = esquerda do carro, à direita de quem olha de frente),
 ## distância depois da linha (m), cor da placa].
 const SLOTS := [[0.0, 14.0, Color("e2b33c")], [-3.6, 11.5, Color("c9ced6")], [3.6, 9.0, Color("b87a46")]]
@@ -68,6 +76,7 @@ func _build_world() -> void:
 		_plaque(k, p.frame_at(s + 3.5, lat, 0.0))
 		if k < entries.size() and entries[k] != null:
 			_spawn_car(entries[k], frame)
+			_spawn_pilot(entries[k], k, p.frame_at(s, lat, 0.0))
 			_name_label(entries[k].name, frame.origin + frame.basis.y * 1.9, SLOTS[k][2])
 	# Os carros da corrida, a linha ideal no chão (e o HUD) saem de cena enquanto o pódio está aberto
 	if manager.line_guide and manager.line_guide.visible:
@@ -168,6 +177,31 @@ func _spawn_car(e: RaceEntry, at: Transform3D) -> void:
 	# da suspensão de antes e elas ficam na origem do mundo (pódio sem rodas)
 	car.set_puppet(true)
 	car.reset_physics_interpolation()
+	# O piloto está em pé ao lado do carro: o banco fica vazio (também quando as peças são refeitas)
+	var empty_seat := func() -> void:
+		var seated := car.assembly.get_part_node("driver") if is_instance_valid(car) and car.assembly else null
+		if seated:
+			seated.visible = false
+	empty_seat.call()
+	if car.assembly:
+		car.assembly.parts_rebuilt.connect(empty_seat)
+
+
+## O piloto em pé ao lado do carro dele, de frente para a câmera, com as cores, os desenhos e o
+## formato de capacete do jogador. `ground`: o chão da pista no lugar do carro.
+func _spawn_pilot(e: RaceEntry, k: int, ground: Transform3D) -> void:
+	if e.car == null or e.car.config == null:
+		return
+	var spot: Array = PILOTS[k]
+	var pilot := DRIVER_LOOK.figure(e.car.config, spot[2])
+	if pilot == null:
+		return
+	pilot.name = "Pilot%d" % (k + 1)
+	_root3d.add_child(pilot)
+	var at := ground.origin + ground.basis.x * float(spot[0]) * PILOT_SIDE + ground.basis.z * float(spot[1])
+	# De frente para a câmera (que fica à frente do 1º, no meio), um pouco virado para o carro
+	var basis := ground.basis.rotated(ground.basis.y, deg_to_rad(-14.0) * float(spot[0]))
+	pilot.global_transform = Transform3D(basis, at)
 
 
 ## Silencia (ou devolve) o som dos carros, do público e do ambiente; a música continua.

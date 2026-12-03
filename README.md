@@ -123,7 +123,8 @@ Para mostrar em outro carregamento: `LoadingScreen.start("Texto")`,
 | Mostrar/esconder ajuda | H | — |
 | Ambiente (verão → outono → sakura → fantasia) | B (ou garagem) | — |
 | Garagem (peças e pintura) | Tab | Start |
-| Votar sim na votação aberta (online: pausa, voltar, recomeçar) | Y | Touchpad |
+| Votar sim na votação aberta (online: pausa, voltar, recomeçar) | Y | — |
+| Botão de contexto do controle: com votação aberta (ou a corrida pausada) abre a votação — **A** aceita, **B** recusa; sem votação e com o carro quebrado, leva direto ao box, sem perguntar | — | Touchpad |
 | Modo espectador (veja abaixo) | F6 (ou botão na pausa) | — |
 
 ## Instalar (Windows)
@@ -208,7 +209,7 @@ Cada peça é um `.glb` separado em `assets/car/parts/<slot>/<variante>.glb`:
 | `mirrors` (`MirrorGlassL/R` no mesmo lugar em todas) | standard, bullet (bala: carenagem pontuda com aleta), eye (olho: carcaça redonda com sobrancelha), fin (aleta alta), spiked (espinhos), winglet (asinha para fora) |
 | `suspension_front`, `suspension_rear` | standard |
 | `cockpit` (`SteeringWheel` animado, encostos) | standard |
-| `driver` (piloto humanoide: macacão, luvas, botas, HANS, cintos, capacete com viseira) | standard |
+| `driver` (piloto: veja **Pilotos** abaixo; feito por `blender/build_racers.py`) | racer_guy, racer_girl |
 | `tyre` (`_front` / `_rear`) | slick |
 | `rim` (`_front` / `_rear`) | covered, spoked, turbine (14 pás curvas), star (estrela: 5 raios em cunha), mesh (colmeia: pás cruzadas), yspoke (raios em Y), disc (disco liso com furos), shuriken (4 lâminas curvas) |
 
@@ -220,7 +221,79 @@ Para regenerar tudo (glb + `blender/f1_car.blend` + imagens em `blender/renders/
 
 `-- --only=driver` (ou outra lista de slots separados por vírgula) exporta só essas peças.
 
-**Piloto** (`build_driver`): humanoide de ~1,75 m sentado no cockpit (~6,8 mil triângulos, shade
+**Pilotos** (`blender/build_racers.py`, a partir dos modelos em `blender/racers_src/`): `racer_guy`
+(padrão) e `racer_girl`, escolhidos no slot `driver` (os dois são do jogador desde o começo:
+`CarPartCatalog.FREE_SLOTS`; no grid, um em cada três bots é pilota). Os dois modelos de origem são
+bem diferentes (um low poly de peças rígidas soltas, sem esqueleto, com 1,4 mil triângulos; uma
+malha única de 21 mil triângulos com esqueleto Biped) e saem padronizados:
+- **Tamanho**: 1,78 m até o topo do capacete, pés no chão, de frente para +Z.
+- **Esqueleto**: os mesmos 21 ossos com os nomes do perfil humanoide do Godot (`Hips`, `Spine`,
+  `Chest`, `Neck`, `Head` e, de cada lado, `Shoulder`, `UpperArm`, `LowerArm`, `Hand`, `UpperLeg`,
+  `LowerLeg`, `Foot`, `Toes`), a mesma hierarquia e a mesma regra de orientação; as juntas ficam
+  onde estão em cada modelo (as proporções de cada um são mantidas). A mesma animação serve nos dois.
+- **Malha**: ~6 mil triângulos (5.997 e 5.995), com o mesmo orçamento por peça e os mesmos nomes:
+  `DriverHelmet` 900, `DriverHelmetVisor` 150, `DriverHelmetOrnaments` 350 (respiros, pivôs e
+  presilhas do capacete), `DriverHead` 300, `DriverSuit` 2.800, `DriverGloves` 800, `DriverBoots` 500
+  e `DriverHans` 200 (a racer-girl não tinha HANS: usa o do racer-guy, ajustado a ela; as mãos dela,
+  que eram sem luva, viraram as luvas, com os dedos fechados em pegada). No racer-guy as peças
+  rígidas soltas do macacão (tronco em três, braços, antebraços, coxas, canelas) são fundidas numa
+  superfície só (pontas fechadas, união por voxels, emendas alisadas, pesos trazidos das peças e
+  suavizados): não há mais degraus nas juntas. As botas dele são novas (`make_boots`: calcanhar,
+  peito do pé e bico arredondados, sola reta e cano até acima do tornozelo; as do modelo eram
+  cunhas pontudas). Capacete e luvas são subdivididos e arredondados; a malha densa da racer-girl
+  é simplificada.
+- **Mãos**: o osso da mão é orientado pela palma de cada modelo (`PALMS`): a palma é sempre +X do
+  osso na mão esquerda e -X na direita. O `DriverRig` usa isso para pôr a manopla dentro do punho
+  (`palm_distance` ao longo da mão e `palm_depth` para o lado da palma). No IK dos braços o cotovelo
+  aponta para -Z do osso (nas pernas o joelho aponta para +Z): com o sinal trocado o braço girava
+  meia volta e torcia o ombro e o pulso. A luva do modelo do racer-guy era um punho em bola com um
+  cano que cobria meio antebraço: dela ficou só o cano, cortado no pulso (`WRIST_AT`) e preso ao
+  antebraço, e a mão é a da racer-girl (`borrowed_hands`: palma, dedos fechados em pegada e pulso
+  de verdade), 18% maior. A pegada de cada piloto vem do catálogo (`"palm"` em `CarPartCatalog`).
+  Depois o cano também saiu: o punho da luva agora é uma peça nova (`borrowed_hands`), que nasce
+  justa na seção do pulso da mão e alarga em 9,5 cm até cobrir a ponta da manga (o cano reto e
+  largo fazia a mão parecer um espaguete saindo dele). A manga do modelo acabava 12 cm abaixo do
+  cotovelo (o resto do antebraço era o cano da luva): `extend_sleeves` leva a manga até 6 cm do
+  pulso com um tubo que afina, centrado no braço e fundido ao macacão, e o punho fica curto por
+  cima dela (antes ele subia até quase o cotovelo e a dobra do braço caía na boca do punho). Mão e punho usam a mesma conta de peso ao
+  longo do antebraço (`wrist_weight`, passagem suave de 7,5 cm em volta do pulso), então dobram
+  juntos e um não atravessa o outro; a ponta da manga é apertada para dentro do punho
+  (`tuck_sleeves`). No UV das luvas o pulso cai sempre em 62% da altura do retângulo, nos dois
+  pilotos (`GLOVE_WRIST_V`): abaixo a mão, acima o punho, pintado igual no dorso e na palma.
+- **Dobras**: no racer-guy o joelho fica um pouco para a frente e o cotovelo um pouco para trás do
+  eixo do membro (o lado de fora da junta mantém o volume ao dobrar) e a simplificação deixa mais
+  triângulos em volta de ombros, cotovelos, quadril e joelhos. Os dois modelos levam a sombra das
+  dobras na cor de vértice.
+- **Cotovelo**: a divisão do peso entre braço e antebraço é refeita pela posição ao longo do braço
+  (`elbow_blend`: planos perpendiculares ao eixo ombro-pulso, passagem suave de 15 cm centrada no
+  cotovelo), na manga e no punho da luva dos dois pilotos. Com a faixa curta que saía da distância
+  aos ossos o braço dobrava como uma dobradiça, com vinco por dentro e quina por fora. O piloto
+  sentado (pose gravada como repouso) é dobrado no Blender com o volume preservado (quatérnios
+  duais), então o cotovelo dobrado não afina.
+- **Polegar no volante**: no piloto sentado o polegar passa por cima da manopla, do lado do
+  piloto, e deita na frente do volante (`THUMB_WHEEL`; a pegada fechada continua no modelo em pé
+  e na equipe de box, que segura pneu e ferramenta). A mão da racer-girl é posada duas vezes no
+  esqueleto original (`load_girl(thumb)`), e a diferença entre as duas poses, vértice a vértice, é
+  aplicada às luvas já simplificadas dos dois pilotos na hora de exportar o glb do carro
+  (`thumb_on_wheel`).
+- **UV**: um atlas só, igual nos dois (a mesma skin veste os dois), por projeção anatômica: capacete
+  aberto como um mapa-múndi (frente no meio, nuca nas bordas), enfeites do capacete no mesmo mapa,
+  tronco de frente e de costas, braços e pernas como cilindros abertos, dorso e palma das luvas, lado
+  de fora e de dentro das botas, HANS e duas áreas livres. `python tools/generate_driver_skin.py`
+  escreve `assets/driver/skin_template.png` (gabarito com o nome de cada região e a malha dos dois
+  modelos), `assets/driver/skin_default.png` (skin padrão) e `assets/driver/skin_crew.png`
+  (uniforme da equipe de box). Na skin, o alfa diz onde entra a cor
+  do jogador: alfa 255 = cinza claro multiplicado pela cor do capacete (faixa de cima do atlas) ou
+  do macacão (o resto); alfa 2 = a cor pintada fica como está (`shaders/car/driver_skin.gdshader`,
+  material `RacerSkin`; a viseira usa o material `Visor`).
+- **Arquivos**: `assets/driver/racer_guy.glb` e `racer_girl.glb` (em pé, pose em A),
+  `assets/car/parts/driver/racer_*.glb` (sentados no cockpit com as mãos nas manoplas como pose de
+  repouso, para o IK do volante) e `assets/driver/pit_crew.glb` (equipe de box: racer-guy numa malha
+  só, sem HANS, com as animações). `-- --renders <pasta>` salva renders de conferência (esqueleto em
+  raio-x, peças por cor, pose de teste dos pesos, sentado, quadros das animações).
+
+O piloto antigo (`build_driver` em `blender/build_f1_car.py`, variante `standard`) saiu do catálogo;
+a descrição dele: humanoide de ~1,75 m sentado no cockpit (~6,8 mil triângulos, shade
 smooth): tronco reclinado com o quadril no fundo do monocoque, joelhos logo abaixo do volante, pés
 nos pedais dentro do bico (botas com sola, salto e biqueira, tira de velcro e cano), luvas com
 punho largo sobre a manga, HANS de carbono, cinto de 6 pontos com fivela e capacete com queixeira,
@@ -296,7 +369,14 @@ lustrosa: faixa de brilho toon forte, verniz fino (clearcoat) e borda de luz.
     `shake_offtrack`) e forte nas batidas; o FOV abre no boost. As
     forças G são medidas no passo de física (sem picos quando o FPS difere da física). Toques
     pequenos no volante quase não mexem a câmera (desvios abaixo de ~8° são seguidos devagar e o
-    olhar/deslize têm zona morta); curvas de verdade, na velocidade normal.
+    olhar/deslize têm zona morta); curvas de verdade, na velocidade normal. Nas curvas ela vai
+    bem para o lado: desliza 0,55 m por G lateral (`chase_lateral_swing`) e o olhar entra 1,4 m
+    por rad/s de giro (`chase_look_into_turn`).
+  - *Piloto, olhando para trás*: a câmera vira para o retrovisor do lado para o qual se esterça,
+    com zoom. A mira usa a posição do vidro no espaço do carro levada pela transformação
+    interpolada (com a posição global do vidro, que só anda a cada passo da física, a mira saltava
+    até 16° por quadro em velocidade); a troca de um retrovisor para o outro é suave, e o
+    retrovisor em foco é desenhado a cada quadro em 1080×400 (`CarOnboard.focus_mirror`).
   - *Apresentação antes da largada* (`IntroDirector`): com os carros no grid, a câmera passa por
     cada um do pole para trás (close pela frente, legenda "P3 · nome · dificuldade") e termina
     numa órbita no seu carro que entrega para a perseguição; depois vem o semáforo. O HUD some
@@ -319,8 +399,8 @@ lustrosa: faixa de brilho toon forte, verniz fino (clearcoat) e borda de luz.
   manoplas, os punhos giram com o volante e os cotovelos seguem um polo calculado da pose de repouso.
   **Trocar o personagem:** exporte um `.glb` para `assets/car/parts/driver/` com um esqueleto que use
   os nomes do perfil humanoide do Godot (`LeftUpperArm`, `LeftLowerArm`, `LeftHand` e os `Right…`;
-  ou ajuste os nomes no inspetor do nó `DriverRig`). Malhas chamadas `DriverHelmet*` são escondidas
-  na câmera de 1ª pessoa. Não é preciso que as mãos já estejam no volante: com `snap_to_grips` o IK
+  ou ajuste os nomes no inspetor do nó `DriverRig`). Malhas chamadas `DriverHelmet*` e `DriverHead*`
+  são escondidas na câmera de 1ª pessoa. Não é preciso que as mãos já estejam no volante: com `snap_to_grips` o IK
   leva a palma até as manoplas.
 - `scripts/car/car_config.gd` — recurso com peças, cores e composto de pneu (`resources/cars/default_car.tres`).
 - `shaders/outline_post.gdshader` — contorno anime em tela cheia (profundidade + normais).
@@ -338,7 +418,10 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   aviso "BANDEIRADA! fulano venceu" (`leader_flag`; online pelo evento `leader_finished`). Ao final
   vem a **tela de vitória** (`scripts/ui/podium_screen.gd`): os três primeiros carros, cópias com
   as peças, cores e skin de cada um, estacionados num pódio num estúdio próprio (mundo 3D separado),
-  com a plaquinha 1º/2º/3º em ouro, prata e bronze e o nome em cima (as cópias são marionetes como
+  com a plaquinha 1º/2º/3º em ouro, prata e bronze e o nome em cima. Cada **piloto fica em pé ao
+  lado do seu carro** (o banco fica vazio), com as cores, os desenhos e o formato de capacete do
+  jogador (`DriverLook.figure`): o 1º com o punho no alto, o 2º acenando e o 3º com as mãos na
+  cintura, os dos lados do lado de fora (as cópias são marionetes como
   os carros online, `set_puppet`: congeladas, o VehicleBody3D regravava as rodas na origem do mundo); depois o resultado (tempo +
   penalidades), com os créditos ganhos (online chegam quando a sala fecha: "Calculando prêmio…"),
   as missões e conquistas completas e, para quem venceu online, o botão da roleta do vencedor.
@@ -369,8 +452,85 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
 - **Boxes:** a entrada fica logo depois da Parabolica; o retângulo da sua vaga ganha uma borda
   luminosa discreta (linha no chão e um véu baixo pulsando, `shaders/track/pit_box_glow.gdshader`); pare na
   vaga para o pit stop (sorteado entre 2 e 4 s a cada parada, + 5 s se precisar trocar peças
-  danificadas; ao sair aparece "PIT STOP 2,8 s"); 1/2/3 escolhem o composto; mecânicos da equipe
-  aparecem em volta do carro. Os bots também param de 2 a 4 s.
+  danificadas; ao sair aparece "PIT STOP 2,8 s"); 1/2/3 escolhem o composto. Os bots também param
+  de 2 a 4 s. O chão da área de trabalho dos boxes (da linha tracejada até as garagens, ao longo
+  do prédio) é de **cimento polido**, como na F1 de verdade, com as juntas das placas e só o
+  contorno branco de cada vaga (não é mais pintado na cor da equipe); a pista dos boxes continua
+  de asfalto. O cimento entra **no lugar** do asfalto naquela faixa, na mesma superfície e com
+  colisão (`TrackRoad._concrete_strip`, piso "PitConcrete", `TrackMaterials.surface("concrete")`);
+  as juntas são pedaços da própria malha. (Uma malha de cimento por cima do asfalto, na mesma
+  altura, brigava com ele por profundidade e aparecia em retalhos.)
+- **Equipe de pit stop** (`scripts/race/pit_crew.gd`): 21 pessoas por carro, como numa parada de
+  verdade: 12 nos pneus (por roda, o pistoleiro ajoelhado, quem tira o pneu velho e quem põe o
+  novo), macaco dianteiro e traseiro, 2 de reserva dos macacos, 2 estabilizando o carro pelos
+  lados, 2 no ajuste da asa dianteira e o da **placa** (pirulito), que fica de lado para o carro, um pouco de trás
+  (do lado das garagens) e segura a haste na horizontal, com a placa na frente do piloto: face
+  vermelha "FREIO" durante o serviço; com o serviço pronto e o carro já no chão a haste gira e
+  mostra a face verde "1ª"; a haste sobe uns 0,2 s antes de o carro sair (a duração da parada é
+  conhecida, inclusive a dos bots; sem ela, a placa espera baixada e sobe na liberação). A haste é desenhada pelas duas palmas de quem segura.
+  - **Sempre no box**: as equipes de todos os carros são montadas no começo (uma por passo de
+    física) e ficam a corrida inteira no box, já em posição, com o lugar do carro livre (o do
+    macaco traseiro espera de lado, porque o carro entra por trás). Ninguém aparece nem some.
+    Fases: pronta → trabalho → segura → abre caminho → fora do caminho até o carro se afastar 9 m →
+    volta à posição → pronta.
+  - **Uniforme nas cores da equipe**: `assets/driver/skin_crew.png` é uma máscara (vermelho = cor 1
+    do carro, verde = cor 2, azul = cor 3, o resto escuro) e o shader põe as três cores do carro
+    (`CarConfig.primary_color`, `secondary_color`, `accent_color`): macacão na cor 1, faixas e
+    painéis na cor 2, frisos, dorso das luvas e faixa das botas na cor 3.
+  - **Sombreado** (`shaders/car/driver_skin.gdshader`, o mesmo do piloto): sem contorno
+    (`ROUGHNESS = 1` marca "sem contorno" para o `outline_post`; a viseira usa `ROUGHNESS = 0`),
+    luz de tecido em duas faixas com passagem macia, luz de borda, brilho recortado no capacete e
+    a sombra das dobras, que vem na cor de vértice (`bake_cavity`: virilha, axilas, vincos) e dos
+    vincos desenhados na skin (cotovelo, joelho, tornozelo, cintura, axila).
+  - **Animações** (`gun`, `tyre_off`, `tyre_on`, `jack_front`, `jack_rear`, `steady`, `wing`,
+    `lollipop`, `spare`, mais as espelhadas `tyre_off_m`, `jack_front_m` e `jack_rear_m` para quem
+    trabalha do outro lado; feitas por alvos e IK em `blender/build_racers.py`), todas com os
+    mesmos tempos: 0 = pronto; 0 a 2,0 s o serviço; 2,0 a 3,0 s quem está na frente do carro sai
+    do caminho (o do macaco dianteiro baixa o carro e sai 1,75 m para o lado das garagens levando
+    o macaco) — esse trecho todo é tocado na velocidade que faz ele acabar 0,1 s antes da
+    liberação, então o caminho já está aberto quando o carro sai; 3,0 a 4,0 s a liberação (placa
+    levantada); 4,0 a 6,3 s a volta (a pose final é igual à do tempo 0). Quem anda usa o
+    **andador de passos** (`Crew.steps`): cada pé fica plantado até se afastar do lugar dele em
+    relação ao corpo e então dá um passo com arco, um pé de cada vez. Os alvos são interpolados
+    por uma cúbica monótona, o IK é resolvido em todos os quadros, a cabeça e o tronco chegam um
+    pouco depois das mãos e há uma respiração por cima. O bake avisa quando a mão não alcança o
+    alvo de uma pose (`AVISO: ... a mão fica a até N mm do alvo`): era o que deixava pneus e
+    ferramentas "flutuando". No jogo: interpolação cúbica entre as chaves, respiração e balanço
+    enquanto esperam (só a até 55 m da câmera) e as cabeças acompanhando o carro que vem
+    chegando. A importação de `pit_crew.glb` tem a redução de chaves desligada
+    (`optimizer/enabled=false`).
+  - **Troca dos pneus**: em cada roda o pistoleiro fica em ângulo (55°), do lado de trás e a 1,15 m da porca, com a parafusadeira de haste longa (ao recuar joga o corpo para trás e a haste sai do caminho do pneu; o som dela, `assets/audio/car/wheel_gun.wav`, feito por `tools/generate_pit_sounds.py`, toca ao soltar e ao apertar a porca: um silvo agudo que dispara de ~900 Hz a ~2,7 kHz, rasgado por 66 marteladas por segundo e cortado de uma vez, em 0,3 s); quem tira o
+    pneu fica agachado de frente para a roda, com as palmas na banda do pneu (uma de cada lado, a
+    0,36 m do centro), puxa-o para fora do cubo, levanta e sai pelo outro lado; quem põe espera
+    1,25 m atrás com o pneu novo, entra pela vaga que abriu, alinha, encaixa, segura enquanto a
+    pistola aperta e recua. O pneu carregado fica sempre entre as palmas de quem segura (centro
+    no meio delas, de frente para a pessoa) e, ao sair do cubo e ao entrar nele, parte e chega
+    exatamente na roda do carro (o novo só vai das mãos para o cubo depois de as mãos chegarem lá, em 0,08 s); a roda do carro some e volta nesses dois
+    instantes (os nós da roda do carro são buscados na hora: o conserto e a troca de peças os
+    recriam, e com a referência guardada a roda não sumia e o jogo travava na parada seguinte a
+    um conserto). Depois da saída o pneu velho é posto no chão, onde fica até a parada seguinte.
+  - **Macacos**: andam com quem opera (a travessa do cabo passa pelas duas palmas), entram
+    debaixo do bico e da traseira (quem opera fica a 0,7 e 0,6 m do carro; o de trás espera de
+    lado e entra em 0,45 s) e levantam a carroceria 4,5 cm antes de os pneus saírem, até o
+    serviço acabar.
+  - **Ninguém em cima de ninguém**: `tests/capture_pit_crew.gd` mede, a cada quadro do ciclo
+    inteiro, a menor distância no chão entre o tronco (quadril, cabeça) de cada par da equipe e
+    entre os pés, e lista os pares com tronco a menos de 0,45 m. Os lugares (pistoleiro afastado,
+    placa vindo de lado e de trás, estabilizadores em z = -0,4, reservas e ajustadores da asa
+    mais à frente) e os caminhos de saída foram acertados por essa medição.
+  - **Estabilizadores**: as palmas ficam em cima da carroceria. A equipe mede a lateral do carro
+    pelas malhas das peças (sidepods, chassi, capô, assoalho; guardado por combinação de peças),
+    para a 0,5 m da borda e um `TwoBoneIK3D` leva os pulsos a alvos presos ao carro (7 cm para
+    dentro da borda, na altura da superfície) enquanto seguram; as mãos sobem com o carro nos
+    macacos.
+  - **Chão**: a equipe fica em pé na altura do piso do box (não na do carro) e a montagem das
+    animações avisa quando joelho, tornozelo, pé, pulso ou mão passam para baixo do chão
+    (`AVISO: ... fica N mm abaixo do chão`); o pistoleiro foi reposado por esse aviso.
+  - **Ritmo**: as chaves das animações são gravadas a 30 quadros por segundo e o Blender exportava
+    a cena nos 24 de fábrica: tudo tocava 25% mais devagar que o planejado e o pneu novo só
+    chegava ao cubo 0,4 s depois de o jogo passá-lo para o carro (parecia sumir). A exportação
+    agora usa os mesmos 30; a sonda mede as mãos a 2 mm do cubo no instante da troca. As figuras planas
+    antigas dos mecânicos nas garagens saíram. Sem janela (servidor, testes) não há equipe.
 - **Penalidades** (iguais para todos; as do jogador aparecem num banner grande na lateral):
   limites de pista (todas as rodas fora do asfalto/zebra: 3 avisos, depois +5 s por infração),
   cortar a pista e ganhar vantagem (+5 s), colisão causada — quem bate por trás e mais rápido —
@@ -518,6 +678,24 @@ e a meta de longo prazo). Catálogo e regras em `scripts/economy/shop_catalog.gd
   perolada (borda iridescente + verniz), acetinada, fosca ou cromada; rodas polidas, cromadas,
   acetinadas ou foscas (`CarLivery.apply_paint_finish`, shader `car_rim` com reflexo e rugosidade
   por acabamento; na pintura, `CarLivery.PAINT_FINISH_PARAMS` → parâmetros do shader `car_paint`).
+- **Piloto** (aba PILOTO da garagem, `scripts/economy/pilot_panel.gd`): a tela de personalização
+  do piloto. Ele aparece em pé ao lado do carro (`MainMenu.show_pilot`, com a câmera nele) e cada
+  clique equipa na hora. Três seções:
+  - *Piloto*: quem pilota (Piloto ou Pilota, os dois modelos);
+  - *Capacete*: **formato** (Liso, Orelhas de gatinho, Orelhas de coelho, Chifres, Viking,
+    Gladiador, Moicano, Unicórnio, Auréola, Coroa), **desenho** (Clássico, Faixa central, Metades,
+    Chamas, Estrelas, Quadriculado, Anéis, Raio, Gomos) e **cor**;
+  - *Macacão*: **desenho** (Clássico, Faixas, Bicolor, Flechas, Chamas, Estrelas, Camuflagem,
+    Quadriculado, Raio, Furtivo) e **cor**. O desenho troca só a pintura da roupa.
+  Tudo vem com o jogo (`CarPartCatalog.LOOK_SLOTS`, slots gratuitos fora da loja e das roletas) e
+  viaja com as peças do carro (`CarConfig.parts`, perfil e rede; um servidor antigo descarta os
+  slots que não conhece, então os outros jogadores só veem depois de o servidor ser atualizado).
+  Os **desenhos** são máscaras RGB em `assets/driver/designs/` (`tools/generate_driver_skin.py`:
+  vermelho = a cor do capacete ou do macacão, verde = cor 2 do carro, azul = cor 3; o shader
+  `driver_skin` troca pelas cores). Os **formatos** são enfeites montados em código e presos ao
+  osso da cabeça (`scripts/car/driver_look.gd`), no piloto sentado (somem na câmera do piloto,
+  junto com o capacete) e no piloto em pé. As miniaturas dos desenhos são o pedaço do atlas já
+  nas cores do jogador. `tests/capture_pilot_look.gd` fotografa todos e confere enfeites e máscaras.
 - **Estúdio** (garagem e Tab na corrida): coluna de abas só com ícones (pinturas, esquema, cor 1/2/3,
   capacete, macacão, rodas, boost, neon, partículas, decalques, peças; o nome no tooltip) e uma grade de 2
   colunas em que toda opção tem o mesmo tamanho. As abas de cor livre têm o seletor (o carro muda
@@ -679,7 +857,11 @@ Retrô: visual synthwave + monitor CRT + HUD de ficção científica:
   ainda não tenha cruzado a linha (com as mesmas voltas, quem ainda corre está na volta seguinte).
   No resultado, quem levou volta aparece com "+1 volta"; a tabela e as penalidades rolam numa área
   do tamanho da tela, com os botões sempre visíveis.
-- **Bandeira amarela:** entra quando uma batida arranca peças (ou quebra uma roda). Um painel no
+- **Bandeira amarela:** entra só quando uma batida arranca uma peça do carro (o que inclui
+  quebrar uma roda); pancadas que só amassam ou danificam não chamam o safety car. Uma peça só se
+  solta com a resistência zerada **e** uma pancada forte nela (`CarDamage.DETACH_MIN_HIT` = 0,45
+  de severidade × proximidade): toques leves em série deixam a peça danificada no carro. Quando o
+  safety car sai, as peças caídas somem da pista (`CarDamage.clear_debris()`). Um painel no
   topo mostra a instrução da sua situação, com a tecla certa (ou botão, se estiver no controle):
   - quem bateu: "Pressione [K] para voltar aos boxes ou vá sozinho 1:40". O botão (depois do
     popup de confirmação) leva direto ao box para o conserto; dá para ir dirigindo; se não chegar em uma volta (tempo da sua melhor volta,
@@ -773,7 +955,8 @@ Garagem). O item focado ganha um contorno no acento secundário, e as listas rol
 
 - **Bateria** (`F1Car.battery`, barra no HUD): frear recarrega (mais em alta velocidade) até 100%;
   segurar Alt esquerdo gasta a bateria num **boost** do motor elétrico (`boost_force`, ~4,5 s de
-  bateria cheia, +~45 km/h na reta). Parâmetros no grupo "Bateria e boost" do `F1Car`.
+  bateria cheia). A força é de 7350 N: os 4200 N do código nativo mais 75% (`F1Car.BATTERY_FORCE`,
+  aplicada no `_ready` do carro, sem recompilar a DLL; com 4200 N o ganho era de ~45 km/h na reta). Parâmetros no grupo "Bateria e boost" do `F1Car`.
 - **Efeitos** (`scripts/car/car_effects.gd`): durante o boost as rodas brilham na cor
   `CarConfig.boost_color` (escolhida na garagem), acendem luzes, deixam um rastro de luz
   (`TrailRibbon`) e partículas de pó mágico; som próprio no `CarAudio`.
@@ -1031,6 +1214,19 @@ Tudo é aplicado na hora e salvo em `user://settings.cfg`
 - **Tela:** janela / tela cheia / tela cheia exclusiva, resolução da janela, VSync (desligada,
   ligada, adaptativa, mailbox), limite de FPS, escala da interface (automática pela janela, ou
   75–150%), campo de visão da câmera, estilo da interface (Speedoru ou Retrô) e paleta (Retrô).
+- **Estilo visual** (Gráficos › Estilo visual, `scripts/world/render_style.gd`): **Realista**
+  (o padrão) ou **Anime** (sombra chapada, borda de luz e o traço de contorno). O realista troca os
+  shaders da cena na hora, sem arquivos novos: todo `ShaderMaterial` cujo shader usa
+  `diffuse_toon`/`specular_toon` ganha uma variante do mesmo shader com `diffuse_burley` e
+  `specular_schlick_ggx` (compilada uma vez por shader), os `StandardMaterial3D` toon passam para
+  Burley + GGX sem borda de luz e o que era "quase metal" (metallic ≥ 0,5) vira metal de verdade;
+  a pintura lisa ganha verniz, as rodas trocam o reflexo desenhado por metal de verdade (a base
+  clareia para prata conforme o acabamento e leva um verniz espelhado por cima, para refletir o
+  céu e a cena em qualquer cor de roda; a fosca continua fosca), o capacete fica envernizado (`uniform bool realistic` em `car_paint`, `car_rim` e `driver_skin`). O contorno some
+  (a linha do `outline_post` fica com alfa 0) e o ambiente liga reflexos em espaço de tela e o
+  tonemap ACES. Cada material guarda como era (meta "anime") e voltar ao anime devolve tudo; o que
+  entra na cena depois (carros, peças) é trocado ao entrar. Não entra nas predefinições.
+  `tests/capture_style.gd` fotografa a mesma cena nos dois estilos e confere a troca e a volta.
 - **Gráficos:** predefinições Baixo/Médio/Alto/Ultra (mudar qualquer item vira "Personalizado"),
   escala de renderização 3D com upscaler (bilinear, AMD FSR 1.0, FSR 2.2), MSAA, FXAA/SMAA, TAA,
   sombras (atlas de 2048 a 16384 e filtro suave; o sol usa no máximo 8192 — com 16384 a imagem era a
@@ -1113,7 +1309,7 @@ cena: fica no filho `Generated`.
   sobre a reta, como o da TV; seis no total, alguns baixos sobre a Parabolica e Lesmo) e ~56 nuvens 3D fofas levadas pelo vento (`SceneryAnimator`).
 - **Vida** (`track_life.gd`): ~1200 pedestres andando nos corredores atrás das barreiras e
   arquibancadas e no paddock (cada caminho é conferido ponto a ponto para nunca cruzar a pista,
-  os boxes ou as barreiras), mecânicos de macacão e capacete nas cores das equipes em todas as
+  os boxes ou as barreiras), (os mecânicos em figuras planas das garagens saíram: a equipe de box agora é a de `pit_crew.gd`) em todas as
   garagens, e grupinhos parados conversando (`shaders/track/walker.gdshader`:
   billboard com pernas e braços animados, tudo na GPU); 10 bandos de pássaros (alguns em V, alguns
   de gaivotas) dando voltas sobre o parque, baixos e altos (`bird.gdshader`). Os dirigíveis agora são
@@ -2519,6 +2715,8 @@ godot --headless --path . -s res://tests/audio_test.gd      # mixer de som: cama
 godot --path . -s res://tests/record_audio.gd -- <pasta>     # grava o som de uma largada (WAV + rpm em CSV)
 godot --headless --path . -s res://tests/damage_test.gd     # dano: dirigir sem dano, raspada, batidas, destroços, reparo
 godot --headless --path . -s res://tests/signal_repair_test.gd -- --offline  # seta dos retrovisores volta a acender depois do reparo (pit stop, queda na Sky Aerobase)
+godot --path . -s res://tests/capture_pilot_look.gd -- <pasta> --offline  # aparência do piloto: formatos de capacete, desenhos, poses em pé e o piloto sentado com enfeite
+godot --path . -s res://tests/capture_style.gd -- <pasta> [pista] --offline  # estilo visual: a mesma cena em anime, realista e anime de novo (confere a troca dos shaders e a volta)
 godot --headless --path . -s res://tests/podium_test.gd -- --offline  # pódio: as cópias dos três primeiros com as quatro rodas no lugar
 godot --headless --path . -s res://tests/pit_collisions_test.gd -- --offline  # colisões no box: ligadas colidem; desligadas jogador e bot se atravessam nos boxes
 godot --headless --path . -s res://tests/leave_after_podium_test.gd -- --offline  # online: aviso quando os 3 primeiros chegam; sair depois conta como chegada (créditos inteiros)
@@ -2597,6 +2795,9 @@ godot --headless --path . -s res://tests/slipstream_test.gd # vácuo: força no 
 godot --headless --path . -s res://tests/qualifying_test.gd # classificatória: volta anulada, grid pelos tempos, colisão
 godot --headless --path . -s res://tests/qualifying_time_test.gd # classificatória: voltas livres, tempo limite, infração sem efeito
 godot --path . -s res://tests/capture_driver.gd -- <piloto.glb> <pasta>  # prévia de um modelo de piloto no carro (sem trocar o asset)
+godot --path . -s res://tests/capture_pit_crew.gd -- <pasta> --offline  # equipe de pit stop: esperando no box, trabalho, placa, caminho aberto, volta à posição, segunda parada depois de um conserto e a troca de um pneu quadro a quadro
+godot --headless --path . -s res://tests/damage_rules_test.gd -- --offline  # toques leves não arrancam peça nem chamam o safety car; batida forte arranca e chama; peças somem quando ele sai; força da bateria
+godot --headless --path . -s res://tests/pad_context_test.gd -- --offline  # Touchpad do controle: nada com o carro inteiro, direto ao box com o carro quebrado, quadro de votação
 godot --path . -s res://tests/capture_quali_vote.gd -- <pasta>  # menu com as opções da classificatória, relógio dela e faixa da votação
 godot --headless --path . -s res://tests/give_back_test.gd  # devolver a posição: resolvido deixando passar, +5 s se não
 godot --headless --path . -s res://tests/yellow_pass_test.gd # sob amarela: jogador passa (aviso, +10 s sem devolver) e é passado (aviso)

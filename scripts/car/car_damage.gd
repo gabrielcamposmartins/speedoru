@@ -65,6 +65,18 @@ var detached := {}
 
 ## Destroços soltos, de todas as corridas (sem tipo: pode conter os já liberados).
 static var _debris: Array = []
+## Força mínima da pancada na peça (severidade × proximidade) para ela se soltar. Uma peça com a
+## resistência zerada por toques leves fica no carro (danificada) até levar uma pancada dessas;
+## uma batida muito forte zera a resistência e passa do limite de uma vez.
+const DETACH_MIN_HIT := 0.45
+
+
+## Tira da pista as peças caídas (quando o safety car sai).
+static func clear_debris() -> void:
+	for n: Variant in _debris:
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	_debris.clear()
 
 var _pieces := {}  # nome -> Piece
 var _sparks: GPUParticles3D
@@ -316,7 +328,7 @@ func _hit(local: Vector3, dir: Vector3, severity: float, world_pos: Vector3, nor
 			continue
 		health[piece_name] = maxf(float(health[piece_name]) - dmg, 0.0)
 		part_damaged.emit(piece_name, health[piece_name])
-		if health[piece_name] <= 0.0 and p.detachable:
+		if health[piece_name] <= 0.0 and p.detachable and severity * w >= DETACH_MIN_HIT:
 			_detach(piece_name, dir * -1.0, severity)
 			any_detached = true
 	if remote:

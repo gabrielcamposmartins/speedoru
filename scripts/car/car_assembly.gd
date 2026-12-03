@@ -32,6 +32,10 @@ var _nodes := {}        # slot -> Node3D (peças da carroceria)
 var _wheel_nodes := {}  # "slot:NomeDaRoda" -> Node3D
 
 
+## O piloto que recebeu o enfeite do capacete (sem tipo: pode já ter sido liberado).
+var _look_driver: Variant = null
+
+
 func sync(config: CarConfig, wheels: Array) -> void:
 	if config == null:
 		return
@@ -51,6 +55,12 @@ func sync(config: CarConfig, wheels: Array) -> void:
 			_replace_wheel_part(slot, variant, wheel)
 		_built[slot] = variant
 		changed = true
+	# Formato do capacete: o enfeite vai no piloto (refeito quando o piloto ou o formato mudam)
+	var look := "%s/%s" % [config.get_part("driver"), config.get_part("helmet_shape")]
+	if _built.get("helmet_shape", "") != look or (changed and not is_instance_valid(_look_driver)):
+		_look_driver = _nodes.get("driver")
+		CarLivery.DRIVER_LOOK.apply(_look_driver, config, livery.materials, HEAD_LAYER)
+		_built["helmet_shape"] = look
 	_sync_decals(config)
 	if changed:
 		parts_rebuilt.emit()
@@ -113,8 +123,9 @@ func _replace_part(slot: String, variant: String) -> void:
 		node.name = slot
 		add_child(node)
 		_tag_car_layer(node)
-		for head in node.find_children("DriverHelmet*", "VisualInstance3D", true, false):
-			(head as VisualInstance3D).layers = HEAD_LAYER
+		for pattern in ["DriverHelmet*", "DriverHead*"]:
+			for head in node.find_children(pattern, "VisualInstance3D", true, false):
+				(head as VisualInstance3D).layers = HEAD_LAYER
 		_tag_interior(slot, node)
 		_tune_render(slot, node)
 		_nodes[slot] = node

@@ -44,6 +44,9 @@ func _run() -> void:
 	_check(parts_ok, "toda peça de desempenho existe no catálogo do carro")
 	var all_variants := true
 	for slot in CarPartCatalog.all_slots():
+		# (slots gratuitos, como o piloto: todas as variantes já são do jogador)
+		if slot in CarPartCatalog.FREE_SLOTS:
+			continue
 		for v in CarPartCatalog.variants(slot):
 			if v == CarPartCatalog.default_variant(slot):
 				continue
@@ -55,6 +58,9 @@ func _run() -> void:
 				all_variants = false
 				print("    variante sem roleta: ", slot, "/", v)
 	_check(all_variants, "toda variante não padrão cai em alguma roleta")
+	var profile_free := profile.owned_variants("driver")
+	_check("racer_guy" in profile_free and "racer_girl" in profile_free and CarPartCatalog.default_variant("driver") == "racer_guy",
+		"piloto e pilota liberados sem loja (racer_guy é o padrão)")
 	var only_parts_decals := true
 	for id in ShopCatalog.ITEMS:
 		var shop_types := ["part", "decal", "boost", "neon", "trail"]

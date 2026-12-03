@@ -7,6 +7,9 @@ render_mode diffuse_toon, specular_toon;
 uniform vec4 base_color : source_color = vec4(0.1, 0.1, 0.13, 1.0);
 uniform vec4 sky_color : source_color = vec4(0.78, 0.88, 1.0, 1.0);
 uniform vec4 ground_color : source_color = vec4(0.16, 0.2, 0.14, 1.0);
+// Estilo realista: sai o reflexo desenhado (céu, chão e faixa de brilho) e entra metal de
+// verdade, que reflete o céu e a cena.
+uniform bool realistic = false;
 uniform float reflectivity : hint_range(0.0, 1.0) = 0.55;
 // Acabamento (CarLivery.apply_rim_finish)
 uniform float metal : hint_range(0.0, 1.0) = 0.4;
@@ -29,9 +32,24 @@ void fragment() {
 	ALBEDO = base_color.rgb * (1.0 - reflectivity * 0.5);
 	EMISSION = refl * reflectivity * 0.55 + glow_color.rgb * glow * 2.5;
 	METALLIC = metal;
+	if (realistic) {
+		// Metal de verdade. Um metal reflete na cor dele, e uma roda escura quase não refletiria:
+		// a base clareia para prata conforme o acabamento e leva por cima um verniz espelhado, que
+		// reflete o céu e a cena em qualquer cor de roda. Polida e cromada ficam quase espelho;
+		// a fosca (refletividade perto de zero) continua fosca.
+		ALBEDO = mix(base_color.rgb, vec3(0.95), reflectivity * 0.85);
+		EMISSION = glow_color.rgb * glow * 2.5;
+		METALLIC = mix(0.5, 1.0, smoothstep(0.0, 0.3, reflectivity));
+		ROUGHNESS = clamp(rough * 0.35, 0.03, 0.96);
+		SPECULAR = 1.0;
+		CLEARCOAT = smoothstep(0.0, 0.5, reflectivity);
+		CLEARCOAT_ROUGHNESS = clamp(rough * 0.25, 0.0, 0.5);
+	}
 	// Sempre com o contorno anime (nunca 0 nem 1, veja outline_post.gdshader)
-	ROUGHNESS = clamp(rough, 0.04, 0.96);
-	SPECULAR = 0.8;
-	RIM = 0.4;
+	if (!realistic) {
+		ROUGHNESS = clamp(rough, 0.04, 0.96);
+		SPECULAR = 0.8;
+	}
+	RIM = realistic ? 0.0 : 0.4;
 	RIM_TINT = 0.8;
 }

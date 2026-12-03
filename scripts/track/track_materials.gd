@@ -77,7 +77,7 @@ static func surface(kind: String) -> Material:
 	var smooth := metal
 	var gloss := candy and not metal
 	var hex := marble and not metal and kind == "asphalt"
-	var wet := (shine if SHINE.has(shine) else "circuit") if kind == "asphalt" and not gloss and not hex else ""
+	var wet := (shine if SHINE.has(shine) else "circuit") if kind in ["asphalt", "concrete"] and not gloss and not hex else ""
 	return _cached("surface_%s_%s_%s_%s_%s" % [kind, smooth, gloss, hex, wet], func() -> Material:
 		var mat := ShaderMaterial.new()
 		var shader := "res://shaders/track/track_surface_smooth.gdshader" if smooth else "res://shaders/track/track_surface.gdshader"
@@ -113,6 +113,12 @@ static func surface(kind: String) -> Material:
 				mat.set_shader_parameter("grain_strength", 0.03)
 				mat.set_shader_parameter("patch_strength", 0.0)
 				mat.render_priority = 1
+			"concrete":
+				# Cimento polido da área de trabalho dos boxes: liso, com um brilho acetinado
+				mat.set_shader_parameter("grain_strength", 0.035)
+				mat.set_shader_parameter("patch_strength", 0.05)
+				mat.set_shader_parameter("day_roughness", 0.26)
+				mat.set_shader_parameter("day_specular", 0.55)
 		return mat)
 
 

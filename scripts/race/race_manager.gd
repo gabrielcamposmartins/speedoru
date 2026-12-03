@@ -88,7 +88,7 @@ var hud: RaceModeHud
 
 var _profiles := {}
 var _grid_positions := {}
-var _crew: MultiMeshInstance3D
+const PIT_CREW := preload("res://scripts/race/pit_crew.gd")
 var _crew_cars := {}
 var _box_marker: MeshInstance3D
 var _loading_base := -1.0
@@ -520,6 +520,8 @@ func _spawn_bot(index: int, driver: Array, level: int) -> F1Car:
 	cfg.paint_scheme = (index / 2 * 5 + 2) % CarConfig.PAINT_SCHEMES.size()
 	cfg.helmet_color = Color.from_hsv(randf(), 0.7, 0.95)
 	cfg.suit_color = team
+	# Pilotos e pilotas no grid (pelo número do carro: igual em todos os clientes)
+	cfg.set_part("driver", "racer_girl" if index % 3 == 1 else "racer_guy")
 	cfg.rim_color = Color(0.12, 0.12, 0.15)
 	cfg.car_name = driver[0]
 	cfg.tyre_compound = CarConfig.TyreCompound.MEDIUM if randf() < 0.7 else CarConfig.TyreCompound.SOFT
@@ -577,6 +579,7 @@ func _release_bot(entry: RaceEntry, delay: float) -> void:
 func _physics_process(delta: float) -> void:
 	if state == State.MENU or entries.is_empty():
 		return
+	_update_crews()
 	if net == Net.CLIENT:
 		_client_physics(delta)
 		return
@@ -976,29 +979,62 @@ func _ahead(target_s: float, s: float) -> float:
 	return fposmod(target_s - s + length * 0.5, length) - length * 0.5
 
 
-## Mecânicos (8, com as cores da equipe) em volta do carro durante o pit stop.
+## Equipe de pit stop (scripts/race/pit_crew.gd: 21 pessoas animadas, com o uniforme nas cores do
+## carro) do box de cada carro. show: o carro parou (a equipe começa o trabalho); sem show: foi
+## liberado (a equipe abre caminho e depois volta à posição).
 func _show_crew(e: RaceEntry, show: bool) -> void:
-	if _crew_cars.has(e):
-		(_crew_cars[e] as Node).queue_free()
-		_crew_cars.erase(e)
-	if not show:
+	var crew: Node = _crew_cars.get(e)
+	if not is_instance_valid(crew):
+		if not show or not _crews_enabled() or track == null or not track.layout.has_pit:
+			return
+		crew = _spawn_crew(e, track.get_pit_box_transform(e.garage))
+	if show:
+		crew.call("start", _pit_duration(e))
+	else:
+		crew.call("release")
+
+
+## Quanto vai durar a parada que começou (0 = não se sabe): a equipe acerta o ritmo por ela.
+func _pit_duration(e: RaceEntry) -> float:
+	if e.bot != null:
+		var t := float(e.bot.get("_stop_timer"))
+		if t > 0.5:
+			return t
+	return e.pit_timer if e.pit_timer > 0.5 else 0.0
+
+
+## Sem janela (servidor, testes) não há equipe: é só visual.
+func _crews_enabled() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+
+func _spawn_crew(e: RaceEntry, at: Transform3D) -> Node:
+	var crew := PIT_CREW.new() as Node3D
+	crew.name = "PitCrew"
+	get_parent().add_child(crew)
+	crew.call("setup", e.car, at, _garage_side(at))
+	_crew_cars[e] = crew
+	return crew
+
+
+## De que lado do box ficam as garagens (+1: lado +X do carro parado; -1: o outro). A placa, os
+## reservas e a saída do macaco dianteiro vão para esse lado, longe da pista dos boxes.
+func _garage_side(box: Transform3D) -> float:
+	var pr := track.path.project(box.origin)
+	var beyond := track.path.frame_at(pr.x, pr.y + signf(pr.y) * 4.0, 0.0).origin
+	var side := (box.affine_inverse() * beyond).x
+	return 1.0 if side >= 0.0 else -1.0
+
+
+## As equipes já ficam prontas no box de cada carro desde o começo (uma é montada por passo de
+## física, para não pesar num quadro só): ninguém aparece nem some durante a corrida.
+func _update_crews() -> void:
+	if not _crews_enabled() or track == null or not track.layout.has_pit:
 		return
-	var xf := e.car.global_transform
-	var spots := [Vector3(1.4, 0, 1.8), Vector3(-1.4, 0, 1.8), Vector3(1.4, 0, -1.8), Vector3(-1.4, 0, -1.8),
-		Vector3(0, 0, 3.3), Vector3(1.9, 0, 0.2), Vector3(-1.9, 0, 0.2), Vector3(0, 0, -3.2)]
-	var transforms: Array[Transform3D] = []
-	var data: Array[Color] = []
-	for k in spots.size():
-		var pos: Vector3 = xf * spots[k]
-		pos.y = xf.origin.y - 0.05
-		var face := (xf.origin - pos)
-		face.y = 0.0
-		transforms.append(Transform3D(Basis.looking_at(-face.normalized()), pos))
-		data.append(Color(randf(), -2.0, randf(), randf()))
-	var node := TrackLife.crew_node(transforms, data, e.color)
-	node.name = "PitCrew"
-	get_parent().add_child(node)
-	_crew_cars[e] = node
+	for e in entries:
+		if is_instance_valid(e.car) and not is_instance_valid(_crew_cars.get(e)):
+			_spawn_crew(e, track.get_pit_box_transform(e.garage))
+			return
 
 
 # ---------------------------------------------------------------------------
@@ -1174,6 +1210,18 @@ func vote_hotkey() -> bool:
 		vote("resume", true)
 		return true
 	return false
+
+
+## Votação que o jogador pode responder agora: a aberta ou, com a corrida pausada e sem votação,
+## a de retomar ("" = nenhuma).
+func vote_pending() -> String:
+	if net != Net.CLIENT or state == State.FINISHED:
+		return ""
+	if not vote_state.is_empty() and vote_left() > 0.0:
+		return str(vote_state["kind"])
+	if net_paused and net_resume_at < 0.0:
+		return "resume"
+	return ""
 
 
 ## Votação aberta: segundos que faltam (0 = nenhuma). Conta pelo relógio da pausa quando pausado.

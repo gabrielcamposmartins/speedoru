@@ -84,7 +84,9 @@ func _run() -> void:
 			early = maxf(early, rad_to_deg((-cam.global_basis.z).angle_to(cam_fwd)))
 	var car_turn := rad_to_deg(car.global_basis.z.angle_to(car_fwd))
 	print("    toque no volante: carro virou %.2f°, câmera %.2f° nos primeiros 0,35 s" % [car_turn, early])
-	_check(early < 1.2, "toque curto no volante: a câmera quase não reage na hora (%.2f°)" % early)
+	# (o limite subiu de 1,2° para 1,8° em 2026-12-02: o jogador pediu que a câmera se mexesse
+	# mais para os lados ao virar; o toque curto continua bem abaixo de uma curva de verdade)
+	_check(early < 1.8, "toque curto no volante: a câmera quase não reage na hora (%.2f°)" % early)
 	car.throttle_input = 0.0
 	while car.speed_kmh > 130.0:
 		await physics_frame

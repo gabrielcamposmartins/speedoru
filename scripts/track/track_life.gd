@@ -1,7 +1,7 @@
 class_name TrackLife
 extends RefCounted
 ## Vida em volta da pista: pedestres andando (corredores atrás das barreiras e arquibancadas,
-## paddock) e grupos parados conversando; mecânicos das equipes nas garagens; bandos de pássaros
+## paddock) e grupos parados conversando; bandos de pássaros
 ## sobrevoando o parque. Todo caminho de pedestre é conferido ponto a ponto para nunca cruzar a
 ## pista, a pista dos boxes ou as barreiras.
 ## Pedestres: um MultiMesh animado inteiramente no shader (shaders/track/walker.gdshader).
@@ -17,7 +17,6 @@ static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D, anima
 	var rng := RandomNumberGenerator.new()
 	rng.seed = track.tree_seed + 991
 	_walkers(track, terrain, rng, root)
-	_garage_crews(track, rng, root)
 	_birds(track, terrain, rng, root, animator)
 
 
@@ -133,67 +132,6 @@ static func _clear_path(track: RaceTrack, a: Vector3, b: Vector3) -> bool:
 		if absf(pr.y) < p.half_width(i, side) + track.outer_distance(i, side) + 1.0:
 			return false
 	return true
-
-
-# ---------------------------------------------------------------------------
-# Mecânicos
-# ---------------------------------------------------------------------------
-## Mecânicos (macacão e capacete na cor da equipe) dentro de cada garagem.
-static func _garage_crews(track: RaceTrack, rng: RandomNumberGenerator, root: Node3D) -> void:
-	var lay := track.layout
-	if not lay.has_pit:
-		return
-	var front := RaceTrack.PIT_WALL_STRIP + lay.pit_lane_width
-	var transforms: Array[Transform3D] = []
-	var data: Array[Color] = []
-	var colors: Array[Color] = []
-	for g in lay.garage_count:
-		var xf := PitComplex._module_frame(track, track.garage_s(g), front)
-		var team := lay.team_colors[(g / 2) % lay.team_colors.size()]
-		for k in rng.randi_range(4, 6):
-			var depth := rng.randf_range(3.0, PitComplex.DEPTH - 3.5)
-			var z := rng.randf_range(-0.38, 0.38) * lay.garage_width
-			var pos := xf * Vector3(depth, 0.0, z)
-			var face := xf.basis.x.normalized() * -1.0 if rng.randf() < 0.6 else xf.basis.z.normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
-			face.y = 0.0
-			transforms.append(Transform3D(Basis.looking_at(-face.normalized()), pos))
-			data.append(Color(rng.randf(), -2.0 if rng.randf() < 0.45 else -1.0, rng.randf(), rng.randf()))
-			colors.append(team)
-	var node := _crew_multimesh(transforms, data, colors)
-	node.name = "GarageCrews"
-	root.add_child(node)
-
-
-## Equipe de pit stop (usada pelo RaceManager): todos com a mesma cor.
-static func crew_node(transforms: Array[Transform3D], data: Array[Color], team: Color) -> MultiMeshInstance3D:
-	var colors: Array[Color] = []
-	for k in transforms.size():
-		colors.append(team)
-	return _crew_multimesh(transforms, data, colors)
-
-
-static func _crew_multimesh(transforms: Array[Transform3D], data: Array[Color], colors: Array[Color]) -> MultiMeshInstance3D:
-	var quad := QuadMesh.new()
-	quad.size = WALK_QUAD
-	quad.center_offset = Vector3(0, WALK_QUAD.y * 0.5, 0)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.use_custom_data = true
-	mm.mesh = quad
-	mm.instance_count = transforms.size()
-	for k in transforms.size():
-		mm.set_instance_transform(k, transforms[k])
-		mm.set_instance_custom_data(k, data[k])
-		mm.set_instance_color(k, colors[k])
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/track/walker.gdshader")
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.custom_aabb = AABB(Vector3(-20000, -10, -20000), Vector3(40000, 60, 40000))
-	return mmi
 
 
 # ---------------------------------------------------------------------------

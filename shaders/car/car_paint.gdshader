@@ -28,6 +28,9 @@ uniform int slot = 0;
 uniform int scheme = 0;
 uniform bool plain = false;
 // Acabamento
+// Estilo realista (scripts/world/render_style.gd): sem a borda de luz do anime e com verniz
+// nas pinturas lisas, para a carroceria refletir o céu e a cena.
+uniform bool realistic = false;
 uniform float rough = 0.22;
 uniform float metal = 0.0;
 uniform float spec = 0.6;
@@ -243,9 +246,9 @@ void fragment() {
 		ROUGHNESS = clamp(rough, 0.04, 0.96);
 		METALLIC = metal;
 		SPECULAR = spec;
-		RIM = rim_amount;
+		RIM = realistic ? 0.0 : rim_amount;
 		RIM_TINT = rim_tint_amount;
-		CLEARCOAT = coat;
+		CLEARCOAT = realistic && rough < 0.45 ? max(coat, 0.6) : coat;
 		CLEARCOAT_ROUGHNESS = coat_rough;
 		if (flakes > 0.0) {
 			// Flocos metálicos: normal map projetado nos três planos do carro

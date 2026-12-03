@@ -89,8 +89,59 @@ const SLOTS := {
 	"suspension_front": {"label": "Suspensão dianteira", "variants": {"standard": {"label": "Pushrod"}}},
 	"suspension_rear": {"label": "Suspensão traseira", "variants": {"standard": {"label": "Pullrod"}}},
 	"cockpit": {"label": "Cockpit", "variants": {"standard": {"label": "Padrão"}}},
-	"driver": {"label": "Piloto", "variants": {"standard": {"label": "Padrão"}}},
+	# Os dois modelos têm o mesmo tamanho, esqueleto, peças e UV (blender/build_racers.py)
+	"driver": {"label": "Piloto", "variants": {
+		# palm: do pulso ao centro da pegada, ao longo da mão (m), para o IK do volante
+		"racer_guy": {"label": "Piloto", "palm": 0.083},
+		"racer_girl": {"label": "Pilota", "palm": 0.07},
+	}},
 }
+
+## Aparência do piloto (tela "Piloto" da garagem). Não são peças do carro (não têm .glb: os
+## desenhos são máscaras em assets/driver/designs/ e os formatos de capacete são montados em
+## código, veja scripts/car/driver_look.gd), mas viajam junto com as peças (CarConfig.parts, perfil
+## e rede) e valem como peças para has_variant/get_part/set_part. Ficam fora de all_slots(): não
+## entram na montagem do carro, na loja nem nas roletas.
+const LOOK_SLOTS := {
+	"helmet_shape": {"label": "Formato do capacete", "variants": {
+		"standard": {"label": "Liso"},
+		"cat_ears": {"label": "Orelhas de gatinho"},
+		"bunny_ears": {"label": "Orelhas de coelho"},
+		"horns": {"label": "Chifres"},
+		"viking": {"label": "Viking"},
+		"gladiator": {"label": "Gladiador"},
+		"mohawk": {"label": "Moicano"},
+		"unicorn": {"label": "Unicórnio"},
+		"halo": {"label": "Auréola"},
+		"crown": {"label": "Coroa"},
+	}},
+	"helmet_skin": {"label": "Desenho do capacete", "variants": {
+		"standard": {"label": "Clássico"},
+		"stripe": {"label": "Faixa central"},
+		"halves": {"label": "Metades"},
+		"flames": {"label": "Chamas"},
+		"stars": {"label": "Estrelas"},
+		"checker": {"label": "Quadriculado"},
+		"rings": {"label": "Anéis"},
+		"lightning": {"label": "Raio"},
+		"rays": {"label": "Gomos"},
+	}},
+	"suit_skin": {"label": "Desenho do macacão", "variants": {
+		"standard": {"label": "Clássico"},
+		"stripes": {"label": "Faixas"},
+		"split": {"label": "Bicolor"},
+		"chevron": {"label": "Flechas"},
+		"flames": {"label": "Chamas"},
+		"stars": {"label": "Estrelas"},
+		"camo": {"label": "Camuflagem"},
+		"checker": {"label": "Quadriculado"},
+		"lightning": {"label": "Raio"},
+		"stealth": {"label": "Furtivo"},
+	}},
+}
+
+## Slots em que todas as variantes já são do jogador (não passam pela loja).
+const FREE_SLOTS := ["driver", "helmet_shape", "helmet_skin", "suit_skin"]
 
 const WHEEL_SLOTS := {
 	"tyre": {"label": "Pneu", "variants": {
@@ -117,9 +168,15 @@ static func is_wheel_slot(slot: String) -> bool:
 	return WHEEL_SLOTS.has(slot)
 
 
+static func look_slots() -> Array:
+	return LOOK_SLOTS.keys()
+
+
 static func slot_info(slot: String) -> Dictionary:
 	if SLOTS.has(slot):
 		return SLOTS[slot]
+	if LOOK_SLOTS.has(slot):
+		return LOOK_SLOTS[slot]
 	return WHEEL_SLOTS.get(slot, {})
 
 

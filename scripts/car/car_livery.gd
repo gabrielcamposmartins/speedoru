@@ -17,6 +17,11 @@ const LIVERY_SLOTS := ["Livery_Primary", "Livery_Secondary", "Livery_Accent"]
 ## Malhas que se mexem em relação ao carro (o esquema "andaria" nelas): sempre a cor do slot.
 const PLAIN_PREFIXES := ["Rim", "Driver", "Steering", "DRSFlap"]
 const PAINT_SHADER := preload("res://shaders/car/car_paint.gdshader")
+## Skin dos pilotos racer-guy e racer-girl (o mesmo atlas nos dois): material "RacerSkin".
+const DRIVER_SKIN_SHADER := preload("res://shaders/car/driver_skin.gdshader")
+const DRIVER_SKIN := preload("res://assets/driver/skin_default.png")
+## Desenhos e formato de capacete escolhidos na tela do piloto.
+const DRIVER_LOOK := preload("res://scripts/car/driver_look.gd")
 
 var materials: Dictionary = {}
 ## Skin pedida pela configuração ("" = sem) e se a textura já está nos materiais.
@@ -42,8 +47,13 @@ func _init() -> void:
 		"Rim": _rim(Color("1b1c22")),
 		"Metal": _toon(Color("b8bcc6"), 0.2, 0.8),
 		"Helmet": _toon(Color("ffd21f"), 0.18),
-		"Visor": _toon(Color("141a33"), 0.08, 0.5, 0.5),
+		"Visor": _toon(Color("141a33"), 0.0, 0.5, 0.5),
 		"Suit": _toon(Color("d81e2c"), 0.6),
+		"RacerSkin": _driver_skin(),
+		# Enfeites do formato de capacete: cor do capacete, cor 3 do carro e marfim (chifres)
+		"HelmetOrnament": _ornament(Color("ffd21f")),
+		"HelmetOrnament2": _ornament(Color("12a4e8")),
+		"HelmetOrnamentBone": _ornament(Color("efe6d0")),
 		"Light_Red": _emissive(Color("ff2a2a"), 4.0),
 		"Mirror": _toon(Color("a9c4dc"), 0.05, 0.8),
 		"Screen": _emissive(Color("35f0d6"), 2.0),
@@ -66,6 +76,17 @@ func update_from_config(config: CarConfig) -> void:
 	_set_color("Rim", config.rim_color)
 	_set_color("Helmet", config.helmet_color)
 	_set_color("Suit", config.suit_color)
+	var racer: ShaderMaterial = materials["RacerSkin"]
+	racer.set_shader_parameter("helmet_color", config.helmet_color)
+	racer.set_shader_parameter("suit_color", config.suit_color)
+	racer.set_shader_parameter("design_secondary", config.secondary_color)
+	racer.set_shader_parameter("design_accent", config.accent_color)
+	for kind: String in ["helmet", "suit"]:
+		var tex: Texture2D = DRIVER_LOOK.design_texture(kind, config.get_part(kind + "_skin"))
+		racer.set_shader_parameter(kind + "_design", tex != null)
+		racer.set_shader_parameter(kind + "_design_tex", tex)
+	_set_color("HelmetOrnament", config.helmet_color)
+	_set_color("HelmetOrnament2", config.accent_color)
 	_set_color("Tire_Stripe", config.compound_color())
 	apply_rim_finish(materials["Rim"], config.rim_finish)
 
@@ -164,6 +185,20 @@ static func _paint(slot: int, plain: bool) -> ShaderMaterial:
 	mat.set_shader_parameter("skin_box_max", CarSkin.BOX_MAX)
 	mat.set_shader_parameter("skin_depth_eps", CarSkin.DEPTH_EPS)
 	apply_paint_finish(mat, 0)
+	return mat
+
+
+## Enfeite do capacete: fosco como o piloto (ROUGHNESS 1 = sem contorno), visto dos dois lados.
+static func _ornament(color: Color) -> StandardMaterial3D:
+	var mat := _toon(color, 1.0, 0.0, 0.3)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
+static func _driver_skin() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = DRIVER_SKIN_SHADER
+	mat.set_shader_parameter("skin_tex", DRIVER_SKIN)
 	return mat
 
 

@@ -25,8 +25,11 @@ extends Node
 ## Centro das manoplas no espaço do nó do volante (frente do volante = -Z, para o piloto).
 @export var left_grip := Vector3(0.128, -0.01, -0.012)
 @export var right_grip := Vector3(-0.128, -0.01, -0.012)
-## Distância do pulso (início do osso da mão) ao centro da palma, ao longo do osso da mão (+Y).
-@export var palm_distance := 0.05
+## Centro da pegada (onde a manopla passa dentro do punho fechado) a partir do pulso (início do
+## osso da mão): ao longo do osso da mão (+Y) e para o lado da palma (+X do osso na mão esquerda,
+## -X na direita). Os mesmos valores de blender/build_racers.py (HAND_PALM_OFFSET / _DEPTH).
+@export var palm_distance := 0.07
+@export var palm_depth := 0.028
 ## Distância do polo do cotovelo, a partir do cotovelo de repouso.
 @export var pole_distance := 0.4
 ## O punho acompanha a rotação do volante (CopyTransformModifier3D).
@@ -106,6 +109,9 @@ func _setup() -> void:
 		push_warning("DriverRig: o modelo do piloto não tem Skeleton3D.")
 		return
 	var skeleton := skeletons[0] as Skeleton3D
+	# Cada piloto tem a pegada num ponto da mão (CarPartCatalog: "palm")
+	var variant := car.config.get_part("driver") if car.config else ""
+	var grip_distance := float(CarPartCatalog.SLOTS["driver"]["variants"].get(variant, {}).get("palm", palm_distance))
 	var arms := [
 		[left_upper_arm, left_lower_arm, left_hand, left_grip, "L"],
 		[right_upper_arm, right_lower_arm, right_hand, right_grip, "R"],
@@ -147,7 +153,8 @@ func _setup() -> void:
 		if snap_to_grips:
 			# Ossos vindos do Blender/glTF apontam para +Y local.
 			var hand_axis := hand_rest.basis.y.normalized()
-			var palm_local: Vector3 = target_local.origin + to_wheel.basis * (hand_axis * palm_distance)
+			var palm_side := hand_rest.basis.x.normalized() * (1.0 if i == 0 else -1.0)
+			var palm_local: Vector3 = target_local.origin + to_wheel.basis * (hand_axis * grip_distance + palm_side * palm_depth)
 			target_local.origin += arm[3] - palm_local
 		var target := Node3D.new()
 		target.name = "GripTarget" + arm[4]

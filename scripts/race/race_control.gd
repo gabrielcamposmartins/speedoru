@@ -68,6 +68,8 @@ func _watch(e: RaceEntry) -> void:
 		damage.part_detached.connect(_on_part_detached.bind(e))
 
 
+## O safety car só é chamado por aqui: quando uma batida arranca uma peça do carro (pancadas que
+## só amassam ou danificam não chamam).
 func _on_part_detached(_piece: String, e: RaceEntry) -> void:
 	report_crash(e)
 
@@ -110,6 +112,8 @@ func _start_yellow() -> void:
 
 func _end_yellow() -> void:
 	yellow = false
+	# As peças que caíram dos carros somem da pista
+	CarDamage.clear_debris()
 	if safety_car:
 		safety_car.queue_free()
 		safety_car = null
@@ -385,6 +389,8 @@ func apply_mirror(d: Dictionary, roster: Array[RaceEntry]) -> void:
 		safety_car.queue_free()
 		safety_car = null
 	if yellow != was:
+		if not yellow:
+			CarDamage.clear_debris()
 		flag_changed.emit(yellow)
 
 

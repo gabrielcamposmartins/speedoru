@@ -82,6 +82,7 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	var sea := track.layout.undersea
 	var clouds := track.layout.clouds
 	var leds := MeshBuilder.new()
+	var concrete := MeshBuilder.new()
 	var asphalt := SKY_ASPHALT if track.layout.sky else (SEA_ASPHALT if sea else ASPHALT)
 	var pit_asphalt := SKY_PIT_ASPHALT if track.layout.sky else (SEA_PIT_ASPHALT if sea else PIT_ASPHALT)
 	_kerb_colors = [SEA_KERB, KERB_WHITE] if sea else [KERB_RED, KERB_WHITE]
@@ -149,11 +150,24 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 			var side := track.layout.pit_side
 			var e_i := p.half_width(i, side)
 			var e_j := p.half_width(j, side)
-			_strip(road, p, i, j, side * e_i, side * e_j, side * (e_i + track.pit_width[i]), side * (e_j + track.pit_width[j]),
-				ROAD_Y, pit_asphalt)
+			if _pit_concrete(track, i) and _pit_concrete(track, j):
+				# Em frente às garagens a área de trabalho é de cimento: ele entra NO LUGAR do
+				# asfalto, na mesma superfície (uma malha de cimento por cima do asfalto, na
+				# mesma altura, brigava com ele por profundidade e aparecia em retalhos)
+				var lane := track.layout.pit_lane_width
+				var inner := RaceTrack.PIT_WALL_STRIP + lane * 0.45 + 0.08
+				var outer := RaceTrack.PIT_WALL_STRIP + lane - 0.1
+				_strip(road, p, i, j, side * e_i, side * e_j, side * (e_i + inner), side * (e_j + inner), ROAD_Y, pit_asphalt)
+				_concrete_strip(concrete, p, i, j, side * (e_i + inner), side * (e_j + inner), side * (e_i + outer),
+					side * (e_j + outer), j % 2 == 0)
+				_strip(road, p, i, j, side * (e_i + outer), side * (e_j + outer), side * (e_i + track.pit_width[i]),
+					side * (e_j + track.pit_width[j]), ROAD_Y, pit_asphalt)
+			else:
+				_strip(road, p, i, j, side * e_i, side * e_j, side * (e_i + track.pit_width[i]),
+					side * (e_j + track.pit_width[j]), ROAD_Y, pit_asphalt)
 
 	_paint_start(track, paint)
-	_paint_pit(track, paint)
+	_paint_pit(track, paint, not concrete.is_empty())
 	var stars := MeshBuilder.new()
 	if sea:
 		parent.set_meta("chevrons", _paint_chevrons(track, leds))
@@ -183,6 +197,9 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 		led_mi.mesh = leds.commit(null, SkyDeck.glow(0.45, 1.5, 3.2))
 		led_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(led_mi)
+	# Área de trabalho dos boxes: cimento polido (piso de verdade, com colisão; a pista dos boxes
+	# continua de asfalto)
+	_add_surface(parent, "PitConcrete", concrete, TrackMaterials.surface("concrete"), TrackSurface.Type.ASPHALT)
 	var mi := MeshInstance3D.new()
 	mi.name = "Paint"
 	mi.mesh = paint.commit(null, TrackMaterials.surface("paint"))
@@ -242,6 +259,42 @@ static func _add_surface(parent: Node3D, node_name: String, mb: MeshBuilder, mat
 
 ## Torção máxima (m) de cada pedaço de faixa: acima disso a faixa é dividida na largura.
 const MAX_TWIST := 0.0007
+
+
+## O piso de cimento dos boxes vai da linha tracejada até as garagens, ao longo do prédio.
+static func _pit_concrete(track: RaceTrack, idx: int) -> bool:
+	if not track.layout.has_pit:
+		return false
+	var p := track.path
+	if track.pit_width[idx] < (RaceTrack.PIT_WALL_STRIP + track.layout.pit_lane_width) * 0.98:
+		return false
+	var ds := fposmod(p.s_at(idx) - track.layout.garage_center_s + p.length * 0.5, p.length) - p.length * 0.5
+	return absf(ds) < track.layout.pit_building_length * 0.5 + 2.0
+
+
+## Placa de cimento entre i e j (como _strip, na altura do asfalto); com `joint`, os últimos
+## 3,5 cm antes de j são a junta entre as placas (na própria malha: nada por cima do piso).
+static func _concrete_strip(mb: MeshBuilder, p: TrackPath, i: int, j: int, a_i: float, a_j: float, b_i: float,
+		b_j: float, joint: bool) -> void:
+	var up := Vector3.UP * ROAD_Y
+	var a0 := p.points[i] + p.lefts[i] * a_i + up
+	var b0 := p.points[i] + p.lefts[i] * b_i + up
+	var b1 := p.points[j] + p.lefts[j] * b_j + up
+	var a1 := p.points[j] + p.lefts[j] * a_j + up
+	var normal := (b0 - a0).cross(b1 - a0)
+	var twist := absf((a1 - a0).dot(normal.normalized())) if normal.length_squared() > 1e-8 else 0.0
+	var pieces := clampi(ceili(twist / MAX_TWIST), 1, 12)
+	var k := 1.0 - clampf(0.035 / maxf(a0.distance_to(a1), 0.1), 0.0, 0.5) if joint else 1.0
+	for n in pieces:
+		var t0 := float(n) / pieces
+		var t1 := float(n + 1) / pieces
+		var p0 := a0.lerp(b0, t0)
+		var p1 := a0.lerp(b0, t1)
+		var q0 := a1.lerp(b1, t0)
+		var q1 := a1.lerp(b1, t1)
+		mb.quad(p0, p1, p1.lerp(q1, k), p0.lerp(q0, k), CONCRETE)
+		if joint:
+			mb.quad(p0.lerp(q0, k), p1.lerp(q1, k), q1, q0, CONCRETE_JOINT)
 
 
 ## Faixa entre dois deslocamentos laterais (com sinal) de i até j. Numa curva fechada com subida
@@ -508,8 +561,16 @@ static func _paint_start(track: RaceTrack, mb: MeshBuilder) -> void:
 		paint_rect(mb, p, s - 0.6, pr.y - 1.0, 1.2, 0.2, LINE)
 
 
-## Faixas da pista dos boxes, linhas de limite de velocidade e vagas de cada equipe.
-static func _paint_pit(track: RaceTrack, mb: MeshBuilder) -> void:
+## Cimento dos boxes e as juntas dele.
+const CONCRETE := Color(0.54, 0.54, 0.525)
+const CONCRETE_JOINT := Color(0.39, 0.39, 0.38)
+
+
+## Faixas da pista dos boxes, linhas de limite de velocidade e a marca da vaga de cada box. Com o
+## piso de cimento (`concrete`; como na F1 de verdade, o chão da área de trabalho dos boxes é de
+## cimento polido, não pintado na cor da equipe, e a pista dos boxes continua de asfalto), a vaga é
+## só um contorno branco.
+static func _paint_pit(track: RaceTrack, mb: MeshBuilder, concrete := false) -> void:
 	if not track.layout.has_pit:
 		return
 	var p := track.path
@@ -538,5 +599,11 @@ static func _paint_pit(track: RaceTrack, mb: MeshBuilder) -> void:
 		var idx := p.index_at(s)
 		var color := track.layout.team_colors[(g / 2) % track.layout.team_colors.size()]
 		var lat := track.pit_lateral(idx, RaceTrack.PIT_WALL_STRIP + lane * 0.72)
-		paint_rect(mb, p, s, lat, 6.4, 3.4, LINE)
-		paint_rect(mb, p, s, lat, 6.0, 3.0, color.darkened(0.15), PAINT_Y + 0.001)
+		if not concrete:
+			paint_rect(mb, p, s, lat, 6.4, 3.4, LINE)
+			paint_rect(mb, p, s, lat, 6.0, 3.0, color.darkened(0.15), PAINT_Y + 0.001)
+			continue
+		# Marca da vaga: só o contorno branco no cimento (sem pintar o chão na cor da equipe)
+		for end: float in [-1.0, 1.0]:
+			paint_rect(mb, p, s + end * 3.14, lat, 0.12, 3.4, LINE)
+			paint_rect(mb, p, s, lat + end * 1.64, 6.4, 0.12, LINE)

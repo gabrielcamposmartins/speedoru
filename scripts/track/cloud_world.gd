@@ -66,7 +66,6 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 	_sparkles(track, root, rng)
 	_hot_air_balloons(track, root, animator, rng, center, radius)
 	TrackLife._birds(track, null, rng, root, animator)
-	TrackLife._garage_crews(track, rng, root)
 	var keeper := _EnvKeeper.new()
 	keeper.name = "EnvKeeper"
 	root.add_child(keeper)

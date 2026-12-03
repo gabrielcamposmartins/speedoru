@@ -19,7 +19,9 @@ extends RefCounted
 ## correria na pista de antes).
 ## 10: pista Rainbow Raceway (um cliente antigo não a conhece).
 ## 11: pista Circuito Vale Real (um cliente antigo não a conhece).
-const VERSION := 11
+## 12: bateria 75% mais forte, peças mais difíceis de soltar, safety car só com peça arrancada e
+## piso de cimento dos boxes (a física e a colisão mudaram: um cliente antigo preveria outro carro).
+const VERSION := 12
 ## O servidor aceita o carro (skins, peças e engenharia) que o jogador traz do aparelho, sem
 ## conferir se a conta tem os itens.
 ## PENDENTE (produção): desligar e validar no servidor que a conta tem as skins e peças.
