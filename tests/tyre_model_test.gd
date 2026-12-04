@@ -131,7 +131,10 @@ func _run() -> void:
 	print("    desgaste: macio %.2f%%, médio %.2f%%, duro %.2f%%, médio em corrida de 3 voltas %.2f%%" % [ws * 100.0, wmed * 100.0, wh * 100.0, w3 * 100.0])
 	_check(wmed > 0.001, "dirigindo os pneus se gastam")
 	_check(ws > wmed * 1.25 and wmed > wh * 1.25, "o macio se gasta mais que o médio, e o médio mais que o duro")
-	_check(w3 > wmed * 2.5 and w3 < wmed * 3.6, "corrida de 3 voltas: desgaste ~3× (%.1f×)" % (w3 / maxf(wmed, 0.00001)))
+	# (na corrida curta o pneu também esquenta 3× mais depressa: com este abuso ele passa da janela
+	# antes e o superaquecido se gasta até HOT_WEAR a mais, por isso o teto acima de 3×)
+	_check(w3 > wmed * 2.5 and w3 < wmed * 3.0 * (1.0 + TYRES.HOT_WEAR),
+		"corrida de 3 voltas: desgaste 3× ou um pouco mais, com o pneu superaquecido (%.1f×)" % (w3 / maxf(wmed, 0.00001)))
 	_check(medium.tire_load[2] > medium.tire_load[0], "com o peso atrás, os traseiros carregam mais")
 	# A aderência de cada roda segue a temperatura
 	var expect: float = TYRES.temp_grip(medium.tire_temp[0], 1)
@@ -141,6 +144,34 @@ func _run() -> void:
 	expect = 0.8 * TYRES.temp_grip(medium.tire_temp[0], 1)
 	_check(absf(medium.wheel_grip[0] - expect) < 0.002, "com a suspensão danificada: dano × temperatura (%.3f)" % medium.wheel_grip[0])
 	medium.wheel_damage_grip[0] = 1.0
+	# Corrida curta: abaixo da janela o pneu esquenta na mesma proporção em que se gasta. Dois médios
+	# com os mesmos comandos e a mesma temperatura de partida, um em corrida longa e outro de 3 voltas
+	var rate1: float = medium.get_node("Tyres").get("warmup_rate")
+	var rate3: float = medium3.get_node("Tyres").get("warmup_rate")
+	_check(is_equal_approx(rate1, 1.0) and is_equal_approx(rate3, 3.0),
+		"ritmo do aquecimento = multiplicador da corrida, o mesmo do desgaste (%.1f e %.1f)" % [rate1, rate3])
+	var keep1 := medium.tire_temp.duplicate()
+	var keep3 := medium3.tire_temp.duplicate()
+	var cold_start := 60.0
+	medium.tire_temp = PackedFloat32Array([cold_start, cold_start, cold_start, cold_start])
+	medium3.tire_temp = PackedFloat32Array([cold_start, cold_start, cold_start, cold_start])
+	await _drive(cars, 1.2, 0.55, 0.0, 0.28)
+	var rise1 := _mean(medium.tire_temp) - cold_start
+	var rise3 := _mean(medium3.tire_temp) - cold_start
+	print("    1,2 s forçando a partir de %d °C: corrida longa +%.1f °C, corrida de 3 voltas +%.1f °C" % [roundi(cold_start), rise1, rise3])
+	_check(rise1 > 0.3 and rise3 > rise1 * 2.5 and rise3 < rise1 * 3.2,
+		"corrida de 3 voltas: abaixo da janela o pneu esquenta ~3× mais depressa (%.1f×)" % (rise3 / maxf(rise1, 0.001)))
+	# Esfriar não muda com a duração da corrida (o pneu não perde o calor do cobertor mais depressa)
+	var hot_start := 100.0
+	medium.tire_temp = PackedFloat32Array([hot_start, hot_start, hot_start, hot_start])
+	medium3.tire_temp = PackedFloat32Array([hot_start, hot_start, hot_start, hot_start])
+	await _drive(cars, 1.5, 0.0, 0.0)
+	var fall1 := hot_start - _mean(medium.tire_temp)
+	var fall3 := hot_start - _mean(medium3.tire_temp)
+	_check(fall1 > 0.2 and absf(fall3 - fall1) < fall1 * 0.15,
+		"e esfria no mesmo ritmo nas duas corridas (−%.1f °C e −%.1f °C em 1,5 s sem acelerar)" % [fall1, fall3])
+	medium.tire_temp = keep1
+	medium3.tire_temp = keep3
 	# Parado esfria
 	await _drive(cars, 6.0, 0.0, 1.0)
 	var before_cool := _mean(medium.tire_temp)

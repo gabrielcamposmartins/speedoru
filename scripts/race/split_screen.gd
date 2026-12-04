@@ -129,6 +129,8 @@ func _on_local_ready() -> void:
 	var cam_b := cam_a.duplicate() as RaceCamera
 	cam_b.name = "RaceCamera"
 	cam_b.target_path = NodePath()
+	# (o segundo jogador tem o seu modo de câmera salvo: a cópia já entra na árvore com o dele)
+	cam_b.player_slot = 1
 	views[1].add_child(cam_b)
 	cam_b.follow(second.car)
 	cam_b.make_current()

@@ -228,11 +228,12 @@ static func _toon(color: Color, roughness := 0.3, metallic := 0.0, rim := 0.35) 
 ## Borracha dos pneus: preta e lustrosa (faixa de brilho toon mais forte e verniz fino por cima,
 ## como pneu novo), com borda de luz para o contorno da banda não sumir no asfalto escuro.
 static func _tire() -> StandardMaterial3D:
-	var mat := _toon(Color("2c2c31"), 0.2, 0.0, 0.45)
-	mat.metallic_specular = 0.9
+	# (2026-12-04: 20% menos reflexo — brilho e verniz × RIM_REFLECT, um pouco mais de rugosidade)
+	var mat := _toon(Color("2c2c31"), 0.25, 0.0, 0.45)
+	mat.metallic_specular = 0.9 * RIM_REFLECT
 	mat.clearcoat_enabled = true
-	mat.clearcoat = 0.55
-	mat.clearcoat_roughness = 0.22
+	mat.clearcoat = 0.55 * RIM_REFLECT
+	mat.clearcoat_roughness = 0.27
 	return mat
 
 
@@ -399,13 +400,18 @@ static func _scheme_color(scheme: int, p: Vector3, cols: Array) -> Color:
 	return (cols[0] as Color).lerp(cols[1], wv.x).lerp(cols[2], wv.y)
 
 
+## Quanto do reflexo das rodas é usado: elas refletiam demais (2026-12-04: 20% a menos no aro, em
+## todos os acabamentos, e no lustro da borracha do pneu).
+const RIM_REFLECT := 0.8
+
+
 ## Acabamento das rodas (shader car_rim): reflexo, brilho e rugosidade.
 static func apply_rim_finish(mat: Material, finish: int) -> void:
 	if not mat is ShaderMaterial:
 		return
 	var presets := [[0.55, 0.4, 0.2, 0.8], [0.95, 0.9, 0.05, 1.2], [0.25, 0.3, 0.5, 0.25], [0.05, 0.0, 0.9, 0.0]]
 	var p: Array = presets[clampi(finish, 0, presets.size() - 1)]
-	mat.set_shader_parameter("reflectivity", p[0])
+	mat.set_shader_parameter("reflectivity", float(p[0]) * RIM_REFLECT)
 	mat.set_shader_parameter("metal", p[1])
 	mat.set_shader_parameter("rough", p[2])
 	mat.set_shader_parameter("streak_strength", p[3])

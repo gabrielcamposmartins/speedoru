@@ -8,7 +8,17 @@ extends RefCounted
 ## o mesmo nome e nível o torneio inteiro). Desempate: mais vitórias, depois o melhor resultado mais
 ## recente.
 ##
+## Cada pista do torneio tem o seu horário, ambiente e clima ("mood": {time_of_day, biome,
+## weather}), escolhidos pelo anfitrião na lista de pistas da sala e conferidos pelo servidor
+## (clean_moods). Mensagem ou sala antiga, sem esses campos, cai no padrão (dia, ambiente da pista,
+## clima padrão).
+##
+## Pneus limitados: veja scripts/net/tyre_stock.gd (o estoque de cada conta fica em state["tyres"]).
+##
 ## Sem class_name: quem usa carrega com preload.
+
+const Weather := preload("res://scripts/race/weather.gd")
+const TyreStock := preload("res://scripts/net/tyre_stock.gd")
 
 const MIN_TRACKS := 2
 const MAX_TRACKS := 8
@@ -37,15 +47,95 @@ static func clean_tracks(list: Variant) -> Array:
 	return out if out.size() >= MIN_TRACKS else []
 
 
+static func _num(v: Variant, default := 0) -> int:
+	return int(v) if (v is int or v is float) else default
+
+
+## Horário, ambiente e clima válidos para uma pista, a partir de um dado recebido (o que faltar ou
+## vier errado usa `fallback`, e sem ele o padrão).
+static func clean_mood(mood: Variant, track_id: String, fallback: Dictionary = {}) -> Dictionary:
+	var d: Dictionary = mood if mood is Dictionary else {}
+	return {
+		"time_of_day": clampi(_num(d.get("time_of_day"), _num(fallback.get("time_of_day"))), 0, DaylightPresets.TIME_NAMES.size() - 1),
+		"biome": clampi(_num(d.get("biome"), _num(fallback.get("biome"))), 0, DaylightPresets.BIOME_NAMES.size() - 1),
+		"weather": Weather.clean(_num(d.get("weather"), _num(fallback.get("weather"))), track_id),
+	}
+
+
+## Um mood por pista de `tracks`, na mesma ordem (o que faltar em `moods` usa `fallback`).
+static func clean_moods(moods: Variant, tracks: Array, fallback: Dictionary = {}) -> Array:
+	var list: Array = moods if moods is Array else []
+	var out := []
+	for k in tracks.size():
+		out.append(clean_mood(list[k] if k < list.size() else null, str(tracks[k]), fallback))
+	return out
+
+
+## A lista de pistas mudou sem os moods junto (cliente antigo, ou pista adicionada/tirada): cada
+## pista que continua leva o seu mood; as novas usam `fallback`.
+static func remap_moods(old_tracks: Array, old_moods: Array, tracks: Array, fallback: Dictionary = {}) -> Array:
+	var taken := {}
+	var out := []
+	for k in tracks.size():
+		var found: Variant = null
+		# De preferência a mesma posição; senão a primeira ocorrência ainda não usada
+		if k < old_tracks.size() and k < old_moods.size() and str(old_tracks[k]) == str(tracks[k]) and not taken.has(k):
+			found = old_moods[k]
+			taken[k] = true
+		else:
+			for j in mini(old_tracks.size(), old_moods.size()):
+				if not taken.has(j) and str(old_tracks[j]) == str(tracks[k]):
+					found = old_moods[j]
+					taken[j] = true
+					break
+		out.append(clean_mood(found, str(tracks[k]), fallback))
+	return out
+
+
+## O mood da corrida `index` (0 = a primeira) de um torneio em andamento.
+static func mood_at(state: Dictionary, index: int) -> Dictionary:
+	var tracks: Array = state["tracks"]
+	var moods: Array = state.get("moods", [])
+	var k := clampi(index, 0, tracks.size() - 1)
+	return clean_mood(moods[k] if k < moods.size() else null, str(tracks[k]))
+
+
+## Chove na corrida `index`? Sorteado uma vez por corrida (state["rain"]) pelo clima da pista: o
+## placar antes da corrida já mostra, e uma corrida recomeçada mantém o mesmo clima.
+static func rain_at(state: Dictionary, index: int, rng: RandomNumberGenerator = null) -> bool:
+	if not state.has("rain"):
+		state["rain"] = []
+	var drawn: Array = state["rain"]
+	var tracks: Array = state["tracks"]
+	while drawn.size() <= index and drawn.size() < tracks.size():
+		var k := drawn.size()
+		drawn.append(Weather.draw(int(mood_at(state, k)["weather"]), str(tracks[k]), rng))
+	return bool(drawn[index]) if index < drawn.size() else false
+
+
+## Estoque de pneus da conta no torneio (criado na primeira vez: um jogo de cada composto por
+## pista que ainda falta correr).
+static func tyres_of(state: Dictionary, key: String) -> Array:
+	if not state.has("tyres"):
+		state["tyres"] = {}
+	var all: Dictionary = state["tyres"]
+	if not all.has(key):
+		all[key] = TyreStock.new_stock((state["tracks"] as Array).size() - int(state["round"]))
+	return all[key]
+
+
 static func points_for(pos: int, scored: bool) -> int:
 	if not scored or pos < 1 or pos > POINTS.size():
 		return 0
 	return int(POINTS[pos - 1])
 
 
-## Estado novo de um torneio: {tracks, round (corridas já disputadas), rows: {chave: linha}}.
-static func new_state(tracks: Array) -> Dictionary:
-	return {"tracks": tracks.duplicate(), "round": 0, "rows": {}, "bots": []}
+## Estado novo de um torneio: {tracks, moods (horário, ambiente e clima de cada pista), round
+## (corridas já disputadas), rows: {chave: linha}, bots, rain (clima sorteado de cada corrida),
+## tyres ({conta: estoque de pneus})}.
+static func new_state(tracks: Array, moods: Array = []) -> Dictionary:
+	return {"tracks": tracks.duplicate(), "moods": clean_moods(moods, tracks), "round": 0, "rows": {}, "bots": [],
+		"rain": [], "tyres": {}}
 
 
 ## Soma uma corrida ao torneio. [param results]: a classificação final, do 1º ao último:

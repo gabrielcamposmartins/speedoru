@@ -22,6 +22,8 @@ func _initialize() -> void:
 	RaceSettings.laps = 3
 	RaceSettings.track = RaceSettings.valid_track(args[0]) if args.size() > 0 else "monza"
 	RaceSettings.skip_menu = true
+	# Tempo seco: sem isto a corrida tem 10% de chance de chuva e o teste muda de uma rodada para outra
+	RaceSettings.force_rain = 0
 	var profile := root.get_node_or_null("Profile") as PlayerProfile
 	if profile:
 		PlayerProfile.save_path = "user://test_recover_profile.cfg"

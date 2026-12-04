@@ -2,7 +2,8 @@ shader_type canvas_item;
 // Retrato do engenheiro visto num monitor antigo (painel do rádio, EngineerRadio): tela curva,
 // linhas de varredura, tremor horizontal por linha, uma faixa clara que rola de cima a baixo,
 // aberração cromática, chuvisco e vinheta. `region` é o pedaço da textura que aparece (o alto do
-// retrato); `level` é o volume da voz agora (a imagem pulsa de leve com a fala).
+// retrato); `level` é o volume da voz agora (a imagem pulsa de leve com a fala). `strength` dosa
+// tudo de uma vez (0 = retrato limpo); o painel usa menos da metade para o rosto ficar nítido.
 
 uniform vec4 region = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float strength : hint_range(0.0, 1.0) = 1.0;
@@ -53,6 +54,6 @@ void fragment() {
 	col *= 1.0 - 0.28 * dot(c, c) * strength;
 	float inside = step(0.0, cu.x) * step(cu.x, 1.0) * step(0.0, cu.y) * step(cu.y, 1.0);
 	col = mix(vec3(0.0), col, inside);
-	col *= 0.965 + 0.035 * sin(TIME * 58.0);
+	col *= 1.0 - 0.035 * strength * (1.0 - sin(TIME * 58.0));
 	COLOR = vec4(col, fade);
 }

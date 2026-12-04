@@ -130,6 +130,12 @@ func _run() -> void:
 	pe.pit_timer = 3.4
 	manager.player_pit_timer = 3.4
 	crew.set("_speed", 3.0 / 3.3)
+	# A placa: quanto mostra a face verde enquanto o carro está parado (só deve virar na liberação)
+	var green_during := [0.0]
+	var sample := func() -> void:
+		if pe.in_pit_stop:
+			green_during[0] = maxf(green_during[0], float(crew.call("sign_green")))
+	process_frame.connect(sample)
 	box = pe.car.global_transform
 	_view(box, Vector3(6.5, 3.2, 5.5))
 	await _wait(0.3)
@@ -146,11 +152,22 @@ func _run() -> void:
 	_view(box, Vector3(3.0, 1.6, 6.6), Vector3(0.0, 0.3, 2.6))
 	await _wait(0.5)
 	await _shot("pit_6_frente_placa.png")
+	# Um instante antes da liberação: a placa ainda na vermelha, baixada na frente do piloto
+	while pe.in_pit_stop and pe.pit_timer > 0.12 and manager.race_time < 300.0:
+		await process_frame
+	await _shot("pit_6b_placa_antes_de_liberar.png")
 	while pe.in_pit_stop and manager.race_time < 300.0:
 		await process_frame
-	# Liberação: todos abrem caminho (o carro do teste não anda; some para a equipe voltar)
+	process_frame.disconnect(sample)
+	# Liberação: a placa vira para a verde e sobe; todos abrem caminho (o carro do teste não anda;
+	# some para a equipe voltar)
+	await _wait(0.3)
+	var green_after := float(crew.call("sign_green"))
+	print("salvo [placa] %s parado, a placa fica na vermelha (verde no máximo %.2f); liberado, vira para a verde (%.2f depois de 0,3 s)" % [
+		"OK" if green_during[0] < 0.01 and green_after > 0.99 else "FALHA", green_during[0], green_after])
+	await _shot("pit_6c_placa_liberado.png")
 	_view(box, Vector3(6.5, 3.2, 5.5))
-	await _wait(0.7)
+	await _wait(0.4)
 	await _shot("pit_7_liberado.png")
 	_view(box, Vector3(0.4, 7.5, 0.3))
 	await _wait(0.4)

@@ -14,7 +14,9 @@ extends Node3D
 ##   0                     pronto, esperando
 ##   0 .. WORK_END         o trabalho (tocado na velocidade que cabe no tempo da parada); o serviço
 ##                         acaba em WORK_DONE e daí até WORK_END quem está na frente do carro (o do
-##                         macaco dianteiro) sai do caminho, antes de o carro ser liberado
+##                         macaco dianteiro) sai do caminho, antes de o carro ser liberado. O da
+##                         placa espera em SIGN_HOLD, com a face vermelha para o piloto, até a
+##                         liberação de verdade (release): só aí a placa vira para a verde e sobe
 ##   WORK_END .. CLEAR_END a liberação: a placa sobe e todos ficam fora do caminho até o carro sair
 ##   CLEAR_END .. RESET_END a volta à posição de pronto
 ##
@@ -57,8 +59,12 @@ const PALM := 0.083
 const PALM_SKIN := 0.028
 ## Do quadril de quem troca o pneu ao plano da roda, agachado junto dela (HUB nas animações).
 const HUB_DIST := 0.58
-## Sem saber quanto dura a parada, o trabalho espera aqui (antes de a placa subir) pela liberação.
+## O trabalho espera aqui (antes de a placa subir) pela liberação: a placa só vira para a verde
+## e sobe quando o carro é liberado de fato (um bot pode esperar a pista dos boxes ficar livre).
 const SIGN_HOLD := WORK_END - 0.36
+## Tempo (s) em que a placa gira da vermelha para a verde na liberação, e de volta ao recolher.
+const SIGN_FLIP := 0.15
+const SIGN_BACK := 0.4
 ## Comprimento da haste da placa, das mãos à placa (m).
 const POLE := 2.4
 ## Quanto o macaco levanta a carroceria (m).
@@ -76,6 +82,8 @@ var _time := 0.0  # tempo na animação
 var _away := 0.0
 var _known := false  # a duração da parada é conhecida (o trabalho acaba junto com ela)
 var _finishing := false  # liberado antes do fim do trabalho: termina depressa, sem saltos
+var _released := false  # o carro foi liberado (release): a placa mostra a verde
+var _green := 0.0  # 0 = face vermelha para o piloto, 1 = verde
 var _dropped: Array[Node3D] = []  # pneus velhos deixados no chão
 var _jacks: Array[Dictionary] = []
 var _sign: Dictionary = {}
@@ -169,11 +177,12 @@ func start(duration := 0.0) -> void:
 	_apply_colors()
 	_snap_from = global_transform
 	_snap = 0.0
-	# (o trabalho acaba um décimo de segundo antes da liberação: o caminho já está aberto e a
-	# placa acabou de subir)
+	# (o trabalho chega à espera da placa um décimo de segundo antes da liberação: o caminho já
+	# está aberto; a placa só vira e sobe quando o carro é liberado)
 	_known = duration > 0.0
 	_finishing = false
-	_speed = clampf(WORK_END / maxf(duration - 0.1, 0.5), 0.6, 1.7) if _known else 1.1
+	_released = false
+	_speed = clampf(SIGN_HOLD / maxf(duration - 0.1, 0.5), 0.6, 1.7) if _known else 1.1
 	phase = Phase.WORK
 	_time = 0.0
 	if is_instance_valid(car.assembly):
@@ -185,6 +194,7 @@ func start(duration := 0.0) -> void:
 func release() -> void:
 	if phase not in [Phase.WORK, Phase.HOLD]:
 		return
+	_released = true
 	_restore_car()
 	for m in _members:
 		if m["clip"] == "tyre_on" and m.has("tyre") and _time >= TYRE_OFF_TIME:
@@ -235,9 +245,16 @@ func _restore_car() -> void:
 	_lifting = false
 
 
+## Quanto a placa mostra a face verde ao piloto (0 = vermelha, 1 = verde) — para os testes.
+func sign_green() -> float:
+	return _green
+
+
 func _enter_ready() -> void:
 	phase = Phase.READY
 	_time = 0.0
+	_released = false
+	_green = 0.0
 	for st in _steady:
 		(st["ik"] as SkeletonModifier3D).influence = 0.0
 	for m in _members:
@@ -269,7 +286,7 @@ func _process(delta: float) -> void:
 		return
 	match phase:
 		Phase.WORK:
-			_time = minf(_time + delta * _speed, WORK_END if (_known or _finishing) else SIGN_HOLD)
+			_time = minf(_time + delta * _speed, WORK_END if _finishing else SIGN_HOLD)
 			if _time >= WORK_END:
 				phase = Phase.CLEAR if _finishing else Phase.HOLD
 				_finishing = false
@@ -300,7 +317,12 @@ func _process(delta: float) -> void:
 		var skeleton := m["skeleton"] as Skeleton3D
 		for key in ["chest", "neck", "head"]:
 			m[key + "_base"] = skeleton.get_bone_pose_rotation(int(m[key]))
-	_idle(1.0 if phase in [Phase.HOLD, Phase.AWAY] else 0.3)
+	# Placa: só vira para a verde quando o carro é liberado; volta à vermelha ao recolher
+	if phase == Phase.RESET and _time >= CLEAR_END + 1.3:
+		_released = false
+	_green = move_toward(_green, 1.0 if _released else 0.0, delta / (SIGN_FLIP if _released else SIGN_BACK))
+	var waiting := phase == Phase.WORK and not _finishing and _time >= SIGN_HOLD - 0.001
+	_idle(1.0 if phase in [Phase.HOLD, Phase.AWAY] or waiting else 0.3)
 	_update_steady()
 	_update_guns()
 	_update_tyres()
@@ -653,24 +675,14 @@ func _update_sign() -> void:
 	var dir := (front - rear).normalized()
 	var tip := rear + dir * POLE
 	_stretch(_sign["pole"] as Node3D, rear - dir * 0.3, tip)
-	# A face vermelha olha para o piloto; quando o serviço acaba a haste gira e mostra a verde
+	# A face vermelha olha para o piloto; só na liberação a haste gira e mostra a verde
 	var toward_driver := -global_transform.basis.z.normalized()
 	var n := dir.cross(Vector3.UP).normalized()
 	if n.dot(toward_driver) < 0.0:
 		n = -n
 	var x := Vector3.UP.cross(n).normalized()
 	var basis := Basis(x, n.cross(x), n)
-	var t := _member_time(m)
-	var flip := 0.0
-	match phase:
-		Phase.WORK, Phase.HOLD:
-			# (vira para a verde depois de o carro descer dos macacos, com o serviço pronto)
-			flip = smoothstep(WORK_DONE + 0.15, WORK_DONE + 0.37, t)
-		Phase.CLEAR, Phase.AWAY:
-			flip = 1.0
-		Phase.RESET:
-			flip = 1.0 - smoothstep(CLEAR_END + 1.3, CLEAR_END + 1.7, t)
-	basis = Basis(dir, flip * PI) * basis
+	basis = Basis(dir, smoothstep(0.0, 1.0, _green) * PI) * basis
 	(_sign["board"] as Node3D).global_transform = Transform3D(basis, tip)
 
 

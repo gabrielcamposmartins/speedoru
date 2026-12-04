@@ -24,7 +24,7 @@ extends RefCounted
 ## 13: carro 25% mais pesado, desgaste e temperatura dos pneus novos (a física mudou: um cliente
 ## antigo preveria outro carro), torneios, pontuação de comportamento e cards de jogador (mensagens
 ## e campos novos na sala).
-const VERSION := 13
+const VERSION := 14
 ## O servidor aceita o carro (skins, peças e engenharia) que o jogador traz do aparelho, sem
 ## conferir se a conta tem os itens.
 ## PENDENTE (produção): desligar e validar no servidor que a conta tem as skins e peças.

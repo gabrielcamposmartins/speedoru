@@ -1,7 +1,8 @@
 extends SceneTree
 ## Capturas do vácuo e do pisca dos retrovisores (com janela):
 ##   godot --path . -s res://tests/capture_slipstream.gd -- <pasta>
-## Treino em Monza: um bot à frente na reta, o jogador colado atrás no rastro dele.
+## Treino em Monza: um bot à frente na reta, o jogador colado atrás no rastro dele (a 9 m, a 6 m
+## e a 13 m: a esteira fica só no carro da frente e encolhe quando o de trás chega perto).
 
 var out_dir := ""
 var manager: RaceManager
@@ -41,11 +42,12 @@ func _run() -> void:
 	pe.car.player_controlled = false
 	var p := manager.track.path
 	var s := 900.0
-	# Os dois andando juntos a 250 km/h, o jogador 9 m atrás
-	for k in 150:
+	# Os dois andando juntos a 250 km/h, o jogador 9 m atrás (depois 6 m e 13 m)
+	for k in 230:
 		s += 70.0 / 60.0
+		var gap := 9.0 if k < 150 else (6.0 if k < 190 else 13.0)
 		other.car.global_transform = p.frame_at(s, 0.0, 0.3)
-		pe.car.global_transform = p.frame_at(s - 9.0, 0.2, 0.3)
+		pe.car.global_transform = p.frame_at(s - gap, 0.2, 0.3)
 		other.car.linear_velocity = p.tangent_at(s) * 70.0
 		pe.car.linear_velocity = p.tangent_at(s) * 70.0
 		if k == 100:
@@ -58,5 +60,9 @@ func _run() -> void:
 			for led in other.car._signal_leds:
 				print("    led ", led.global_position - other.car.global_position, " visível ", led.is_visible_in_tree())
 			await _shot("pass_signal.png")
+		if k == 185:
+			await _shot("slipstream_perto.png")
+		if k == 225:
+			await _shot("slipstream_longe.png")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_capslip_profile.cfg"))
 	quit()

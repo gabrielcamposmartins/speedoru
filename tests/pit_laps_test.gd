@@ -63,6 +63,8 @@ func _track(id: String) -> void:
 	RaceSettings.grid = RaceSettings.Grid.MIDDLE
 	RaceSettings.mandatory_pits = 0
 	RaceSettings.skip_menu = true
+	# Tempo seco: sem isto a corrida tem 10% de chance de chuva e o teste muda de uma rodada para outra
+	RaceSettings.force_rain = 0
 	var scene := (load(RaceSettings.track_scene(id)) as PackedScene).instantiate()
 	root.add_child(scene)
 	current_scene = scene

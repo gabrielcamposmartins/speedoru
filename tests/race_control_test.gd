@@ -28,6 +28,8 @@ func _initialize() -> void:
 	# preso atrás dele quando a amarela entra acabava "ultrapassando" o carro parado)
 	RaceSettings.grid = RaceSettings.Grid.BACK
 	RaceSettings.skip_menu = true
+	# Tempo seco: sem isto a corrida tem 10% de chance de chuva e o teste muda de uma rodada para outra
+	RaceSettings.force_rain = 0
 	Engine.max_physics_steps_per_frame = 200
 	var scene := (load("res://scenes/tracks/monza.tscn") as PackedScene).instantiate()
 	root.add_child(scene)

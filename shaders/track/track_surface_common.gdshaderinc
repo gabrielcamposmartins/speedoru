@@ -3,9 +3,14 @@
 // track_surface.gdshader (sombreamento toon), track_surface_smooth.gdshader (sem toon: pista no céu)
 // track_surface_gloss.gdshader (toon com brilho de verniz: pista fofa nas nuvens, SURFACE_GLOSS) e
 // track_surface_hex.gdshader (placas hexagonais de vidro com as juntas acesas: fundo do mar, SURFACE_HEX)
-// e track_surface_neon.gdshader / track_surface_neon_smooth.gdshader (asfalto com reflexo: brilho
-// acetinado de dia e, à noite, molhado refletindo as luzes em riscos de cor; SURFACE_NEON — o asfalto
-// de Las Vegas e, com as luzes de cada lugar, o de Monza, Suzuka, Mônaco e da Sky Aerobase).
+// e track_surface_neon.gdshader / track_surface_neon_smooth.gdshader (asfalto que reflete quando
+// molha; SURFACE_NEON — o asfalto de Las Vegas e, com as luzes de cada lugar, o de Monza, Suzuka,
+// Mônaco, Vale Real e da Sky Aerobase).
+//
+// Chão molhado (uniform global `rain_wet`, posto pelo Daylight quando chove): o visual molhado
+// completo — asfalto mais escuro, poças lisas que refletem o céu e as luzes, gotas caindo nas poças
+// — só aparece na chuva, em qualquer horário. Seco: de dia o asfalto é fosco (não reflete); à noite
+// fica metade do reflexo que havia até a 0.18.0 (riscos de luz, brilho e escurecimento pela metade).
 
 uniform float grain_scale = 6.0;
 uniform float grain_strength : hint_range(0.0, 0.5) = 0.06;
@@ -36,19 +41,24 @@ global uniform float night;
 #endif
 
 #ifdef SURFACE_NEON
-// Asfalto com reflexo. De dia: brilho acetinado (reflete o céu em ângulo rasante e o clarão do sol);
-// day_roughness = 1 deixa fosco. À noite: quanto escurece, o brilho de molhado e a força dos riscos
-// de luz refletida (as luzes em volta da pista, em colunas de cor que vêm do horizonte até a
-// câmera; neon_tones = as 8 cores sorteadas, lineares: repetir uma cor a deixa mais comum).
-uniform float day_roughness = 0.5;
-uniform float day_specular = 0.35;
+// Asfalto que reflete quando molha. Seco e de dia: day_roughness / day_specular (fosco no asfalto;
+// o cimento polido dos boxes tem os dele). Molhado (chuva) ou, pela metade, à noite: quanto
+// escurece, o brilho de molhado e a força dos riscos de luz refletida (as luzes em volta da pista,
+// em colunas de cor que vêm do horizonte até a câmera; neon_tones = as 8 cores sorteadas, lineares:
+// repetir uma cor a deixa mais comum).
+uniform float day_roughness = 0.9;
+uniform float day_specular = 0.2;
 uniform float neon_dark = 0.32;
 uniform float neon_roughness = 0.22;
 uniform float neon_specular = 0.55;
 uniform float neon_reflect = 0.5;
 uniform vec3 neon_tones[8];
 global uniform float night;
+// Quanto do visual molhado aparece numa noite seca (o reflexo noturno de antes era 1.0).
+const float NIGHT_DRY_SHINE = 0.5;
 #endif
+// Chuva: 0 = pista seca, 1 = molhada.
+global uniform float rain_wet;
 
 varying vec3 world_pos;
 
@@ -130,11 +140,29 @@ void fragment() {
 	EMISSION = hex_line * (hline * hex_glow + blink * 0.3) * (0.75 + 0.1 * night);
 #endif
 #ifdef SURFACE_NEON
-	// Manchas mais lisas e mais ásperas (de dia variam o brilho; à noite são as poças)
+	// Manchas mais lisas e mais ásperas: as poças
 	float puddle = smoothstep(0.25, 0.7, value_noise(world_pos.xz * 0.11) * 0.65 + value_noise(world_pos.xz * 0.43 + 9.0) * 0.35);
-	// Noite: asfalto escuro com poças de brilho (mais liso onde o ruído é alto) refletindo as luzes
-	float wet = mix(0.45, 1.0, puddle) * night;
-	c *= mix(1.0, neon_dark, night);
+	float pool = mix(0.45, 1.0, puddle);
+	// Quanto do visual molhado: inteiro na chuva; numa noite seca, metade do que era
+	float shine = max(rain_wet, night * NIGHT_DRY_SHINE);
+	// Riscos de luz refletida: só com luzes acesas (noite); na chuva, inteiros e um pouco mais fortes
+	float streaks = pool * night * mix(NIGHT_DRY_SHINE, 1.15, rain_wet);
+	// Asfalto molhado é mais escuro (de dia um pouco menos que à noite)
+	c *= mix(1.0, neon_dark, max(night * NIGHT_DRY_SHINE, rain_wet * mix(0.5, 1.0, night)));
+	// Gotas nas poças (só perto da câmera): anéis que abrem e somem
+	float drops = 0.0;
+	if (rain_wet > 0.001) {
+		float near = 1.0 - smoothstep(18.0, 46.0, length(world_pos - CAMERA_POSITION_WORLD));
+		if (near > 0.0) {
+			vec2 rp = world_pos.xz * 3.1;
+			vec2 rc = floor(rp);
+			float rh = hash(rc + 17.0);
+			float phase = fract(TIME * (0.9 + rh * 0.7) + rh * 9.0);
+			vec2 rf = fract(rp) - 0.5 - (vec2(hash(rc + 3.0), hash(rc + 31.0)) - 0.5) * 0.4;
+			float ring = smoothstep(0.05, 0.0, abs(length(rf) - phase * 0.38)) * (1.0 - phase);
+			drops = ring * near * rain_wet * (0.35 + 0.65 * puddle);
+		}
+	}
 	if (night > 0.001) {
 		vec3 to_cam = CAMERA_POSITION_WORLD - world_pos;
 		float cam_dist = length(to_cam);
@@ -146,22 +174,27 @@ void fragment() {
 		vec3 lights = neon_columns(az, 46.0, 0.0) + neon_columns(az + 0.37, 113.0, 40.0) * 0.6;
 		// Mais forte em ângulo rasante (longe da câmera), some bem debaixo dela
 		float graze = pow(1.0 - clamp(view_w.y, 0.0, 1.0), 4.0);
-		EMISSION = lights * graze * wet * neon_reflect * (0.8 + 0.4 * value_noise(gp * 0.5) * fade);
+		EMISSION = lights * graze * streaks * neon_reflect * (0.8 + 0.4 * value_noise(gp * 0.5) * fade);
 	}
+	// (a gota clareia um instante a água da poça)
+	c += drops * 0.05;
 #endif
 	ALBEDO = c;
 #ifdef SURFACE_GLOSS
 	ROUGHNESS = gloss_roughness;
 	SPECULAR = gloss_specular;
 #elif defined(SURFACE_NEON)
-	// De dia o acetinado (um pouco mais áspero fora das manchas lisas); à noite o molhado das poças
-	ROUGHNESS = mix(min(day_roughness + 0.1 * (1.0 - puddle), 1.0), mix(1.0, neon_roughness, mix(0.45, 1.0, puddle)), night);
-	SPECULAR = mix(day_specular, mix(0.1, neon_specular, mix(0.45, 1.0, puddle)), night);
+	// Seco: o acabamento de dia (fosco no asfalto). Molhado: liso nas poças, que na chuva viram espelho
+	// (o piso da rugosidade segura o clarão dos refletores numa poça: brilho largo, sem estourar)
+	float wet_rough = mix(1.0, neon_roughness, mix(pool, 1.0, rain_wet * 0.65)) * mix(1.0, mix(0.85, 0.5, puddle), rain_wet);
+	ROUGHNESS = clamp(mix(min(day_roughness + 0.1 * (1.0 - puddle), 1.0), wet_rough, shine) + drops * 0.15, 0.12, 1.0);
+	SPECULAR = mix(day_specular, mix(0.1, neon_specular, mix(pool, 1.0, rain_wet * 0.65)) + 0.08 * rain_wet, shine);
 #elif defined(SURFACE_HEX)
 	ROUGHNESS = hex_roughness;
 	SPECULAR = hex_specular;
 #else
-	ROUGHNESS = 1.0;
+	// Zebras e faixas pintadas ganham um brilho de molhado na chuva (o cascalho, não)
+	ROUGHNESS = mix(1.0, 0.42, rain_wet * step(pebble_strength, 0.0));
 #endif
 	if (normal_strength > 0.0) {
 		NORMAL_MAP = texture(normal_tex, world_pos.xz * normal_scale).rgb;

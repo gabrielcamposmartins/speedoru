@@ -42,9 +42,17 @@ O carro fica à direita; à esquerda, os botões grandes
   da aba e, ao voltar a uma aba, volta na última pista escolhida nela (na sala, só o anfitrião vê as
   abas). Na corrida o horário/ambiente ficam como escolhidos (N/B só no treino livre) e
   o carro não muda: a garagem do Tab só existe no treino livre (e pausa o jogo enquanto aberta).
-- **Tela dividida:** dois jogadores neste computador, cada um numa metade da tela (veja
-  [Tela dividida](#tela-dividida-multiplayer-local)).
-- **Multiplayer:** salas, amigos, grupo, ranking, perfil e a aba **Servidor** (endereço IPv4/IPv6, servidores salvos com nome, últimas conexões e **hospedar** um servidor no próprio PC) (veja [Multiplayer](#multiplayer-servidor-dedicado--turso)); convites e avisos aparecem em qualquer tela do menu.
+- **Multiplayer:** o botão abre ao lado uma seção com **LOCAL** e **ONLINE** (→ entra nela, ← ou B
+  volta). O **SAIR** do início tem metade do tamanho dos outros botões e é vermelho escuro.
+- **Multiplayer › Local (tela dividida):** dois jogadores neste computador, cada um numa metade da
+  tela (veja [Tela dividida](#tela-dividida-multiplayer-local)).
+- **Multiplayer › Online:** salas, amigos, grupo, ranking, perfil e a aba **Servidor**. O servidor
+  oficial (`NetProtocol.DEFAULT_HOST`, `play.speedoru.padoru.org`) é o padrão: um cartão com o
+  endereço, o estado dele (online e o ping, conectando, sem resposta) e CONECTAR. Ligado em outro
+  endereço (ou em nenhum), o estado vem de uma sonda (`scripts/net/server_probe.gd`: resolve o
+  nome, abre uma conexão ENet própria e fecha na hora; no máximo uma a cada 20 s; nunca nos testes
+  sem janela nem com `--offline`). A **engrenagem** do cartão abre as opções de antes: digitar
+  outro endereço (IPv4/IPv6), servidores salvos com nome, últimas conexões e **hospedar** um servidor no próprio PC (veja [Multiplayer](#multiplayer-servidor-dedicado--turso)); convites e avisos aparecem em qualquer tela do menu.
 - **Garagem:** Estúdio, Galeria e Loja, com o carro mudando na hora ao lado. No Estúdio e na
   Galeria o painel é compacto e fica à direita (o carro vem para o centro-esquerda); a Loja usa o
   painel largo à esquerda. O cenário é a garagem da equipe, fechada:
@@ -102,7 +110,7 @@ Para mostrar em outro carregamento: `LoadingScreen.start("Texto")`,
 | Câmbio automático/manual | G | X |
 | Controle de tração liga/desliga | T | — |
 | Balanço de freio (dianteira +/−) | ] / [ | D-pad ↑ / ↓ |
-| Trocar câmera | C | Y |
+| Trocar câmera (a escolhida fica salva neste computador e vale nas próximas corridas) | C | Y |
 | Olhar para trás (segurar) | V | R3 |
 | Câmera em órbita (liga/desliga) | O (arrastar mouse = girar, roda = zoom) | L3 + analógico direito |
 | Recolocar o carro | R | — |
@@ -119,7 +127,7 @@ Para mostrar em outro carregamento: `LoadingScreen.start("Texto")`,
 | Menus: abas da garagem e das configurações | — | LB / RB |
 | Pausa (na pista; a garagem abre pela pausa) | Esc | Start |
 | Páginas da classificação | PgUp / PgDn | — |
-| Pneu do próximo pit stop | 1 macio · 2 médio · 3 duro | — |
+| Pneu (no grid, o da largada; nos boxes, o do próximo pit stop) | 1 macio · 2 médio · 3 duro · 4 chuva (ou clique no cartão) | Analógico direito ◄ ► (para a direita, o próximo cartão; para a esquerda, o anterior; enquanto o seletor está aberto) |
 | Mostrar/esconder ajuda | H | — |
 | Ambiente (verão → outono → sakura → fantasia) | B (ou garagem) | — |
 | Garagem (peças e pintura) | Tab | Start |
@@ -317,7 +325,9 @@ Convenções: todas as peças compartilham a origem do carro (chão, meio do ent
 em +Z e a esquerda em +X no Godot. Os **nomes dos materiais são slots de pintura** (`Livery_Primary`,
 `Livery_Secondary`, `Livery_Accent`, `Carbon`, `Rim`, `Helmet`, `Suit`, `Tire_Stripe`...) que o Godot
 troca por materiais toon (`scripts/car/car_livery.gd`). A borracha dos pneus (`Tire`) é preta e
-lustrosa: faixa de brilho toon forte, verniz fino (clearcoat) e borda de luz.
+lustrosa: faixa de brilho toon forte, verniz fino (clearcoat) e borda de luz. As rodas refletem
+20% menos que antes (`CarLivery.RIM_REFLECT` 0,8: o reflexo do aro em todos os acabamentos e o
+brilho e o verniz da borracha).
 
 ### Adicionar uma variante de peça
 
@@ -345,8 +355,9 @@ lustrosa: faixa de brilho toon forte, verniz fino (clearcoat) e borda de luz.
   - `RaceNative.update_slipstream` (`race.rs`) — o vácuo de todos os carros;
   - `CarAudioCore` (`audio.rs`), `CarDamageCore` (`damage.rs`), `CarEffectsCore` e
     `TrailRibbonCore` (`fx.rs`) — som, contatos/faíscas/peças soltas, efeitos e rastros do carro;
-  - `SlipstreamFxCore` (`fx.rs`), `RacingLineGuideCore` (`guide.rs`), `SceneryAnimatorCore` e
-    `TrackOffshoreCore` (`scenery.rs`) — vácuo visual, linha ideal e o cenário em movimento.
+  - `RacingLineGuideCore` (`guide.rs`), `SceneryAnimatorCore` e `TrackOffshoreCore`
+    (`scenery.rs`) — linha ideal e o cenário em movimento (`SlipstreamFxCore`, em `fx.rs`, era o
+    vácuo visual antigo e ficou sem uso: o novo é uma malha fixa animada no shader).
   Ficaram em GDScript só os scripts que custam menos de ~2 ms por segundo (HUD, câmeras, música,
   menus). As tabelas dos pisos vêm do `track_surface.gd`. Medido com `tests/frame_probe.gd`.
 - `scenes/car/f1_car.tscn` — `F1CarCore` (um `VehicleBody3D`: 880 kg na cena, 1.100 kg em jogo — `F1Car.MASS` —, centro de massa customizado)
@@ -371,7 +382,12 @@ lustrosa: faixa de brilho toon forte, verniz fino (clearcoat) e borda de luz.
   fumaça quando deslizam. Parâmetros no grupo "Pneus" do inspetor (`front_grip`, `rear_grip`,
   `peak_slip_angle_deg`, `tire_shape`, `load_sensitivity`...).
 - **Câmeras** (`scripts/camera/race_camera.gd`): perseguição, perseguição longe, T-Cam, piloto
-  (1ª pessoa) e capô (só rodas da frente, bico e retrovisores); órbita separada.
+  (1ª pessoa) e capô (rodas da frente, bico e retrovisores); órbita separada. **As mãos do piloto
+  e o volante virando aparecem nas três câmeras de bordo**: a T-Cam fica alta (1,24 m, inclinada
+  11°) e olha por cima do capacete para o volante; a do capô fica acima do capacete, inclinada 15°
+  para baixo, com o volante (e o display) e as mãos embaixo do quadro — nela não são desenhados a
+  cabeça (`CarAssembly.HEAD_LAYER`) nem o halo (`HALO_LAYER`, que taparia a vista); o volante e o
+  corpo do piloto ficam na `INTERIOR_LAYER`, visível em todas.
   - *Perseguição*: com vida — afasta ao acelerar/no boost e aproxima na frenagem, desliza para
     fora e inclina um pouco nas curvas olhando para dentro delas, acompanha a derrapagem, treme de
     leve em alta velocidade e nas zebras, bem mais fora da pista (brita sacode mais que a grama,
@@ -408,7 +424,13 @@ lustrosa: faixa de brilho toon forte, verniz fino (clearcoat) e borda de luz.
   - *Órbita*: gira em volta do carro (gira sozinha quando parada); um raycast impede atravessar
     objetos, outro mantém a câmera acima do chão, e um envelope elíptico impede entrar no carro.
 - `scripts/car/car_onboard.gd` — retrovisores funcionais (câmeras traseiras em SubViewports,
-  imagem espelhada sobre os vidros `MirrorGlassL/R`) e display do volante
+  imagem espelhada sobre os vidros `MirrorGlassL/R`) e display do volante. A imagem de cada
+  espelho tem o **formato do retrovisor de verdade**: o contorno da face de trás da carcaça, lido
+  da malha (`CarOnboard.mirror_outline`), com 4 mm de borda — não o retângulo do vidro do modelo,
+  cujos cantos passavam da carcaça arredondada (o vidro retangular fica invisível; carcaça sem
+  face reconhecível cai no retângulo). A câmera de cada espelho fica 13 cm acima do vidro e
+  virada 24° para fora (`mirror_raise`, `mirror_outward_deg`), para o próprio carro ocupar só o
+  canto de dentro e de baixo (antes a roda traseira e a carroceria tomavam metade do espelho)
   (`scripts/ui/steering_display.gd`: luzes de troca, marcha, velocidade, giro, balanço de freio,
   TC, DRS, composto).
 - `scripts/car/driver_rig.gd` — IK dos braços do piloto (`TwoBoneIK3D` + `CopyTransformModifier3D`,
@@ -490,7 +512,16 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
     92–118, intermediário 60–85, chuva 45–70), o quanto esquenta com o mesmo esforço e a sua
     inércia: no ritmo dos bots em Monza o macio rende o que tem em ~30 s, o médio em ~45 s e o
     duro só depois de mais de um minuto; o macio passa da janela fácil quando abusado e o duro
-    pede direção forte para ficar nela. Dentro da janela a aderência é total; **frio**
+    pede direção forte para ficar nela. Esses tempos são os de uma corrida de 10 voltas ou mais:
+    o **aquecimento acompanha a duração da corrida** (`warmup_rate` do nó `Tyres`, o mesmo
+    multiplicador do desgaste, `race_scale`): numa corrida de 5 voltas o pneu que está **abaixo
+    da janela** esquenta 2× mais depressa e numa de 3 voltas 3× (o reforço some nos últimos 8 °C
+    antes da janela, `WARMUP_BLEND`), para ele não estar gasto quando enfim esquenta. Esfriar, e
+    tudo o que acontece dentro e acima da janela, não muda: o pneu não perde o calor do cobertor
+    mais depressa na largada nem superaquece mais. Medido em Monza com um bot de médios, corrida
+    de 3 voltas: os quatro pneus entram na janela em ~30 s (antes ~50 s, e os dianteiros nem
+    chegavam), com ~6% de desgaste em vez de ~12%; o desgaste por volta ficou igual. Dentro da
+    janela a aderência é total; **frio**
     perde até 10% (a 40 °C abaixo) e **superaquecido** até 12% (a 30 °C acima), e acima da janela
     o pneu se gasta até 40% mais depressa. Dá para aquecer de propósito (zigue-zague, freadas e
     aceleradas fortes) e para poupar (sem escorregar, sem travar roda).
@@ -504,11 +535,65 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
     ritmo à aderência que os pneus têm agora (frios na largada e depois do safety car, gastos no
     fim do jogo): `RaceManager._update_bot_tyres`, em degraus de 2,5%, pelo eixo pior.
   - Testes: `tests/tyre_model_test.gd`.
+- **Clima e chuva** (`scripts/race/weather.gd`): o clima é uma opção ao lado do horário e do
+  ambiente (corrida local, tela dividida, sala online e cada pista do torneio). **Padrão** = 10% de
+  chance de chover em qualquer corrida (`RAIN_CHANCE`); **Chuva** = chove sempre. Na Atlantis
+  Abyss, na Sky Aerobase e na Rainbow Raceway nunca chove (`NO_RAIN`). O `RaceManager` sorteia uma
+  vez por corrida (`_draw_weather`; online quem sorteia é o servidor e todos recebem o mesmo) e
+  liga a chuva com `set_rain`: `F1Car.track_wet` em todos os carros, `Daylight.rain` (céu e chão) e
+  o efeito (`scripts/world/rain_fx.gd`).
+  - **Física** (`tyre_model.gd`, sem mexer na biblioteca nativa): na pista molhada a aderência de
+    cada composto é multiplicada por `Weather.GRIP_WET` (macio 0,62, médio 0,61, duro 0,59, chuva
+    1,12): os pneus de seco perdem quase 40% e não esquentam (a água esfria), e o **pneu de chuva**
+    (composto `WET`, "Chuva", azul) fica com 0,87 da aderência de um médio no seco. No seco o pneu
+    de chuva é o mais lento (0,78), esquenta 2,4× e se gasta 2,2× mais depressa (`DRY_HEAT`,
+    `DRY_WEAR`); na pista molhada ele se gasta 0,55× (`WET_TRACK_WEAR`: dura mais ou menos como um
+    duro no seco). O intermediário existe no modelo, mas não é oferecido ao jogador.
+  - **Bots:** na chuva largam e param com o pneu de chuva; o ritmo sai do mesmo recálculo pela
+    aderência (`_update_bot_tyres`), com 5% de folga (`Weather.BOT_PACE`), porque com o pneu de
+    chuva gasto eles erravam a freada da Parabolica. Em Monza, 3 voltas com 5 bots: a corrida na
+    chuva levou de 5:58 a 6:24 e a seca de 5:41 a 6:19 (`tests/rain_race_test.gd` e
+    `tests/race_test.gd`). Safety car, pit stop obrigatório e penalidades não mudam.
+  - **Jogador:** quando chove o carro já vem com o pneu de chuva (e o pit stop também) e o aviso
+    CHUVA aparece no grid; no seco, um carro configurado com pneu de chuva larga de médio.
+- **Seletor de pneus** (`scripts/ui/tyre_selector.gd`, um por HUD; o mesmo no grid e nos boxes),
+  **na parte de baixo da tela**, no centro (`RaceModeHud.TYRE_SELECTOR_BOTTOM`; os avisos "AGUARDE
+  AS LUZES APAGAREM", "BOXES · LIMITE 80 KM/H" e a distância até a vaga continuam em cima, com os
+  tempos): quatro cartões (macio, médio, duro, chuva) com a cor do composto, a tecla, um aviso
+  quando o composto não combina com o clima e a marca de esgotado. Em **torneio** cada cartão tem
+  um **contador** grande com os jogos daquele composto que restam para o torneio inteiro ("×3";
+  amarelo com um só, vermelho sem nenhum; o de chuva mostra o infinito), que pisca quando um jogo
+  é gasto; fora de torneio os cartões dizem "sem limite". O cartão escolhido tem
+  um marcador que desliza, pulsa ao trocar e treme quando o composto é recusado; os sons são
+  sintetizados e baixos (`UiSounds.tyre_move`, `tyre_confirm`, `tyre_denied`). No **grid** (em
+  qualquer modo) dá para trocar à vontade até as luzes apagarem (`RaceManager.choose_start_compound`);
+  nos **boxes** ele escolhe o pneu do pit stop (`choose_pit_compound`). Teclado (1/2/3/4; o segundo
+  jogador da tela dividida usa 8/9/0/−), mouse (clique no cartão) e controle (o analógico direito
+  para a direita passa para o próximo cartão e para a esquerda volta ao anterior, um por movimento
+  — `RaceManager.stick_side`, com folga entre apertar e soltar; o botão da câmera continua
+  trocando a câmera).
+- **Pneus limitados no torneio** (`scripts/net/tyre_stock.gd`): num torneio de N pistas cada
+  piloto tem N jogos de macio, N de médio e N de duro para o torneio todo; o que sobra vale nas
+  pistas seguintes e o pneu de chuva não tem limite. Um jogo é gasto **quando as luzes apagam** (o
+  composto que está no carro, `_start_sets`) e a cada jogo novo num pit stop (`_spend_set`).
+  Composto sem jogos aparece como ESGOTADO e é recusado. Com os três esgotados sobra um **jogo de
+  médios usado**, que começa com 40% de desgaste e pode ser usado quantas vezes for preciso
+  (ninguém fica sem opção). Fora de torneio não há limite. O saldo fica no servidor, por conta
+  (`Tournament.tyres_of`, dentro do estado do torneio da sala: sobrevive a sair e voltar), vai para
+  o cliente na largada (`settings.tyres`) e a cada gasto (evento `tyres`); a corrida trabalha numa
+  cópia e o servidor só grava o que sobrou quando ela termina (recomeçar a corrida por votação
+  devolve os jogos). Quem entra no torneio pelo meio recebe um jogo de cada por pista que falta. Os
+  bots não têm estoque: a estratégia deles usa no máximo um jogo de cada composto por corrida.
+  - Testes: `tests/weather_test.gd`, `tests/tyre_grid_test.gd`, `tests/rain_race_test.gd` e a parte
+    de torneio do `tests/tournament_test.gd`.
 - **Boxes:** a entrada fica logo depois da Parabolica; o retângulo da sua vaga ganha uma borda
   luminosa discreta (linha no chão e um véu baixo pulsando, `shaders/track/pit_box_glow.gdshader`); pare na
-  vaga para o pit stop (sorteado entre 2 e 4 s a cada parada, + 5 s se precisar trocar peças
-  danificadas; ao sair aparece "PIT STOP 2,8 s"); 1/2/3 escolhem o composto. Os bots também param
-  de 2 a 4 s. O chão da área de trabalho dos boxes (da linha tracejada até as garagens, ao longo
+  vaga para o pit stop (sorteado entre 2 e 4 s a cada parada; só passa disso quando **falta alguma
+  peça** no carro, arrancada numa batida — `CarDamage.missing_parts` —, e aí soma 5 s para
+  recolocá-la, `RaceManager.PART_SWAP_TIME`, ou os 6 s do `RaceControl` quando o carro foi levado ao
+  box depois da batida; peça só amassada é consertada dentro do tempo normal; ao sair aparece
+  "PIT STOP 2,8 s"); 1/2/3/4 escolhem o composto no seletor de pneus. Os bots também param
+  de 2 a 4 s (e somam os mesmos 5 s se faltar peça). O chão da área de trabalho dos boxes (da linha tracejada até as garagens, ao longo
   do prédio) é de **cimento polido**, como na F1 de verdade, com as juntas das placas e só o
   contorno branco de cada vaga (não é mais pintado na cor da equipe); a pista dos boxes continua
   de asfalto. O cimento entra **no lugar** do asfalto naquela faixa, na mesma superfície e com
@@ -520,9 +605,9 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   novo), macaco dianteiro e traseiro, 2 de reserva dos macacos, 2 estabilizando o carro pelos
   lados, 2 no ajuste da asa dianteira e o da **placa** (pirulito), que fica de lado para o carro, um pouco de trás
   (do lado das garagens) e segura a haste na horizontal, com a placa na frente do piloto: face
-  vermelha "FREIO" durante o serviço; com o serviço pronto e o carro já no chão a haste gira e
-  mostra a face verde "1ª"; a haste sobe uns 0,2 s antes de o carro sair (a duração da parada é
-  conhecida, inclusive a dos bots; sem ela, a placa espera baixada e sobe na liberação). A haste é desenhada pelas duas palmas de quem segura.
+  vermelha "FREIO" durante a parada inteira; a haste só gira para a face verde "1ª" e sobe na
+  hora em que o carro é liberado de fato (`release()`; um bot pode ficar esperando a pista dos
+  boxes ficar livre, e até lá a placa continua vermelha e baixada: `SIGN_HOLD`, `sign_green()`). A haste é desenhada pelas duas palmas de quem segura.
   - **Sempre no box**: as equipes de todos os carros são montadas no começo (uma por passo de
     física) e ficam a corrida inteira no box, já em posição, com o lugar do carro livre (o do
     macaco traseiro espera de lado, porque o carro entra por trás). Ninguém aparece nem some.
@@ -615,7 +700,9 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
 - **Nome dos outros jogadores** (`scripts/ui/name_tags.gd`, só corridas em rede): um rótulo com o
   nome e a cor do carro aparece acima do carro de outro jogador (nunca bot, nunca o próprio)
   quando ele está a **menos de 2 s** na pista, na frente ou atrás — a distância pela pista
-  dividida pela velocidade de quem vem atrás —, sumindo aos poucos ao passar disso.
+  dividida pela velocidade de quem vem atrás —, sumindo aos poucos ao passar disso. O rótulo não
+  tem fundo: as letras levam um **contorno escuro** (`draw_string_outline`) para o contraste, com o
+  ponto da cor do carro ao lado.
 - **Devolver a posição:** ganhar uma posição de forma irregular — ultrapassar sob bandeira amarela
   ou passar alguém por fora da pista — mostra **"DEVOLVA A POSIÇÃO PARA XXX"** com contagem de 12 s;
   deixando o carro passar, fica sem penalidade ("POSIÇÃO DEVOLVIDA"); senão, +5 s. Vale para o
@@ -623,11 +710,59 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
 - **Vácuo** (`scripts/race/slipstream.gd`): atrás de outro carro, a mais de ~80 km/h, há uma faixa
   no rastro dele onde o **arrasto aerodinâmico some** — total colado (3–14 m) e no centro, sumindo
   até 42 m e para os lados (a faixa abre um pouco com a distância). Vale para todos (bots e
-  online; o servidor calcula). Pista visual: filetes de vento saem do bico do carro da frente,
-  contornam a carroceria dele e correm até o seu carro (`scripts/race/slipstream_fx.gd`, mais
-  fortes e numerosos quanto maior o vácuo), as linhas de velocidade ficam azuladas e o painel
+  online; o servidor calcula). Pista visual, **só no carro da frente**
+  (`scripts/race/slipstream_fx.gd` + `shaders/track/slipstream_wind.gdshader`): fitas de ar
+  contornam a carroceria dele, um pouco para fora da silhueta, e se soltam para trás abrindo de
+  leve, com um rastro torcido em cada ponta da asa traseira e traços de luz correndo para trás;
+  mais fortes e numerosas quanto maior o vácuo. Nada chega ao carro de trás: a cauda tem no máximo
+  4,2 m e encolhe até sumir quando ele cola (fica sempre a 0,8 m do bico). A malha é feita uma vez
+  no espaço do carro e o shader vira as fitas para a câmera e anima; por quadro só mudam a posição
+  e dois uniforms. Além disso as linhas de velocidade ficam azuladas e o painel
   mostra "VÁCUO" aceso no lugar do câmbio (`tests/slipstream_test.gd`:
   em roda livre a 250 km/h o carro perde 28 km/h em 1 s sozinho e 11 km/h no vácuo).
+- **Ultrapassagem** (`scripts/ui/overtake_fx.gd`, um por HUD): quando o jogador passa outro carro
+  na pista a **torcida vibra** — uma das gravações da plateia, sem posição, no canal `Crowd`, com
+  o volume subindo em 0,35 s, ficando 0,8 s e caindo aos poucos em 3,4 s — e as **bordas da tela
+  ganham um gradiente verde** suave que some em 1,8 s. Só vale ultrapassagem de verdade: os dois
+  carros a até 32 m um do outro, o jogador acima de 40 km/h, o outro fora dos boxes e ainda na
+  corrida; ganhar a posição de quem parou, bateu longe ou entrou nos boxes não comemora. Há um
+  intervalo mínimo entre comemorações (2,5 s) e por rival (10 s), para a posição que vai e volta
+  lado a lado não repetir.
+- **Volta de aquecimento** (`scripts/race/formation_lap.gd`; opção "Volta de aquecimento" no Jogar
+  solo, no menu da corrida e na sala online — `RaceSettings.formation_lap`, `formation` nos
+  ajustes da sala; desligada por padrão): antes da largada os carros saem em fila, na ordem do
+  grid, de **650 m antes das vagas** (no máximo 42% da pista), andam devagar e **param cada um na
+  sua vaga**; só então vêm a apresentação dos carros e o semáforo de sempre. Estado
+  `RaceManager.State.FORMATION`. Serve para aquecer os pneus: nela o pneu **esquenta 3× mais
+  depressa** (`TYRES.FORMATION_HEAT`, até o topo da janela ideal: patinar não o superaquece) e
+  **não se gasta** (`F1Car.formation` → `tyre_wear_rate` 0). O seletor de pneus fica aberto, como
+  no grid (trocar de composto põe um jogo novo, frio). As regras são garantidas pelo jogo, sem
+  penalidade: **limite de 80 km/h** (o limitador fica ligado e a velocidade é cortada acima dele),
+  **não dá para ultrapassar** (a menos de 6,5 m do carro que larga logo à frente a velocidade é
+  cortada para a dele) e **parar na vaga** (perto dela o limite cai e não dá para passar direto;
+  parado nela o carro é alinhado e preso; a vaga fica marcada no chão e o HUD mostra quantos
+  metros faltam). Quem não parar até 14 s depois de os bots estarem prontos (ou 110 s no total) é
+  colocado na vaga. Os bots vão "nos trilhos" (seguem a pista na coluna da vaga, a 76 km/h,
+  respeitando o carro da frente, e freiam até parar; os pneus deles chegam ao começo da janela).
+  O trilho é seguido pela **velocidade** do carro (apontada para um ponto 8 m à frente, com o giro
+  acompanhando) e o corte de velocidade do jogador **tira a tração do motor** antes de frear
+  (`F1Car.damage_power`): reposicionar o carro a cada passo fazia a suspensão regravar as rodas
+  (pneus tremendo), e frear com o motor empurrando fazia as rodas patinarem o tempo todo. Na
+  volta o pneu **não esfria** e, abaixo da janela, ganha um pouco de calor só de rodar
+  (`TYRES.FORMATION_ROLL`): quem anda reto chega morno (uns 76 °C), quem faz zigue-zague e freia
+  chega na janela.
+  **Pneus guardados:** no fim da volta o composto e a temperatura de cada carro ficam guardados
+  (`RaceManager.formation_saved`, por sala no servidor). Se a corrida **recomeça** (Reiniciar /
+  Correr de novo; online, a votação de recomeçar), ela larga **direto do grid**, sem repetir a
+  volta, com esses pneus (mesma pista e mesmo clima; um reinício no meio da volta a refaz).
+  Online roda no servidor (`RaceManager.net_go`, evento `formation` com a vaga de cada carro) e
+  vale também na tela dividida e depois da classificatória. Para os pneus dianteiros esquentarem
+  é preciso fazer zigue-zague: em linha reta a 80 km/h eles esfriam.
+- **Fim da corrida:** nas telas de resultado o **som dos motores cai para 10%**
+  (`GameSettings.set_engine_duck`, por cima do volume das configurações, com passagem de 0,5 s)
+  e volta em "Continuar dirigindo", em "Assistir" e ao sair. O pódio e o resultado têm o botão
+  **Assistir** enquanto há carros correndo: abre o modo espectador num carro que ainda não
+  terminou (`RaceModeHud.watch_others`); ao sair do modo (F6) o resultado volta.
 - **Classificatória** (`scripts/race/qualifying.gd`; escolhida no Jogar solo, no menu da corrida e
   na sala online): sem, 1, 2 ou 3 voltas cronometradas ou **voltas livres** até o tempo acabar, com
   ou sem colisão entre os carros, **tempo limite** (sem limite, 3, 5, 10 ou 15 min; voltas livres
@@ -648,7 +783,7 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   Enroscados saindo do box são postos na faixa rápida logo à frente. Numa corrida de 3 voltas os
   toques nos boxes caíram de 7 para 0 (`tests/race_test.gd` mede toques nos boxes, ultrapassagens,
   colisões punidas, ré e voltas à pista).
-- **Colisões no box** (Jogar solo, menu da corrida e sala online; ligadas por padrão): desligadas,
+- **Colisões no box** (Jogar solo, menu da corrida e sala online; **desligadas por padrão**): desligadas,
   nenhum carro — jogador e humanos online inclusive — colide com outro enquanto um dos dois está
   nos boxes (a menos de 40 m); voltam a colidir quando os dois saem e se afastam. Os bots já se
   atravessam entre si nos boxes sempre (`RaceManagerCore.update_pit_ghosts`, `pit_collisions`;
@@ -1191,12 +1326,25 @@ a tela dividida e o servidor não têm) e `scripts/ui/engineer_radio.gd` (o pain
   também durante a apresentação do grid). À esquerda a **transcrição** da fala (`text.pt`, a
   legenda em português): cabeçalho "RÁDIO DA EQUIPE" com a luz de transmissão piscando, o texto
   em caixa alta sendo digitado no ritmo da fala, cursor, linhas de varredura e chuvisco de sinal.
-  À direita dela o retrato na **expressão da fala**, visto num monitor antigo
-  (`shaders/ui/crt_portrait.gdshader`: tela curva, linhas de varredura, tremor por linha, faixa
-  que rola, aberração cromática, chuvisco e vinheta). O painel sai quando a fala acaba.
+  À direita dela o monitor antigo do box (`shaders/ui/crt_portrait.gdshader`: tela curva, linhas
+  de varredura, tremor por linha, faixa que rola, aberração cromática, chuvisco e vinheta; 158 ×
+  197 px, o efeito com menos da metade da força, `CRT_STRENGTH` 0,45) com o engenheiro **saindo
+  dele**: o retrato na **expressão da fala** é desenhado com o **dobro do tamanho da tela**
+  (`FIGURE_SCALE` 2: 316 × 394 px), centrado nela e por cima da moldura — a cabeça e os ombros
+  passam do topo do monitor e do painel, os braços passam dos lados —, some na borda de baixo da
+  tela (100 px da cintura ficam escondidos, `FIGURE_HIDDEN`) e projeta uma **sombra** no painel e
+  na tela atrás (`shaders/ui/engineer_popout.gdshader`: a parte de baixo, ainda "na tela", tem as
+  linhas de varredura e o tom do monitor, sumindo para cima; a sombra é a silhueta desfocada e
+  deslocada, só sobre o painel). Ao entrar, a figura sobe de dentro do monitor. O monitor e o
+  painel continuam do mesmo tamanho; a coluna da legenda ficou mais estreita (258 px) e o painel
+  desceu 54 px, para a cabeça dele não cobrir os avisos da corrida. O painel sai quando a fala
+  acaba.
 - **Configurações › Engenheiro** (`engineer` no `settings.cfg`): para cada engenheiro, desligado /
-  só a foto / só o áudio / foto e áudio; idioma da voz (inglês ou japonês); volume do rádio. Com
-  mais de um ligado, cada corrida sorteia um.
+  só a foto / só o áudio / foto e áudio; idioma da voz (inglês ou japonês); **volume da voz**
+  (`volume`, só a fala, no canal `Radio`) e **efeitos do rádio** (`fx_volume`: clique, chiado,
+  estalos e bipe, num canal próprio). Os dois controles aparecem também em Configurações › Áudio.
+  Um `settings.cfg` antigo, só com `volume`, usa o mesmo valor nos dois. Com mais de um engenheiro
+  ligado, cada corrida sorteia um.
 - Os retratos e os sons são lidos do disco quando o editor ainda não os importou.
 - A largada depois de uma classificatória usa as falas `quali_pole` (pole) ou `quali_bad` (terço
   final do grid); a entrada no box com peça quebrada, `pit_repair`.
@@ -1310,6 +1458,39 @@ Todos os menus funcionam com o controle: D-pad/analógico navegam (o primeiro to
 item, e as telas novas já abrem focadas), A confirma, B volta/fecha, Start pausa na pista (a pausa
 tem o botão Garagem). O item focado ganha um contorno no acento secundário, e as listas rolam até
 ele.
+
+**Dica de seleção dos menus** (`scripts/ui/focus_hint.gd`, um só, criado pelo `GameSettings`): a
+mesma do seletor de pneus, em todos os menus. Ao passar de um item para outro com o controle ou o
+teclado toca o toque curto de seleção (`UiSounds.tyre_move`) e um marcador na cor de destaque
+desliza do item anterior até o novo e pulsa nele (moldura com cantoneiras, véu que acende e some e a
+barra embaixo). Escuta a troca de foco da janela (`Viewport.gui_focus_changed`), sem mexer em cada
+tela; com o mouse o marcador some e nada toca, e a troca de foco que não é do jogador (a tela foi
+refeita) não toca. **Os quatro lados só movem o foco**; nenhum edita um campo. Os controles que
+usam ESQUERDA/DIREITA para si — o controle deslizante (`Slider`) e o carrossel de pistas (meta
+`side_edit`) — só são editados depois de confirmados: em foco, os lados passam por eles e aparece a
+dica "A editar"; A/Enter entra na edição (marcador amarelo, dica "◄ ► ajustar · B concluir"); B/Esc
+ou A concluem, sem voltar a tela (nas Configurações o B em edição não fecha a janela), e CIMA/BAIXO
+também concluem. Na sala online, cuja tela se refaz a cada troca de pista, o carrossel novo herda a
+edição. **Telas de criação de partida** (Jogar solo, tela dividida e a sala online):
+`MultiplayerPanel.link_spatial` liga os quatro lados de cada item ao vizinho daquele lado pela
+posição na tela — dos que estão inteiros para aquele lado, o mais próximo, de preferência na mesma
+linha (para os lados) ou na mesma coluna (para cima e para baixo). O foco anda sempre na direção
+apertada: BAIXO desce pela coluna em que está (na sala, a da corrida ou a dos pilotos, até o
+rodapé), ESQUERDA/DIREITA trocam de coluna, e na ponta o foco fica onde está. A busca padrão do
+motor escolhia o carrossel, largo e logo acima, em vez do vizinho da mesma linha. As abas, o
+conteúdo que rola e os botões fixos entram como grupos empilhados (o rodapé conta como abaixo de
+tudo, mesmo com a rolagem). Nessas telas o logo e o contador de créditos saem e o painel sobe até o
+topo (`MenuUI.set_tall`, `PANEL_TOP_TALL`), para caberem mais opções sem rolar
+(`tests/menu_focus_test.gd`, `tests/ui_nav_test.gd`; `tests/capture_room.gd` confere a sala inteira).
+
+**Paginação no lugar da rolagem** (`scripts/ui/paged_box.gd`): na garagem do menu, a Loja, o
+Estúdio, a Galeria e o Piloto mostram uma página por vez, com a barra "◄ PÁGINA 2 / 5 ►" embaixo. As
+quebras caem entre as linhas do conteúdo (nenhum cartão cortado ao meio; um título de seção não
+fica sozinho no fim da página). No controle, L2/R2 passam as páginas e o foco abre sozinho a página
+do item (descer do último item abre a seguinte); no mouse, as setas ou a roda. No Estúdio e na
+Galeria as abas de categoria ficam fixas à esquerda (a coluna delas tem o seu paginador compacto,
+"1/2") e no Piloto os botões das seções ficam fixos em cima (`paged = true` em `StudioPanel`,
+`GalleryPanel` e no painel do piloto; o painel da garagem durante a corrida continua rolando).
 
 **Dicas de botão** (`scripts/ui/pad_hints.gd`): com o controle em uso, a interface mostra o desenho
 do botão ao lado do que ele faz; com teclado e mouse as dicas somem. Os nomes seguem o controle
@@ -1481,15 +1662,17 @@ juntas de painel).
 
 ### Asfalto com reflexo
 
-O asfalto de **todas as pistas** reflete (antes só o de Las Vegas à noite e o verniz da Rainbow
-Raceway):
+O chão espelhado é da **chuva**; no seco o asfalto é fosco de dia e, à noite, guarda metade do
+reflexo que tinha até a 0.18.0:
 
-- **De dia:** brilho acetinado — o céu refletido em ângulo rasante (o asfalto clareia ao longe) e o
-  clarão do sol na direção dele —, um pouco mais áspero fora das manchas lisas.
-- **À noite:** o asfalto escurece e brilha como molhado, em poças: as luzes de verdade da pista
-  (refletores, postes, lanternas dos carros) deixam o clarão delas no chão e as luzes distantes
-  aparecem em **riscos de cor** que vêm do horizonte até a câmera (colunas de cor pela direção do
-  raio refletido, mais fortes em ângulo rasante).
+- **Seco, de dia:** asfalto fosco (`day_roughness` 0,9, `day_specular` 0,2 em todos os presets),
+  sem o brilho acetinado de antes. O cimento polido dos boxes continua acetinado.
+- **Seco, à noite:** o asfalto escurece e as luzes da pista (refletores, postes, lanternas dos
+  carros) deixam o clarão no chão, com as luzes distantes em **riscos de cor** que vêm do horizonte
+  até a câmera, tudo com **metade da força** de antes (`NIGHT_DRY_SHINE` 0,5).
+- **Chuva (dia ou noite):** o uniform global `rain_wet` (posto pelo `Daylight.rain`) leva o
+  asfalto ao molhado inteiro: mais escuro, liso e espelhado, com poças mais lisas e os **anéis das
+  gotas** se abrindo no chão; à noite os riscos de cor voltam com a força toda.
 - **As luzes de cada lugar** (`TrackMaterials.SHINE`, escolhido pelo `RaceTrack`): **autódromos**
   (Monza e Suzuka: branco frio e quente dos refletores e algumas cores das placas), **Mônaco** (o
   âmbar das ruas, janelas, o turquesa dos iates), **Las Vegas** (o neon dos cassinos, o mais forte
@@ -1532,6 +1715,19 @@ os presets ficam em `scripts/world/daylight_presets.gd`. Trocar é instantâneo,
   pista. Sakura: árvores rosa/branco/verde, pétalas caindo, algumas na pista e muitas no chão.
   Fantasia: grama rosa, árvores roxas e céu verde-água.
 - Nós que reagem ao ambiente entram no grupo `mood_aware` e recebem `apply_mood(horário, ambiente)`.
+- **Noite mais visível:** o preset da noite tem mais luar (0,27 em vez de 0,16), mais luz ambiente
+  (0,43 em vez de 0,3), preenchimento e contorno um pouco mais fortes e o céu um tom acima; a
+  exposição quase não mudou (1,18), para neons e refletores não estourarem. As pistas com luz
+  própria (Atlantis, por exemplo) subiram junto.
+- **Clima (chuva):** `Daylight.rain` troca o preset do horário pelo `DaylightPresets.rainy(horário)`
+  (céu encoberto e cinza, sol fraco e difuso, mais neblina) e põe o uniform global `rain_wet` em 1
+  (asfalto molhado, veja "Asfalto com reflexo"). O efeito da chuva é o `scripts/world/rain_fx.gd`,
+  feito para custar pouco: **uma malha só** (um cilindro em volta da câmera, desenhado em espaço de
+  câmera pelo `shaders/track/rain_streaks.gdshader`, com três camadas de riscos calculadas no
+  shader: nenhuma partícula de gota), os anéis das gotas no próprio shader do asfalto, um **spray**
+  de poucas partículas atrás de cada carro acima de 9 m/s (reusa a malha da fumaça dos pneus) e um
+  laço de 2 s de ruído de chuva sintetizado, baixo. Funciona na tela dividida (a malha segue a
+  câmera de cada tela). Fora da chuva nada disso existe na cena.
 
 ## Sons do carro
 
@@ -2824,7 +3020,7 @@ a apresentação antes da largada e sem modo espectador).
     / câmbio · I câmera · U olhar para trás · J voltar à pista · Backspace boxes (duas vezes) · ;
     limitador · ' tração;
   - **Controle:** RT acelera · LT freia · B ré · analógico esquerdo · A DRS · → do direcional boost ·
-    LB/RB marchas · X câmbio · Y câmera · R3 olhar para trás · L3 voltar à pista · Back boxes (duas
+    LB/RB marchas · X câmbio · Y câmera · analógico direito ◄ ► pneu (grid e boxes) · R3 olhar para trás · L3 voltar à pista · Back boxes (duas
     vezes) · ← do direcional limitador · ↑/↓ balanço de freio · Start pausa.
   Pneu do pit stop: jogador 1 nas teclas 1/2/3, jogador 2 nas teclas 8/9/0. Esc pausa (para os dois).
   O mapa de ações do jogo é um só e só conhece o primeiro controle, então na tela dividida os dois
@@ -2937,11 +3133,13 @@ liberada pelo nível) e paga.
 - **Salas**: corrida rápida (fila, larga quando todos marcam pronto), Custom (nome, senha, pista,
   voltas 3/5/10/15, bots e dificuldade, **corredores no grid** 2–14 — jogadores + bots; a sala
   aceita até 10 jogadores —, classificatória (voltas, tempo limite, colisão e se infração anula a
-  volta), DRS, colisões no box, horário, ambiente; o anfitrião
+  volta), DRS, colisões no box, volta de aquecimento, guia de linha ideal (`line_guide`: desligada
+  pelo anfitrião, a guia não é criada para nenhum jogador da sala, no torneio inteiro, e a tecla
+  dela não faz nada; o HUD avisa "SEM LINHA IDEAL" no grid), horário, ambiente; o anfitrião
   larga), contra bots (do grupo). Quem está na sala Custom convida amigos online, e o convidado
   entra mesmo com senha.
 - **Sala de espera**: quando o jogador está numa sala, o painel do multiplayer ocupa a tela quase
-  toda (`MenuUI.set_wide`; o logo sai) em duas colunas: à esquerda a corrida (modo, carrossel de
+  toda (`MenuUI.set_wide`; o logo e o contador de créditos saem e o painel vai até o topo) em duas colunas: à esquerda a corrida (modo, carrossel de
   pistas, lista do torneio e ajustes da prova), à direita os **cards dos jogadores** numa grade de
   duas colunas (`scripts/ui/player_card.gd`), a classificatória e a senha. As ações (pronto, só
   assistir, largar, sair) ficam num rodapé fixo, fora da rolagem.
@@ -2958,13 +3156,35 @@ liberada pelo nível) e paga.
   (nome, sigla e nível guardados na primeira corrida). Quando a corrida acaba para todos, o servidor
   soma os pontos (25 18 15 12 10 8 6 4 2 1, +1 pela volta mais rápida; quem abandona ou é
   desclassificado não pontua; desempate por vitórias e melhor resultado) e manda o placar para
-  todos da sala (mensagem `tournament`). A **tela entre corridas** (`scripts/ui/tournament_screen.gd`,
-  por cima da corrida ou do menu, depois do pódio) mostra as linhas na ordem de antes, os pontos
+  todos da sala (mensagem `tournament`). O fim de cada corrida é **uma tela só**
+  (`scripts/ui/tournament_screen.gd`, por cima da corrida ou do menu; antes eram três seguidas:
+  pódio, resultado e placar). Quem termina já a vê, com três abas: **RESULTADO DA CORRIDA** (o
+  grid no estilo do placar, ao vivo: tempo, melhor volta e os pontos que a posição vale; quem
+  ainda corre aparece "em pista"), **PLACAR DO TORNEIO** e **DETALHES** (a tabela completa, as
+  penalidades e o prêmio da corrida, com a roleta do vencedor). Os botões são os de todas as telas
+  antigas — **PRÓXIMA CORRIDA** (desligado, com o aviso "Aguardando os outros jogadores
+  terminarem a corrida…", até o placar chegar), **Pódio**, **Assistir** e **Continuar
+  dirigindo** — mais um **"sair do torneio"** pequeno e vermelho no canto, que pede confirmação
+  e sai da sala; não há mais "voltar". Com a tela aberta os motores ficam a 10%. Quando todos
+  terminam o placar chega, a aba dele abre (a tela volta sozinha se estava escondida) e mostra
+  as linhas na ordem de antes, os pontos
   ganhos ao lado, os totais subindo em contagem e as linhas trocando de lugar até a ordem nova. A
   próxima pista larga sozinha depois do intervalo (24 s), ou antes, se todos os pilotos pedirem
   (`tour_ready`). No fim, o resultado final com o campeão; os três primeiros jogadores ganham
   créditos (400/250/150 por pista) e a sala volta para o lobby. Durante o torneio a sala fica
   fechada para novos pilotos (dá para entrar como observador).
+  - **Horário, ambiente e clima por pista:** cada linha da lista do torneio tem os três, escolhidos
+    pelo anfitrião (`room_settings` com `tournament_mood: {index, time_of_day, biome, weather}`; a
+    lista inteira fica em `settings.tournament_moods`). O servidor valida (`Tournament.clean_mood`:
+    faixa de cada valor, pista sem chuva volta ao clima padrão) e todos na sala veem. Mensagem ou
+    sala antiga sem esses campos usa o padrão (dia, ambiente da pista, clima padrão). O clima de
+    cada corrida é sorteado uma vez (`Tournament.rain_at`) e não muda se a corrida recomeçar; o
+    placar entre as corridas mostra como será a próxima pista (`next_mood`) e avisa se vai chover.
+  - **Pneus limitados:** veja "Pneus limitados no torneio"; o placar tem a coluna PNEUS QUE RESTAM
+    (`rows[].tyres`) e a sala mostra o saldo do jogador (`tour.tyres`).
+  - **Protocolo 14** (`NetProtocol.VERSION`): clima, moods por pista, pneu escolhido no grid
+    (`race_cmd` `start_compound`) e estoque de pneus. O servidor precisa ser atualizado junto com
+    o cliente.
 - **Comportamento** (`scripts/net/behavior.gd`): pontuação de 0 a 100 por conta (começa em 80; fica
   em `counters.behavior`, só o servidor escreve). Cada colisão em que o jogador é o culpado
   (penalidade COLISÃO do diretor de prova) tira 6 se a vítima é outro jogador ou 2 se é um bot, e
@@ -3219,7 +3439,18 @@ godot --headless --path . -s res://tests/compile_check.gd   # carrega todos os s
 godot --headless --path . -s res://tests/ccd_probe.gd       # carro não "para do nada" em zebra/raspão a 320 km/h e não atravessa muros
 godot --headless --path . -s res://tests/highspeed_probe.gd # pneus em alta velocidade: carga, aderência, boost, toque de direção, batente
 godot --headless --path . -s res://tests/engineer_test.gd   # engenheiro no rádio: falas de início/fim/colisão sempre e alternadas, intervalo de 10 a 30 s, fila, configurações e uma corrida
-godot --headless --path . -s res://tests/tournament_test.gd # torneio (pontos, placar entre corridas, intervalo), comportamento (variação e grid) e card de jogador; abre o próprio servidor
+godot --headless --path . -s res://tests/tournament_test.gd # torneio (pontos, placar entre corridas, intervalo, horário/ambiente/clima por pista, pneus limitados), comportamento (variação e grid) e card de jogador; abre o próprio servidor
+godot --headless --path . -s res://tests/weather_test.gd -- --offline    # clima: sorteio de 10% com semente, pistas sem chuva, aderência por composto, estoque de pneus, moods do torneio e carros na pista molhada e seca
+godot --headless --path . -s res://tests/tyre_grid_test.gd -- --offline  # pneu escolhido no grid e pneus limitados numa corrida: gasto na largada e no pit stop, esgotado recusado, jogo usado
+godot --headless --path . -s res://tests/rain_race_test.gd -- --offline  # corrida de 3 voltas na chuva: bots com pneu de chuva, pit stop obrigatório, ritmo recalculado
+godot --path . -s res://tests/capture_tyre_selector.gd -- <pasta> [clima 0/1] [estoque "a,b,c"] [prefixo] [telas 1/2] --offline # seletor de pneus no grid e nos boxes
+godot --headless --path . -s res://tests/menu_focus_test.gd      # dica de seleção dos menus (toque e marcador), os quatro lados andando na direção apertada sem editar campo, slider editado só depois do A, paginador sem cortar itens
+godot --headless --path . -s res://tests/server_probe_test.gd    # sonda de servidor (responde / sem resposta, com um servidor ENet de teste) e o cartão do servidor oficial com a engrenagem
+godot --path . -s res://tests/capture_menu_nav.gd -- --offline <pasta>  # capturas: início com Multiplayer aberto, garagem paginada, slider em edição, cartão do servidor oficial
+godot --headless --path . -s res://tests/formation_test.gd       # volta de aquecimento: fila antes do grid, 80 km/h, sem ultrapassar, pneu esquenta e não gasta, cada um na sua vaga, depois a largada; reinício direto no grid com os pneus guardados
+godot --path . -s res://tests/capture_formation.gd -- <pasta> --offline  # capturas da volta de aquecimento
+godot --headless --path . -s res://tests/finish_screens_test.gd [-- <pasta>]  # ultrapassagem (torcida e brilho verde), motores a 10% no resultado, ASSISTIR e a tela única do torneio (com a pasta e janela, salva capturas)
+godot --path . -s res://tests/capture_name_tags.gd -- <pasta> --offline  # nomes sobre os carros, de dia e à noite
 godot --path . -s res://tests/capture_room.gd -- <pasta> --offline # sala de espera com cards, torneio, dicas do controle, editor do card, manual e o placar do torneio
 godot --headless --path . -s res://tests/net_test.gd        # multiplayer de ponta a ponta, com votações de pausa/voltar/recomeçar (precisa do libSQL local; SPEEDORU_TEST_DB=local usa o banco em arquivo)
 godot --headless --path . -s res://tests/track_cache_test.gd -- --server # pista do servidor copiada do cache: mesmos shapes de colisão e raios batendo nas barreiras
@@ -3269,6 +3500,7 @@ godot --headless --path . -s res://tests/user_data_migration_test.gd # nome Spee
 godot --headless --path . -s res://tests/server_host_migration_test.gd -- --offline  # endereço antigo do servidor oficial (speedoru.padoru.org) vira play.speedoru.padoru.org no arquivo da conta
 godot --headless --path . -s res://tests/parts_test.gd     # cada variante de peça monta no carro, com dano, DRS e retrovisores, e está numa roleta
 godot --headless --path . -s res://tests/return_pit_test.gd # voltar aos boxes com confirmação, dano replicado na rede, contadores das ações
+godot --headless --path . -s res://tests/pit_time_test.gd # pit stop no tempo normal mesmo amassado e mais longo só com peça faltando (jogador, batida e bots), analógico direito no seletor de pneus, modo de câmera salvo por jogador
 godot --headless --path . -s res://tests/offtrack_probe.gd  # fora da pista: velocidade perdida e aderência lateral por piso
 godot --path . -s res://tests/capture_online.gd -- <pasta> <porta> --offline  # telas do multiplayer + corrida online
 ```

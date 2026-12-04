@@ -132,6 +132,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_echo():
 		return
+	# Slider em edição (scripts/ui/focus_hint.gd): B/Esc conclui a edição, não fecha a tela
+	var hint := get_node_or_null("/root/Settings/FocusHint")
+	if hint != null and hint.call("editing") != null and event.is_action_pressed("ui_cancel"):
+		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("open_settings") or event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
@@ -507,7 +511,8 @@ func _build_engineer() -> void:
 	_content.add_child(note)
 	_header("Voz")
 	_option("engineer", "language", "Idioma da voz", ["Inglês", "Japonês"], "a legenda continua em português")
-	_slider("engineer", "volume", "Volume do rádio", 0.0, 1.5, 0.05, _pct)
+	_slider("engineer", "volume", "Volume da voz", 0.0, 1.5, 0.05, _pct)
+	_slider("engineer", "fx_volume", "Efeitos do rádio (clique, chiado, bipe)", 0.0, 1.5, 0.05, _pct)
 
 
 func _build_audio() -> void:
@@ -516,6 +521,9 @@ func _build_audio() -> void:
 	_slider("audio", "car", "Carro (motor, pneus, batidas)", 0.0, 1.5, 0.05, _pct)
 	_slider("audio", "music", "Música", 0.0, 1.5, 0.05, _pct)
 	_slider("audio", "ambient", "Som ambiente (torcida, palmas)", 0.0, 1.5, 0.05, _pct)
+	# (os mesmos controles da aba ENGENHEIRO, aqui junto dos outros volumes)
+	_slider("engineer", "volume", "Voz do engenheiro", 0.0, 1.5, 0.05, _pct)
+	_slider("engineer", "fx_volume", "Efeitos do rádio do engenheiro", 0.0, 1.5, 0.05, _pct)
 	_toggle("audio", "mute_unfocused", "Silenciar com a janela em segundo plano")
 	_header("Música")
 	_toggle("audio", "music_on", "Música de fundo (M)")

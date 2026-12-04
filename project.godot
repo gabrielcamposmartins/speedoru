@@ -228,6 +228,10 @@ night={
 "type": "float",
 "value": 0.0
 }
+rain_wet={
+"type": "float",
+"value": 0.0
+}
 petals={
 "type": "float",
 "value": 0.0

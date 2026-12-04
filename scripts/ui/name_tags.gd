@@ -7,7 +7,9 @@ extends Control
 ## outro está). Some aos poucos ao passar disso (FADE_S antes do limite já começa a apagar) e
 ## também com o carro escondido ou atrás da câmera.
 ##
-## Desenhado em 2D por cima da cena (a posição vem da câmera), embaixo dos painéis do HUD.
+## Desenhado em 2D por cima da cena (a posição vem da câmera), embaixo dos painéis do HUD: só as
+## letras, com uma borda escura fina para dar contraste sobre pista clara ou escura (sem caixa nem
+## pílula atrás), e uma bolinha com a cor do carro antes do nome.
 ## Sem class_name: o HUD carrega com preload.
 
 ## Distância em tempo (s) a partir da qual o nome não aparece, e a faixa em que ele vai sumindo.
@@ -19,6 +21,8 @@ const MIN_SPEED := 15.0
 const HEIGHT := 1.55
 ## Velocidade de aparecer/sumir (1/s).
 const FADE_RATE := 5.0
+## Cor da borda das letras (e do aro da bolinha).
+const OUTLINE := Color(0.03, 0.02, 0.07)
 
 var hud: RaceModeHud
 ## RaceEntry → opacidade atual (0..1).
@@ -55,6 +59,12 @@ static func gap_time(ds: float, behind_speed: float) -> float:
 ## Opacidade que o rótulo deve ter para uma distância em segundos (0 a partir de GAP_S).
 static func alpha_for(gap: float) -> float:
 	return 1.0 - smoothstep(GAP_S - FADE_S, GAP_S, gap)
+
+
+## Largura (px) da borda escura das letras para o tamanho de letra `fs`: fina, mas o bastante para
+## o nome se ler sobre asfalto claro, grama, céu e pista noturna.
+static func outline_size(fs: int) -> int:
+	return clampi(int(round(fs * 0.26)), 3, 5)
 
 
 ## Só carros de outros jogadores de uma corrida em rede (net_id), nunca bots nem o próprio.
@@ -121,10 +131,11 @@ func _draw() -> void:
 		var fs := int(round(lerpf(16.0, 11.0, clampf((float(it[0]) - 8.0) / 60.0, 0.0, 1.0))))
 		var text := e.name if e.name != "" else e.code
 		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		var pad := Vector2(fs * 0.55, fs * 0.22)
-		var chip := fs * 0.32
-		var box := Rect2(p - Vector2((ts.x + chip + pad.x * 2.0 + 4.0) * 0.5, ts.y + pad.y * 2.0 + 6.0),
-			Vector2(ts.x + chip + pad.x * 2.0 + 4.0, ts.y + pad.y * 2.0))
+		var chip := fs * 0.42
+		var gap := fs * 0.3
+		# Borda fina: de 3 px no nome pequeno a 4 px no grande
+		var edge := outline_size(fs)
+		var box := Rect2(p - Vector2((ts.x + chip + gap) * 0.5, ts.y + 5.0), Vector2(ts.x + chip + gap, ts.y))
 		for tries in 5:
 			var hit := false
 			for other in placed:
@@ -133,20 +144,15 @@ func _draw() -> void:
 				break
 			box.position.y -= box.size.y + 4.0
 		placed.append(box)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.04, 0.03, 0.09, 0.62 * a)
-		sb.set_corner_radius_all(int(box.size.y * 0.5))
-		sb.border_color = Color(e.color, 0.85 * a)
-		sb.set_border_width_all(1)
-		draw_style_box(sb, box)
-		# Cor da equipe/carro e o nome
-		draw_circle(box.position + Vector2(pad.x + chip * 0.5, box.size.y * 0.5), chip * 0.5, Color(e.color, a))
-		draw_string(font, box.position + Vector2(pad.x + chip + 4.0, pad.y + font.get_ascent(fs)), text,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, a))
-		# Setinha (ou um fio, se o rótulo subiu) apontando para o carro
-		var tip := Vector2(p.x, p.y - 1.0)
+		# Cor do carro (bolinha com aro escuro) e o nome, só letras com a borda escura
+		var dot := box.position + Vector2(chip * 0.5, box.size.y * 0.52)
+		draw_circle(dot, chip * 0.5 + edge * 0.5, Color(OUTLINE, a))
+		draw_circle(dot, chip * 0.5, Color(e.color, a))
+		var at := box.position + Vector2(chip + gap, font.get_ascent(fs))
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, edge, Color(OUTLINE, a))
+		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, a))
+		# Sem a setinha: o nome fica logo acima do carro. Só quando ele subiu para não cobrir outro
+		# nome entra um fio fino até o carro
 		if box.end.y < p.y - 8.0:
-			draw_line(Vector2(p.x, box.end.y), tip, Color(e.color, 0.6 * a), 1.0)
-		else:
-			draw_colored_polygon(PackedVector2Array([tip, Vector2(p.x - 4.0, box.end.y), Vector2(p.x + 4.0, box.end.y)]),
-				Color(e.color, 0.85 * a))
+			draw_line(Vector2(p.x, box.end.y + 2.0), Vector2(p.x, p.y - 1.0), Color(OUTLINE, 0.5 * a), 3.0)
+			draw_line(Vector2(p.x, box.end.y + 2.0), Vector2(p.x, p.y - 1.0), Color(e.color, 0.8 * a), 1.0)

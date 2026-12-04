@@ -20,12 +20,20 @@ const TABS := [["rooms", "SALAS"], ["friends", "AMIGOS"], ["party", "GRUPO"], ["
 	["profile", "PERFIL"], ["server", "SERVIDOR"]]
 const DIFFICULTIES := ["Fácil", "Médio", "Difícil", "Mista"]
 const PAD := preload("res://scripts/ui/pad_hints.gd")
+const SERVER_PROBE := preload("res://scripts/net/server_probe.gd")
 const PLAYER_CARD := preload("res://scripts/ui/player_card.gd")
 const CardArt := preload("res://scripts/ui/card_art.gd")
 const Behavior := preload("res://scripts/net/behavior.gd")
 const Tournament := preload("res://scripts/net/tournament.gd")
+const Weather := preload("res://scripts/race/weather.gd")
+const TyreStock := preload("res://scripts/net/tyre_stock.gd")
 
 static var tab := "rooms"
+## Aba Servidor: a engrenagem está aberta (outro endereço, salvos, histórico e hospedar)?
+static var server_advanced := false
+## Última sonda do servidor oficial ("", "checking", "up", "down") e quando foi (ms).
+static var _probe_state := ""
+static var _probe_at := -1000000
 
 var ui: MenuUI
 var net: Node
@@ -55,6 +63,11 @@ var _host_log: Label
 var _host_uptime: Label
 var _address_edit: LineEdit
 var _name_edit: LineEdit
+## Cartão do servidor oficial: a bolinha e o texto do estado (atualizados sem refazer a tela).
+var _official_dot: Label
+var _official_status: Label
+var _probe: Node
+var _status_clock := 0.0
 
 
 func setup(p_ui: MenuUI) -> void:
@@ -124,6 +137,87 @@ func _focusables() -> Array[Control]:
 	return out
 
 
+## Liga os quatro lados (CIMA, BAIXO, ESQUERDA, DIREITA) de cada controle ao vizinho daquele lado
+## pela posição na tela: dos que estão inteiros para aquele lado, o mais próximo — de preferência
+## na mesma linha (para os lados) ou na mesma coluna (para cima e para baixo). O foco anda sempre
+## na direção apertada: BAIXO na coluna da corrida desce por ela, sem passar para a dos pilotos, e
+## DIREITA leva à coluna ao lado. A busca padrão do motor mede a distância entre retângulos, e um
+## controle largo logo acima (o carrossel de pistas sobre a grade de opções) ganhava do vizinho da
+## mesma linha.
+## `groups`: os contêineres da tela, de cima para baixo (as abas, o conteúdo que rola, o rodapé
+## fixo). Cada grupo conta como inteiro abaixo do anterior, mesmo quando o conteúdo é mais alto que
+## a rolagem e o fim dele cai, na tela, abaixo do rodapé.
+## Sem vizinho de um lado: para os lados e para baixo o foco fica onde está; para cima vale a busca
+## do motor. Chamar depois que a tela assentar (as posições precisam valer).
+static func link_spatial(groups: Array) -> void:
+	var list: Array[Control] = []
+	var rects: Array[Rect2] = []
+	var floor_y := -INF
+	for group: Variant in groups:
+		if not is_instance_valid(group) or not (group as Node).is_inside_tree():
+			continue
+		if group is Control and not (group as Control).is_visible_in_tree():
+			continue
+		var part: Array[Control] = []
+		_collect_focusable(group as Node, part)
+		if part.is_empty():
+			continue
+		var top := INF
+		for c in part:
+			top = minf(top, c.get_global_rect().position.y)
+		var shift := maxf(floor_y + 1.0 - top, 0.0) if floor_y > -INF else 0.0
+		for c in part:
+			var r := c.get_global_rect()
+			r.position.y += shift
+			list.append(c)
+			rects.append(r)
+		for k in range(rects.size() - part.size(), rects.size()):
+			floor_y = maxf(floor_y, rects[k].end.y)
+	for i in list.size():
+		var c := list[i]
+		var me := rects[i]
+		for side: int in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			var sideways := side == SIDE_LEFT or side == SIDE_RIGHT
+			var best := -1
+			var best_score := INF
+			for k in list.size():
+				if k == i:
+					continue
+				var r := rects[k]
+				# Distância na direção apertada (só vale quem está inteiro para aquele lado)
+				var gap := 0.0
+				match side:
+					SIDE_LEFT:
+						gap = me.position.x - r.end.x
+					SIDE_RIGHT:
+						gap = r.position.x - me.end.x
+					SIDE_TOP:
+						gap = me.position.y - r.end.y
+					_:
+						gap = r.position.y - me.end.y
+				if gap < -2.0:
+					continue
+				# Distância entre as duas faixas na outra direção (0 = mesma linha ou mesma coluna)
+				var apart := maxf(maxf(r.position.y - me.end.y, me.position.y - r.end.y), 0.0) if sideways \
+					else maxf(maxf(r.position.x - me.end.x, me.position.x - r.end.x), 0.0)
+				# (no empate, o que tem o centro mais alinhado)
+				var off := absf(r.get_center().y - me.get_center().y) if sideways else absf(r.get_center().x - me.get_center().x)
+				var score := apart * 3.0 + maxf(gap, 0.0) + off * 0.001
+				if score < best_score:
+					best_score = score
+					best = k
+			var path := c.get_path_to(list[best] if best >= 0 else c)
+			match side:
+				SIDE_LEFT:
+					c.focus_neighbor_left = path
+				SIDE_RIGHT:
+					c.focus_neighbor_right = path
+				SIDE_TOP:
+					c.focus_neighbor_top = path if best >= 0 else NodePath("")
+				_:
+					c.focus_neighbor_bottom = path
+
+
 static func _collect_focusable(node: Node, out: Array[Control]) -> void:
 	for child in node.get_children():
 		if child.is_queued_for_deletion():
@@ -166,7 +260,7 @@ func _rebuild() -> void:
 	# A sala ocupa a tela quase toda (cards dos pilotos ao lado dos ajustes); as outras abas, o
 	# painel normal. As dicas do controle e o que os botões fazem recomeçam a cada montagem.
 	var in_room: bool = net != null and net.online and tab == "rooms" and not (net.room as Dictionary).is_empty()
-	ui.set_wide(in_room)
+	ui.set_wide(in_room, 0.62, true)
 	ui.pad_actions = {}
 	ui.set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"]])
 	if net == null or not net.online:
@@ -451,32 +545,148 @@ func _build_offline() -> void:
 # ---------------------------------------------------------------------------
 # Servidor: conexão, salvos, histórico e hospedar
 # ---------------------------------------------------------------------------
+static func _is_official(host_name: String, port: int) -> bool:
+	return host_name == NetProtocol.DEFAULT_HOST and port == NetProtocol.DEFAULT_PORT
+
+
+## A sonda só roda no jogo de verdade (os testes sem janela e o modo --offline não tocam no
+## servidor oficial).
+static func _probe_allowed() -> bool:
+	return DisplayServer.get_name() != "headless" and not "--offline" in OS.get_cmdline_user_args() + OS.get_cmdline_args()
+
+
+## Pergunta ao servidor oficial se ele responde (quando o jogo não está ligado nele). No máximo
+## uma sonda a cada 20 s; o resultado vale para as próximas vezes que a tela abrir.
+func _probe_official() -> void:
+	if not _probe_allowed() or _probe_state == "checking" and is_instance_valid(_probe):
+		return
+	if Time.get_ticks_msec() - _probe_at < 20000 and _probe_state in ["up", "down"]:
+		return
+	if not is_instance_valid(_probe):
+		_probe = SERVER_PROBE.new()
+		_probe.name = "ServerProbe"
+		add_child(_probe)
+		_probe.connect("finished", func(up: bool) -> void:
+			_probe_state = "up" if up else "down"
+			_probe_at = Time.get_ticks_msec()
+			_sync_official_status())
+	_probe_state = "checking"
+	_probe.call("start", NetProtocol.DEFAULT_HOST, NetProtocol.DEFAULT_PORT)
+
+
+## Estado do servidor oficial agora: [texto, cor]. Ligado nele, vem da própria conexão (com o
+## ping); senão, da sonda.
+func official_status() -> Array:
+	var official := _is_official(net.server_host, net.server_port)
+	if official and net.online:
+		var ping: int = net.ping_ms()
+		return ["online · %d ms" % ping if ping >= 0 else "online", Retro.c("good")]
+	if official and net._connecting:
+		return ["conectando…", Retro.c("warn")]
+	if official and net._retry > 0.0:
+		return ["sem resposta · nova tentativa em %d s" % ceili(net._retry), Retro.c("bad")]
+	match _probe_state:
+		"checking":
+			return ["verificando…", Retro.c("warn")]
+		"up":
+			return ["online", Retro.c("good")]
+		"down":
+			return ["sem resposta", Retro.c("bad")]
+	return ["desconectado", Retro.c("muted")]
+
+
+func _sync_official_status() -> void:
+	if not is_instance_valid(_official_status) or not is_instance_valid(_official_dot) or net == null:
+		return
+	var st := official_status()
+	_official_status.text = "%s  ·  %s" % [NetProtocol.format_address(NetProtocol.DEFAULT_HOST, NetProtocol.DEFAULT_PORT), st[0]]
+	_official_status.add_theme_color_override("font_color", (st[1] as Color).lerp(Retro.c("text_2"), 0.35))
+	_official_dot.add_theme_color_override("font_color", st[1])
+
+
+func _process(delta: float) -> void:
+	_status_clock += delta
+	if _status_clock > 0.5:
+		_status_clock = 0.0
+		_sync_official_status()
+
+
+## Aba Servidor (e a tela inteira quando offline). O servidor oficial (NetProtocol.DEFAULT_HOST) é
+## o padrão: um cartão com o endereço, o estado dele (online e o ping, conectando, sem resposta) e
+## CONECTAR. Digitar outro endereço, os servidores salvos, as últimas conexões e hospedar ficam
+## atrás da engrenagem (server_advanced); hospedando um servidor, ela já vem aberta.
 func _build_server() -> void:
 	var online: bool = net.online
+	var official := _is_official(net.server_host, net.server_port)
+	var official_address := NetProtocol.format_address(NetProtocol.DEFAULT_HOST, NetProtocol.DEFAULT_PORT)
+	var advanced: bool = server_advanced or (net.local_host != null and net.local_host.is_active())
 	var card := _card()
 	var top := _row(card)
-	top.add_child(_status_dot(online, false))
-	var addr: String = net.server_address()
-	var saved_name: String = net.server_name(net.server_host, net.server_port)
-	var label := saved_name
-	if label == "" and net.local_host and net.local_host.is_active() and net.server_port == net.local_host.port 			and net.server_host in ["127.0.0.1", "::1", "localhost"]:
-		label = "Este computador"
-	var where := "%s · %s" % [label, addr] if label != "" else addr
-	var state := "Conectado a %s" if online else ("Conectando a %s…" if net._connecting else "Sem conexão com %s")
-	var title := _label(state % where, "", 18)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	if online:
-		var ping: int = net.ping_ms()
-		if ping >= 0:
-			top.add_child(_label("%d ms" % ping, "RetroMuted"))
+	_official_dot = _label("●", "", 18)
+	_official_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_official_dot)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(names)
+	names.add_child(_label("SERVIDOR OFICIAL", "", 18))
+	_official_status = _label("", "", 13)
+	_official_status.name = "OfficialStatus"
+	names.add_child(_official_status)
+	if online and official:
 		top.add_child(_button("Desconectar", func() -> void:
 			net.disconnect_from_server()
 			_queue_rebuild()))
 	else:
+		var trying: bool = official and net._connecting
+		var connect_button := _button("CONECTANDO…" if trying else "CONECTAR", func() -> void: _connect_to(official_address), true, 150)
+		connect_button.name = "ConnectOfficial"
+		connect_button.disabled = trying
+		top.add_child(connect_button)
+	var gear := _button("⚙", func() -> void:
+		server_advanced = not advanced
+		_queue_rebuild())
+	gear.name = "ServerGear"
+	gear.custom_minimum_size = Vector2(42, 36)
+	gear.add_theme_font_size_override("font_size", 19)
+	gear.tooltip_text = "Outro servidor: digitar o endereço, servidores salvos, últimas conexões e hospedar o seu"
+	if advanced:
+		gear.theme_type_variation = "PrimaryButton"
+	top.add_child(gear)
+	if not (official and (online or net._connecting or net._retry > 0.0)):
+		_probe_official()
+	_sync_official_status()
+	var addr: String = net.server_address()
+	var saved_name: String = net.server_name(net.server_host, net.server_port)
+	# Ligado (ou tentando) em outro servidor: ele aparece embaixo do oficial
+	if not official:
+		var label := saved_name
+		if label == "" and net.local_host and net.local_host.is_active() and net.server_port == net.local_host.port \
+				and net.server_host in ["127.0.0.1", "::1", "localhost"]:
+			label = "Este computador"
+		var where := "%s · %s" % [label, addr] if label != "" else addr
+		var state := "Conectado a %s" if online else ("Conectando a %s…" if net._connecting else "Sem conexão com %s")
+		var other := _row(card)
+		other.add_child(_status_dot(online, false))
+		var title := _label(state % where, "", 15)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		other.add_child(title)
+		if online:
+			var ping: int = net.ping_ms()
+			if ping >= 0:
+				other.add_child(_label("%d ms" % ping, "RetroMuted"))
+			other.add_child(_button("Desconectar", func() -> void:
+				net.disconnect_from_server()
+				_queue_rebuild()))
+	if not online:
 		if net.last_error != "":
 			card.add_child(_label(net.last_error, "", 14, Retro.c("bad")))
 		card.add_child(_label("Salas, amigos, grupo, ranking e perfil precisam de um servidor. A corrida solo funciona offline (com o perfil deste aparelho).", "RetroMuted", 13))
+	if not advanced:
+		return
+	# Engrenagem: outro endereço, salvos, histórico e hospedar
+	_section("OUTRO SERVIDOR")
+	card = _card()
 	var row := _row(card)
 	row.add_child(_label("ENDEREÇO", "RetroKicker"))
 	_address_edit = LineEdit.new()
@@ -862,8 +1072,22 @@ func _build_room() -> void:
 	cols.add_child(right)
 	_build_room_race(left, room, st, tour, editable, custom)
 	_build_room_players(right, room, st, me, host, lobby, custom, tour)
+	# Controle: os quatro lados levam ao item que está daquele lado na tela (link_spatial)
+	_link_room()
 	if _friends.is_empty():
 		net.send_to_server("friends")
+
+
+## Sala: os quatro lados pela posição na tela (link_spatial), assim que os contêineres a arrumarem
+## — as abas em cima, a sala no meio (rola) e as ações no rodapé.
+func _link_room() -> void:
+	for i in 2:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	if net == null or (net.room as Dictionary).is_empty() or tab != "rooms":
+		return
+	link_spatial([_tabs, _content, _footer])
 
 
 ## Coluna da corrida: modo (corrida única ou torneio), pista(s) e ajustes.
@@ -912,7 +1136,7 @@ func _build_room_race(box: VBoxContainer, room: Dictionary, st: Dictionary, tour
 		# Controle: L2/R2 giram as pistas (L1/R1 são as abas do multiplayer)
 		ui._pad_carousel(carousel, PAD.LT, PAD.RT)
 	if touring:
-		_build_tour_list(box, tour, editable)
+		_build_tour_list(box, tour, editable, st, room)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 12)
@@ -929,18 +1153,32 @@ func _build_room_race(box: VBoxContainer, room: Dictionary, st: Dictionary, tour
 		func(i: int) -> void: _ask("room_settings", {"difficulty": i}))
 	_setting(grid, "DRS", ["Livre", "Até 1 s do carro da frente"], int(st.get("drs", 0)), editable,
 		func(i: int) -> void: _ask("room_settings", {"drs": i}))
-	_check(grid, "Colisões no box", bool(st.get("pit_collisions", true)), editable,
+	_check(grid, "Colisões no box", bool(st.get("pit_collisions", false)), editable,
 		func(on: bool) -> void: _ask("room_settings", {"pit_collisions": on}))
-	_setting(grid, "Horário", Array(DaylightPresets.TIME_NAMES), int(st.get("time_of_day", 0)), editable,
-		func(i: int) -> void: _ask("room_settings", {"time_of_day": i}))
-	_setting(grid, "Ambiente", Array(DaylightPresets.BIOME_NAMES), int(st.get("biome", 0)), editable,
-		func(i: int) -> void: _ask("room_settings", {"biome": i}))
+	_check(grid, "Volta de aquecimento", bool(st.get("formation", false)), editable,
+		func(on: bool) -> void: _ask("room_settings", {"formation": on}))
+	# Guia de linha ideal: desligada, não aparece para nenhum jogador da sala (vale no torneio todo)
+	_check(grid, "Guia de linha ideal", bool(st.get("line_guide", true)), editable,
+		func(on: bool) -> void: _ask("room_settings", {"line_guide": on}))
+	# Horário, ambiente e clima: da sala na corrida única; no torneio cada pista tem os seus (na
+	# lista de pistas, acima)
+	if not touring:
+		_setting(grid, "Horário", Array(DaylightPresets.TIME_NAMES), int(st.get("time_of_day", 0)), editable,
+			func(i: int) -> void: _ask("room_settings", {"time_of_day": i}))
+		_setting(grid, "Ambiente", Array(DaylightPresets.BIOME_NAMES), int(st.get("biome", 0)), editable,
+			func(i: int) -> void: _ask("room_settings", {"biome": i}))
+		if Weather.allows(track_id):
+			_setting(grid, "Clima", Array(Weather.NAMES), int(st.get("weather", 0)), editable,
+				func(i: int) -> void: _ask("room_settings", {"weather": i}))
+		else:
+			grid.add_child(_label("CLIMA", "RetroKicker"))
+			grid.add_child(_label("Sem chuva nesta pista"))
 	box.add_child(_label("Largada: sem classificatória, os pilotos largam pela faixa de comportamento (as melhores na frente; sorteio dentro da faixa). Com classificatória, comportamento baixo perde posições no grid.",
 		"RetroMuted", 12))
 
 
 ## Torneio: as pistas na ordem (o anfitrião tira com ✕ e põe a do carrossel com ADICIONAR).
-func _build_tour_list(box: VBoxContainer, tour: Array, editable: bool) -> void:
+func _build_tour_list(box: VBoxContainer, tour: Array, editable: bool, st: Dictionary = {}, room: Dictionary = {}) -> void:
 	var head := _row(box, 8)
 	head.add_child(_label("PISTAS DO TORNEIO (%d/%d)" % [tour.size(), Tournament.MAX_TRACKS], "RetroKicker"))
 	_spacer(head)
@@ -954,24 +1192,79 @@ func _build_tour_list(box: VBoxContainer, tour: Array, editable: bool) -> void:
 		head.add_child(add)
 		# Controle: Triângulo/Y adiciona
 		ui._pad_primary(add, JOY_BUTTON_Y)
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 6)
-	flow.add_theme_constant_override("v_separation", 6)
-	box.add_child(flow)
+	# Uma linha por pista: a pista e o horário, o ambiente e o clima dela (o anfitrião escolhe; os
+	# outros veem). Sala de servidor antigo, sem esses campos, mostra o padrão.
+	var moods := Tournament.clean_moods(st.get("tournament_moods", []), tour)
+	var list_box := VBoxContainer.new()
+	list_box.name = "TourList"
+	list_box.add_theme_constant_override("separation", 4)
+	box.add_child(list_box)
 	for k in tour.size():
+		var track := str(tour[k])
+		var mood: Dictionary = moods[k]
+		var row := _row(list_box, 6)
 		var chip := TrackChip.new()
 		chip.index = k + 1
-		chip.track = str(tour[k])
+		chip.track = track
 		chip.removable = editable and tour.size() > Tournament.MIN_TRACKS
 		chip.disabled = not chip.removable
 		chip.tooltip_text = "Tirar do torneio" if chip.removable else ("O torneio precisa de pelo menos %d pistas" % Tournament.MIN_TRACKS if editable else "")
 		chip.pressed.connect(func() -> void:
 			var list := tour.duplicate()
+			var kept := moods.duplicate(true)
 			list.remove_at(k)
-			_ask("room_settings", {"tournament": list}))
-		flow.add_child(chip)
+			kept.remove_at(k)
+			_ask("room_settings", {"tournament": list, "tournament_moods": kept}))
+		row.add_child(chip)
+		if editable:
+			row.add_child(_mood_option(Array(DaylightPresets.TIME_NAMES), int(mood["time_of_day"]), "Horário desta pista", 118,
+				func(i: int) -> void: _ask("room_settings", {"tournament_mood": {"index": k, "time_of_day": i}})))
+			row.add_child(_mood_option(Array(DaylightPresets.BIOME_NAMES), int(mood["biome"]), "Ambiente desta pista", 108,
+				func(i: int) -> void: _ask("room_settings", {"tournament_mood": {"index": k, "biome": i}})))
+			if Weather.allows(track):
+				row.add_child(_mood_option(Array(Weather.SHORT_NAMES), int(mood["weather"]),
+					"Clima desta pista. Padrão: 10% de chance de chuva. Chuva: chove sempre.", 100,
+					func(i: int) -> void: _ask("room_settings", {"tournament_mood": {"index": k, "weather": i}})))
+			else:
+				var dry := _label("Sem chuva", "RetroMuted", 12)
+				dry.custom_minimum_size = Vector2(100, 0)
+				dry.tooltip_text = "Nesta pista não chove"
+				dry.mouse_filter = Control.MOUSE_FILTER_PASS
+				row.add_child(dry)
+		else:
+			var summary := _label("%s · %s · %s" % [DaylightPresets.TIME_NAMES[int(mood["time_of_day"])], DaylightPresets.BIOME_NAMES[int(mood["biome"])],
+				"clima padrão" if Weather.allows(track) and int(mood["weather"]) == 0 else Weather.label(int(mood["weather"]), track).to_lower()], "", 13)
+			summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(summary)
 	box.add_child(_label("Pontos por corrida: %s · +%d pela volta mais rápida. Os bots também pontuam." % [
 		" ".join(Tournament.POINTS.map(func(p: int) -> String: return str(p))), Tournament.FASTEST_BONUS], "RetroMuted", 12))
+	# Pneus limitados: a regra e, com o torneio em andamento, o que resta a este jogador
+	var running: Dictionary = room.get("tour", {}) if room.get("tour") is Dictionary else {}
+	var stocks: Dictionary = running.get("tyres", {}) if running.get("tyres") is Dictionary else {}
+	var mine := TyreStock.clean(stocks.get(str(net.account.get("id", ""))))
+	if TyreStock.limited(mine):
+		var left := _label("SEUS PNEUS PARA O RESTO DO TORNEIO: %s · chuva sem limite" % TyreStock.text(mine), "", 13, Retro.c("accent_2"))
+		left.name = "TyresLeft"
+		box.add_child(left)
+	else:
+		var rule := _label("Pneus do torneio: %d jogos de macio, %d de médio e %d de duro por piloto para as %d pistas; o que sobra de uma pista vale nas outras. Um jogo é gasto na largada e a cada troca no box. O pneu de chuva não tem limite." % [
+			tour.size(), tour.size(), tour.size(), tour.size()], "RetroMuted", 12)
+		rule.name = "TyresRule"
+		rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(rule)
+
+
+## Seletor compacto de uma linha da lista de pistas do torneio.
+func _mood_option(items: Array, selected: int, tip: String, width: float, action: Callable) -> OptionButton:
+	var o := OptionButton.new()
+	for it in items:
+		o.add_item(str(it))
+	o.selected = clampi(selected, 0, items.size() - 1)
+	o.tooltip_text = tip
+	o.custom_minimum_size = Vector2(width, 0)
+	o.add_theme_font_size_override("font_size", 12)
+	o.item_selected.connect(action)
+	return o
 
 
 ## Coluna dos pilotos: os cards de quem está na sala, convite e as ações.
@@ -1125,7 +1418,8 @@ class TrackChip extends Button:
 	var removable := false
 
 	func _ready() -> void:
-		custom_minimum_size = Vector2(196, 44)
+		custom_minimum_size = Vector2(196, 40)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		focus_mode = Control.FOCUS_ALL if removable else Control.FOCUS_NONE
 		flat = true
 
@@ -1136,7 +1430,7 @@ class TrackChip extends Button:
 		if has_focus():
 			draw_rect(r.grow(2.0), Retro.c("accent_2"), false, 2.0)
 		var f := Retro.display(800)
-		draw_string(f, Vector2(8, 28), str(index), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Retro.c("accent_2"))
+		draw_string(f, Vector2(8, 26), str(index), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Retro.c("accent_2"))
 		# Traçado da pista
 		var pts := TrackCarousel.outline(track)
 		if pts.size() > 2:
@@ -1153,10 +1447,10 @@ class TrackChip extends Button:
 				line.append(box.get_center() + (p - (lo + hi) * 0.5) * s)
 			line.append(line[0])
 			draw_polyline(line, Retro.c("text"), 1.5, true)
-		draw_string(Retro.body(600), Vector2(68, 27), RaceSettings.track_name(track), HORIZONTAL_ALIGNMENT_LEFT,
+		draw_string(Retro.body(600), Vector2(68, 25), RaceSettings.track_name(track), HORIZONTAL_ALIGNMENT_LEFT,
 			size.x - 68 - (22 if removable else 6), 13, Retro.c("text"))
 		if removable:
-			draw_string(f, Vector2(size.x - 18, 27), "✕", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Retro.c("bad") if is_hovered() else Retro.c("muted"))
+			draw_string(f, Vector2(size.x - 18, 25), "✕", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Retro.c("bad") if is_hovered() else Retro.c("muted"))
 
 
 ## Ajuste liga/desliga da sala: caixa de marcar para o anfitrião, texto para os outros.

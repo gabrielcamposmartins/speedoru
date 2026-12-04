@@ -19,6 +19,7 @@ extends HBoxContainer
 ## Cada escolha vai para o Profile (que confere e salva) e para o carro na hora.
 
 const CardArt := preload("res://scripts/ui/card_art.gd")
+const PAGED_BOX := preload("res://scripts/ui/paged_box.gd")
 
 const TILE := Vector2(148, 92)
 const CATEGORIES := [
@@ -87,6 +88,14 @@ var _tabs: VBoxContainer
 var _title: Label
 var _note: Label
 var _grid: GridContainer
+## Garagem do menu (ligar antes do setup): no lugar da rolagem, a grade de opções fica num
+## paginador (`pager`, scripts/ui/paged_box.gd) e a coluna de abas em outro, compacto
+## (`tabs_pager`): as abas, o título e a página de opções ficam sempre à vista. O painel precisa de
+## altura fixa (SIZE_EXPAND_FILL num lugar com tamanho). Desligado (painel da corrida), tudo fica
+## como era: quem rola é o ScrollContainer de fora.
+var paged := false
+var pager: PAGED_BOX
+var tabs_pager: PAGED_BOX
 ## Aba de decalques: prévia do lugar e sliders (atualizados juntos sem reconstruir a tela).
 var _pad: PositionPad
 var _decal_sliders := {}
@@ -103,7 +112,14 @@ func setup(target: F1Car, _compact := false) -> void:
 	add_theme_constant_override("separation", 10)
 	_tabs = VBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 6)
-	add_child(_tabs)
+	if paged:
+		tabs_pager = PAGED_BOX.new()
+		tabs_pager.name = "TabsPager"
+		tabs_pager.compact = true
+		add_child(tabs_pager)
+		tabs_pager.set_content(_tabs)
+	else:
+		add_child(_tabs)
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 8)
 	add_child(right)
@@ -126,7 +142,16 @@ func setup(target: F1Car, _compact := false) -> void:
 	_grid.columns = 2
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
-	right.add_child(_grid)
+	if paged:
+		pager = PAGED_BOX.new()
+		pager.name = "Pager"
+		pager.prev_button = PAGED_BOX.PAD.LT
+		pager.next_button = PAGED_BOX.PAD.RT
+		pager.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		right.add_child(pager)
+		pager.set_content(_grid)
+	else:
+		right.add_child(_grid)
 	if not _profile.changed.is_connected(_on_profile_changed):
 		_profile.changed.connect(_on_profile_changed)
 	if not _profile.decals_changed.is_connected(_on_decals_changed):
@@ -189,6 +214,9 @@ func _build() -> void:
 		t.selected = cat[0] == category
 		t.tint = _tab_tint(cat[0])
 		t.pressed.connect(func() -> void:
+			# (outra categoria: as opções recomeçam da primeira página)
+			if pager and category != cat[0]:
+				pager.reset()
 			var was_decals := category == "decals"
 			var was_light := category in LIGHT_PREVIEW
 			category = cat[0]
@@ -359,6 +387,11 @@ func _after_build(focus_index: int) -> void:
 	# As posições só valem depois que os contêineres arrumarem a tela nova
 	await get_tree().process_frame
 	_link_focus()
+	# A aba da categoria aberta fica à vista na coluna de abas paginada
+	if tabs_pager:
+		for t in _tabs.get_children():
+			if t is IconTab and (t as IconTab).selected and not t.is_queued_for_deletion():
+				tabs_pager.reveal(t)
 
 
 ## Controle: ↑/↓ andam pelas linhas do conteúdo (pela geometria o foco pularia para a coluna de abas,
@@ -374,7 +407,14 @@ func _link_focus() -> void:
 	if items.is_empty():
 		return
 	if tab:
-		tab.focus_neighbor_right = tab.get_path_to(items[0])
+		# (paginado: → da aba entra no primeiro item da página aberta)
+		var entry: Control = items[0]
+		if pager:
+			for c in items:
+				if pager.on_page(c):
+					entry = c
+					break
+		tab.focus_neighbor_right = tab.get_path_to(entry)
 	# Linhas pela altura na tela (na ordem da árvore, de cima para baixo)
 	var rows: Array = []
 	for c in items:
@@ -389,7 +429,7 @@ func _link_focus() -> void:
 			if above:
 				c.focus_neighbor_top = c.get_path_to(above)
 			c.focus_neighbor_bottom = c.get_path_to(below)
-			if tab and c == rows[r][0] and not c is Range:
+			if tab and c == rows[r][0]:
 				c.focus_neighbor_left = c.get_path_to(tab)
 
 

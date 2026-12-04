@@ -23,7 +23,16 @@ static var _thumbs := {}
 
 var menu: Node
 var _profile: PlayerProfile
+const PAGED_BOX := preload("res://scripts/ui/paged_box.gd")
+
 var _grid: GridContainer
+## Garagem do menu (ligar antes do setup): a grade fica num paginador (scripts/ui/paged_box.gd) no
+## lugar da rolagem; os botões das seções e a explicação ficam sempre à vista. A tela é refeita
+## por inteiro a cada escolha: a página aberta passa para o paginador novo (e volta à primeira ao
+## trocar de seção).
+var paged := false
+var pager: PAGED_BOX
+var _first_page := false
 ## Seletor de cor aberto: a tela só é refeita depois que ele fecha (refazer com ele aberto tira o
 ## botão da árvore no meio do fechamento da janela dele e derruba o jogo).
 var _picker_open := false
@@ -51,6 +60,8 @@ func _rebuild() -> void:
 		return
 	_rebuild_pending = false
 	_builds += 1
+	var keep_page := pager.page if is_instance_valid(pager) and not _first_page else 0
+	_first_page = false
 	var had_focus := get_viewport() != null and get_viewport().gui_get_focus_owner() != null \
 		and is_ancestor_of(get_viewport().gui_get_focus_owner())
 	# (os controles antigos saem no fim do quadro, sem remove_child: este método pode ter sido
@@ -75,6 +86,7 @@ func _rebuild() -> void:
 			b.theme_type_variation = "PrimaryButton"
 			first = b
 		b.pressed.connect(func() -> void:
+			_first_page = section != s[0]
 			section = s[0]
 			_rebuild())
 		head.add_child(b)
@@ -88,7 +100,17 @@ func _rebuild() -> void:
 	_grid.columns = 2
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
-	add_child(_grid)
+	if paged:
+		pager = PAGED_BOX.new()
+		pager.name = "Pager"
+		pager.prev_button = PAGED_BOX.PAD.LT
+		pager.next_button = PAGED_BOX.PAD.RT
+		pager.initial_page = keep_page
+		pager.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		add_child(pager)
+		pager.set_content(_grid)
+	else:
+		add_child(_grid)
 	match section:
 		"driver":
 			_kicker("QUEM PILOTA")

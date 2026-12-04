@@ -2,6 +2,9 @@ class_name RaceCamera
 extends Camera3D
 ## Câmera de corrida.
 ##  * C alterna: Perseguição, Perseguição (longe), T-Cam, Piloto (1ª pessoa) e Capô.
+##  * As mãos do piloto e o volante virando aparecem em todas as câmeras de bordo: a T-Cam olha
+##    por cima do capacete para o volante, e a do capô, mais atrás e inclinada, mostra o volante e
+##    as mãos embaixo do quadro (sem a cabeça e sem o halo, que tapariam a vista).
 ##  * Capô: lente no centro, acima do cockpit, mostrando só as rodas da frente, o bico e os
 ##    retrovisores (cabeça e corpo do piloto, volante e halo não são desenhados nela).
 ##  * V (segurar) olha para trás: nas câmeras externas a câmera gira até a frente do carro; na
@@ -30,8 +33,11 @@ const CYCLE := [Mode.CHASE, Mode.CHASE_FAR, Mode.T_CAM, Mode.DRIVER, Mode.HOOD]
 ## Câmeras de bordo fixas, no espaço do carro (frente = +Z). A câmera olha para -Z, por isso
 ## as voltadas para a frente giram 180°; as traseiras usam a base sem giro.
 var onboard := {
-	Mode.T_CAM: Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.06), Vector3(0, 1.13, -0.62)),
-	Mode.HOOD: Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.05), Vector3(0, 1.0, -0.15)),
+	# T-Cam: alta o bastante para ver o volante e as mãos por cima do capacete
+	Mode.T_CAM: Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.2), Vector3(0, 1.24, -0.52)),
+	# Capô: acima do capacete (que não é desenhado nela) e inclinada para baixo, para o volante e
+	# as mãos ficarem embaixo do quadro
+	Mode.HOOD: Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.27), Vector3(0, 1.03, -0.18)),
 }
 var onboard_rear := {
 	Mode.T_CAM: Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 1.13, -0.70)),
@@ -133,7 +139,17 @@ var onboard_rear := {
 ## Semi-eixos (lateral, vertical, longitudinal) do envelope em volta do carro que a órbita não invade.
 @export var orbit_car_envelope := Vector3(1.9, 1.5, 3.7)
 
+## O modo de câmera do jogador fica salvo neste computador (Configurações, seção "race") e toda
+## corrida começa nele: quem deixou em 1ª pessoa na última corrida larga em 1ª pessoa na próxima.
+## Quem grava é o botão da câmera (cycle_mode); a órbita, que tem botão próprio, não conta.
+## Sem janela (testes, servidor) nada é lido nem gravado, a não ser que um teste ligue isto.
+static var persist := DisplayServer.get_name() != "headless"
+
 var target: F1Car
+## Jogador desta câmera (0; o segundo da tela dividida é 1): cada um tem o seu modo salvo.
+var player_slot := 0
+## Falso enquanto a câmera não é do jogador (modo espectador): trocar o modo não grava nada.
+var remember_mode := true
 var looking_back := false
 ## Tela dividida: a câmera não lê as ações globais (trocar de câmera, olhar para trás, órbita); quem
 ## manda é o LocalInput do jogador (cycle_mode e look_back_held).
@@ -194,9 +210,13 @@ func _ready() -> void:
 	if target:
 		_direction = target.global_basis.z
 		_onboard_gear = target.get_node_or_null("Onboard") as CarOnboard
+	# O modo que este jogador deixou na última corrida
+	var settings := get_node_or_null("/root/Settings") as GameSettings
+	var saved := saved_mode(settings, player_slot)
+	if saved >= 0:
+		mode = saved as Mode
 	_apply_mode_settings()
 	# Campo de visão das Configurações → Tela (o do piloto acompanha, 10° a mais)
-	var settings := get_node_or_null("/root/Settings") as GameSettings
 	if settings:
 		_apply_fov_setting(settings)
 		settings.changed.connect(_on_settings_changed)
@@ -252,10 +272,28 @@ func follow(car: F1Car) -> void:
 	reset_after_cinematic()
 
 
-## Próximo modo da lista (C / Y; na tela dividida, o LocalInput do jogador chama).
+## Próximo modo da lista (C / Y; na tela dividida, o LocalInput do jogador chama). O modo
+## escolhido fica salvo para as próximas corridas deste jogador.
 func cycle_mode() -> void:
 	var current: Mode = _mode_before_orbit if mode == Mode.ORBIT else mode
 	set_mode(CYCLE[(CYCLE.find(current) + 1) % CYCLE.size()])
+	if remember_mode and persist:
+		var settings := get_node_or_null("/root/Settings") as GameSettings
+		if settings and saved_mode(settings, player_slot) != int(mode):
+			settings.set_value("race", mode_key(player_slot), int(mode))
+
+
+## Chave do modo salvo de cada jogador na seção "race" das Configurações.
+static func mode_key(slot: int) -> String:
+	return "camera" if slot <= 0 else "camera_2"
+
+
+## Modo de câmera salvo do jogador `slot` (-1 = nenhum: vale o da cena).
+static func saved_mode(settings: GameSettings, slot: int) -> int:
+	if settings == null or not persist:
+		return -1
+	var saved := int(settings.get_value("race", mode_key(slot)))
+	return saved if saved in CYCLE else -1
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -606,6 +644,7 @@ func _apply_mode_settings() -> void:
 	if mode == Mode.DRIVER:
 		cull_mask &= ~CarAssembly.HEAD_LAYER
 	elif mode == Mode.HOOD:
-		cull_mask &= ~(CarAssembly.HEAD_LAYER | CarAssembly.INTERIOR_LAYER)
+		# (o volante e as mãos ficam: só saem a cabeça e o halo)
+		cull_mask &= ~(CarAssembly.HEAD_LAYER | CarAssembly.HALO_LAYER)
 	_back_t = 0.0
 	reset_physics_interpolation()

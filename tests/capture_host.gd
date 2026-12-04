@@ -63,6 +63,8 @@ func _run() -> void:
 	current_scene = scene
 	await create_timer(1.5).timeout
 	var ui: MenuUI = scene.ui
+	# (endereço, salvos, histórico e hospedar ficam atrás da engrenagem)
+	MultiplayerPanel.server_advanced = true
 	MultiplayerPanel.tab = "server"
 	ui.show_screen("multiplayer")
 	await create_timer(1.5).timeout

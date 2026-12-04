@@ -8,6 +8,11 @@ extends SceneTree
 ##    duas pistas; depois de cada corrida chega o placar (igual para os dois), o intervalo acaba
 ##    quando os dois pedem a próxima, a segunda corrida larga na segunda pista e o resultado final
 ##    devolve a sala ao lobby.
+## 3. No mesmo torneio: cada pista com o seu horário, ambiente e clima (só o anfitrião muda, o
+##    servidor corrige o que vier errado, pista sem chuva fica sem chuva), a chuva sorteada pelo
+##    servidor chega igual aos dois, e os pneus limitados: 2 jogos de cada composto para 2 pistas,
+##    o jogo escolhido no grid é descontado quando as luzes apagam, o saldo aparece no placar e
+##    vale na corrida seguinte.
 
 const Behavior := preload("res://scripts/net/behavior.gd")
 const Tournament := preload("res://scripts/net/tournament.gd")
@@ -19,6 +24,8 @@ var server_pid := -1
 var a: Node
 var b: Node
 var inbox := {"A": [], "B": []}
+## Eventos da corrida (rpc "race") recebidos por cada cliente.
+var events := {"A": [], "B": []}
 
 
 func _check(ok: bool, msg: String) -> void:
@@ -55,7 +62,15 @@ func _client(tag: String) -> Node:
 	n.auto_race = false
 	holder.add_child(n)
 	n.message.connect(func(type: String, data: Dictionary) -> void: inbox[tag].append([type, data]))
+	n.race_state.connect(func(data: Dictionary) -> void:
+		if data.has("event"):
+			events[tag].append(data))
 	return n
+
+
+## Eventos "tyres" (estoque de pneus) recebidos por um cliente.
+func _tyre_events(tag: String) -> Array:
+	return events[tag].filter(func(d: Dictionary) -> bool: return str(d.get("event", "")) == "tyres")
 
 
 func _all(tag: String, type: String) -> Array:
@@ -236,10 +251,36 @@ func _run() -> void:
 	await a.request("room_settings", {"tournament": ["monza"]})
 	await _wait(0.3)
 	_check(((a.room as Dictionary)["settings"]["tournament"] as Array).is_empty(), "torneio de uma pista só é recusado (fica corrida única)")
-	await a.request("room_settings", {"tournament": ["monaco", "sky_aerobase"], "bots": false, "laps": 3})
+	_check((a.room as Dictionary)["settings"].get("line_guide", false) == true, "a sala nasce com a guia de linha ideal permitida")
+	await b.request("room_settings", {"line_guide": false})
+	await _wait(0.3)
+	_check((a.room as Dictionary)["settings"].get("line_guide", false) == true, "quem não é o anfitrião não desliga a guia de linha ideal")
+	await a.request("room_settings", {"tournament": ["monaco", "sky_aerobase"], "bots": false, "laps": 3, "formation": true, "line_guide": false})
 	await _wait(0.3)
 	var st: Dictionary = (b.room as Dictionary)["settings"]
+	_check(st.get("formation", false) == true, "a volta de aquecimento é uma opção da sala (ligada pelo anfitrião)")
+	_check(st.get("line_guide", true) == false, "a guia de linha ideal é uma opção da sala (desligada pelo anfitrião)")
 	_check(st["tournament"] == ["monaco", "sky_aerobase"] and st["track"] == "monaco", "torneio de 2 pistas; a pista da sala vira a primeira")
+	# Horário, ambiente e clima de cada pista
+	var plain := {"time_of_day": 0, "biome": 0, "weather": 0}
+	_check(st.get("tournament_moods") == [plain, plain], "cada pista começa em dia, ambiente da pista e clima padrão")
+	r = await b.request("room_settings", {"tournament_mood": {"index": 0, "time_of_day": 2}})
+	await _wait(0.3)
+	_check(not r.get("ok", true) and (a.room as Dictionary)["settings"]["tournament_moods"][0] == plain, "quem não é o anfitrião não muda o horário de uma pista")
+	await a.request("room_settings", {"tournament_mood": {"index": 0, "time_of_day": 2, "weather": 1}})
+	await a.request("room_settings", {"tournament_mood": {"index": 1, "time_of_day": 1, "biome": 2, "weather": 1}})
+	await _wait(0.3)
+	st = (b.room as Dictionary)["settings"]
+	_check(st["tournament_moods"][0] == {"time_of_day": 2, "biome": 0, "weather": 1}, "pista 1 (Mônaco): noite e chuva, visto pelo outro jogador")
+	_check(st["tournament_moods"][1] == {"time_of_day": 1, "biome": 2, "weather": 0}, "pista 2 (Sky Aerobase): entardecer e sakura; chuva pedida numa pista sem chuva é recusada")
+	await a.request("room_settings", {"tournament_mood": {"index": 0, "time_of_day": 77, "biome": -4}})
+	await a.request("room_settings", {"tournament_mood": {"index": 9, "time_of_day": 1}})
+	await a.request("room_settings", {"tournament_mood": "errado"})
+	await a.request("room_settings", {"weather": 9})
+	await _wait(0.3)
+	st = (b.room as Dictionary)["settings"]
+	_check(st["tournament_moods"][0] == {"time_of_day": 2, "biome": 0, "weather": 1} and (st["tournament_moods"] as Array).size() == 2 and int(st["weather"]) == 1,
+		"valores fora da faixa são corrigidos e pista que não existe é ignorada")
 	# Primeira corrida
 	r = await a.request("room_start")
 	ok = await _wait_for(func() -> bool: return _all("A", "race_start").size() == 1 and _all("B", "race_start").size() == 1, 90.0)
@@ -251,9 +292,40 @@ func _run() -> void:
 	_check(rs["settings"]["track"] == "monaco" and rs["settings"].get("tour", {}).get("round", 0) == 1 and rs["settings"]["tour"]["total"] == 2,
 		"largada da corrida 1 de 2 em Mônaco")
 	_check((b.room as Dictionary).get("tour", {}).get("total", 0) == 2, "a sala mostra o torneio em andamento")
+	var rsb: Dictionary = _all("B", "race_start")[0]
+	_check(rs["settings"].get("line_guide", true) == false and rsb["settings"].get("line_guide", true) == false,
+		"a largada avisa os dois jogadores de que a guia de linha ideal está desligada")
+	_check(int(rs["settings"]["time_of_day"]) == 2 and int(rs["settings"].get("weather", -1)) == 1 and rs["settings"].get("rain", false) == true
+		and rsb["settings"].get("rain", false) == true, "corrida 1 à noite e com chuva, igual para os dois")
+	_check(rs["settings"].get("tyres") == [2, 2, 2] and rsb["settings"].get("tyres") == [2, 2, 2], "torneio de 2 pistas: cada um recebe 2 jogos de cada composto")
+	var room_tyres: Dictionary = (b.room as Dictionary).get("tour", {}).get("tyres", {})
+	_check(room_tyres.size() == 2 and room_tyres.get(str(a.account.get("id", ""))) == [2, 2, 2], "a sala mostra o saldo de pneus de cada conta")
 	a.send_to_server("race_cmd", {"cmd": "loaded"})
 	b.send_to_server("race_cmd", {"cmd": "loaded"})
-	await _wait(2.0)
+	# Volta de aquecimento: o servidor avisa (com a vaga de cada carro) antes do grid
+	var named := func(tag: String, kind: String) -> Array:
+		return events[tag].filter(func(d: Dictionary) -> bool: return str(d.get("event", "")) == kind)
+	ok = await _wait_for(func() -> bool: return not named.call("A", "formation").is_empty() and not named.call("B", "formation").is_empty(), 30.0)
+	_check(ok and (named.call("A", "formation")[0].get("slots", []) as Array).size() == 2 and named.call("A", "grid").is_empty(),
+		"a corrida começa pela volta de aquecimento (evento com as vagas, antes do grid)")
+	var formation_at := Time.get_ticks_msec()
+	# No grid: A troca o pneu de chuva pelo macio (composto inválido é ignorado); B fica com o de chuva
+	await _wait(1.0)
+	a.send_to_server("race_cmd", {"cmd": "start_compound", "value": 3})
+	a.send_to_server("race_cmd", {"cmd": "start_compound", "value": "macio"})
+	a.send_to_server("race_cmd", {"cmd": "start_compound", "value": 0})
+	_check(_tyre_events("A").is_empty(), "antes de as luzes apagarem nenhum jogo é gasto")
+	ok = await _wait_for(func() -> bool: return not named.call("A", "grid").is_empty(), 60.0)
+	var formation_s := (Time.get_ticks_msec() - formation_at) / 1000.0
+	_check(ok and formation_s > 5.0, "ninguém dirigiu: os carros são colocados nas vagas e o grid começa (%.0f s depois)" % formation_s)
+	_check(_tyre_events("A").is_empty(), "a volta de aquecimento não gasta jogo de pneus (a troca de composto vale nela)")
+	ok = await _wait_for(func() -> bool: return not _tyre_events("A").is_empty() and not _tyre_events("B").is_empty(), 90.0)
+	_check(ok, "as luzes apagaram: o servidor avisa o estoque novo")
+	if ok:
+		var spent: Array = _tyre_events("B").filter(func(d: Dictionary) -> bool: return d.get("stock") == [1, 2, 2])
+		_check(spent.size() == 1 and _tyre_events("B").size() == 1,
+			"só o macio do A foi descontado (%s); o pneu de chuva do B não gasta nada" % [_tyre_events("B").map(func(d: Dictionary) -> Variant: return d.get("stock"))])
+	await _wait(1.0)
 	a.send_to_server("race_cmd", {"cmd": "quit"})
 	b.send_to_server("race_cmd", {"cmd": "quit"})
 	ok = await _wait_for(func() -> bool: return _all("A", "tournament").size() == 1 and _all("B", "tournament").size() == 1, 30.0)
@@ -266,6 +338,12 @@ func _run() -> void:
 		"placar: corrida 1 de 2, próxima pista Sky Aerobase")
 	_check((t1["rows"] as Array).size() == 2 and var_to_str(t1["rows"]) == var_to_str(_all("B", "tournament")[0]["rows"]),
 		"o mesmo placar para os dois (2 linhas)")
+	var left := {}
+	for row: Dictionary in t1["rows"]:
+		left[str(row["name"])] = row.get("tyres")
+	_check(left.get("Alice") == [1, 2, 2] and left.get("Bruno") == [2, 2, 2], "o placar mostra os pneus que restam a cada um (%s)" % [left])
+	_check(t1.get("next_mood") == {"time_of_day": 1, "biome": 2, "weather": 0, "rain": false},
+		"o placar já diz como é a próxima pista: entardecer, sakura, sem chuva (%s)" % [t1.get("next_mood")])
 	_check((b.room as Dictionary).get("state", "") == "racing", "no intervalo a sala continua fechada (em corrida)")
 	# Os dois pedem a próxima: o intervalo acaba antes do tempo cheio
 	var t0 := Time.get_ticks_msec()
@@ -281,6 +359,10 @@ func _run() -> void:
 		return
 	rs = _all("A", "race_start")[1]
 	_check(rs["settings"]["track"] == "sky_aerobase" and rs["settings"]["tour"]["round"] == 2, "corrida 2 de 2 na Sky Aerobase")
+	_check(int(rs["settings"]["time_of_day"]) == 1 and int(rs["settings"]["biome"]) == 2 and rs["settings"].get("rain", true) == false,
+		"corrida 2 no entardecer, sakura e seca")
+	_check(rs["settings"].get("tyres") == [1, 2, 2] and _all("B", "race_start")[1]["settings"].get("tyres") == [2, 2, 2],
+		"o saldo de pneus vale na corrida seguinte (A com um macio a menos)")
 	a.send_to_server("race_cmd", {"cmd": "loaded"})
 	b.send_to_server("race_cmd", {"cmd": "loaded"})
 	await _wait(2.0)

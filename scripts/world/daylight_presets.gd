@@ -27,13 +27,16 @@ const TIMES := {
 		"cloud_lit": Color(1.0, 0.72, 0.5), "cloud_shade": Color(0.52, 0.42, 0.62), "cloud_coverage": 0.45, "sky_energy": 1.0,
 		"fill": 0.2, "rim": 0.8, "glow": 0.7,
 	},
+	# Noite um pouco mais visível (2026-12-04): mais luar e luz ambiente e o céu um tom acima, com a
+	# exposição quase igual para os neons e refletores não estourarem. Antes: lua 0.16, ambiente
+	# 0.3, exposição 1.15, preenchimento 0.08, contorno 0.25.
 	TimeOfDay.NIGHT: {
-		"sun_elevation": 38.0, "sun_azimuth": 200.0, "sun_energy": 0.16, "sun_color": Color(0.6, 0.7, 1.0),
-		"ambient_color": Color(0.4, 0.46, 0.7), "ambient_energy": 0.3, "exposure": 1.15,
-		"fog_color": Color(0.08, 0.1, 0.18), "fog_density": 0.0009, "mist": Color(0.25, 0.3, 0.45), "mist_density": 0.01,
-		"sky_top": Color(0.01, 0.02, 0.07), "sky_horizon": Color(0.06, 0.09, 0.2), "sky_ground": Color(0.03, 0.04, 0.06),
-		"cloud_lit": Color(0.3, 0.33, 0.45), "cloud_shade": Color(0.09, 0.1, 0.17), "cloud_coverage": 0.3, "sky_energy": 1.0,
-		"fill": 0.08, "rim": 0.25, "glow": 0.45,
+		"sun_elevation": 38.0, "sun_azimuth": 200.0, "sun_energy": 0.27, "sun_color": Color(0.62, 0.72, 1.0),
+		"ambient_color": Color(0.43, 0.5, 0.74), "ambient_energy": 0.43, "exposure": 1.18,
+		"fog_color": Color(0.095, 0.12, 0.21), "fog_density": 0.0009, "mist": Color(0.27, 0.32, 0.47), "mist_density": 0.01,
+		"sky_top": Color(0.018, 0.032, 0.095), "sky_horizon": Color(0.08, 0.115, 0.245), "sky_ground": Color(0.035, 0.045, 0.07),
+		"cloud_lit": Color(0.34, 0.37, 0.5), "cloud_shade": Color(0.1, 0.115, 0.19), "cloud_coverage": 0.3, "sky_energy": 1.0,
+		"fill": 0.13, "rim": 0.3, "glow": 0.45,
 	},
 }
 
@@ -69,6 +72,45 @@ const BIOMES := {
 		},
 	},
 }
+
+
+## Chuva (clima, scripts/race/weather.gd): céu encoberto em qualquer horário. Quanto de luz o
+## horário deixa passar pelas nuvens (dia, entardecer, noite) e os tons de cinza do céu fechado,
+## multiplicados por essa luz.
+const RAIN_LIGHT := [1.0, 0.72, 0.17]
+const RAIN_SKY_TOP := Color(0.52, 0.56, 0.63)
+const RAIN_SKY_HORIZON := Color(0.6, 0.64, 0.7)
+const RAIN_FOG := Color(0.58, 0.63, 0.7)
+const RAIN_CLOUD_LIT := Color(0.66, 0.69, 0.75)
+const RAIN_CLOUD_SHADE := Color(0.52, 0.555, 0.63)
+const RAIN_AMBIENT := Color(0.66, 0.71, 0.8)
+const RAIN_SUN := Color(0.82, 0.86, 0.94)
+
+
+## O preset do horário com chuva: sol fraco e difuso atrás das nuvens, céu e neblina cinza, mais
+## neblina e nuvens fechadas. Devolve uma cópia (o preset do horário não muda).
+static func rainy(time_of_day: int) -> Dictionary:
+	var t: Dictionary = (TIMES[time_of_day] as Dictionary).duplicate()
+	var light: float = RAIN_LIGHT[clampi(time_of_day, 0, RAIN_LIGHT.size() - 1)]
+	var night := time_of_day == TimeOfDay.NIGHT
+	# (à noite o luar já é fraco: as nuvens tiram menos dele, para a pista não sumir)
+	t["sun_energy"] = float(t["sun_energy"]) * (0.7 if night else 0.42)
+	t["sun_color"] = (t["sun_color"] as Color).lerp(RAIN_SUN, 0.7)
+	t["ambient_color"] = (t["ambient_color"] as Color).lerp(RAIN_AMBIENT, 0.6)
+	t["ambient_energy"] = float(t["ambient_energy"]) * (1.0 if night else 1.18)
+	t["exposure"] = float(t["exposure"]) * 0.96
+	t["fog_color"] = (t["fog_color"] as Color).lerp(RAIN_FOG * light, 0.8)
+	t["fog_density"] = float(t["fog_density"]) * 2.3
+	t["mist"] = (t["mist"] as Color).lerp(RAIN_FOG * light, 0.7)
+	t["mist_density"] = float(t["mist_density"]) * 1.5
+	t["sky_top"] = (t["sky_top"] as Color).lerp(RAIN_SKY_TOP * light, 0.9)
+	t["sky_horizon"] = (t["sky_horizon"] as Color).lerp(RAIN_SKY_HORIZON * light, 0.9)
+	t["cloud_lit"] = (t["cloud_lit"] as Color).lerp(RAIN_CLOUD_LIT * light, 0.9)
+	t["cloud_shade"] = (t["cloud_shade"] as Color).lerp(RAIN_CLOUD_SHADE * light, 0.9)
+	t["cloud_coverage"] = 0.97
+	t["fill"] = float(t["fill"]) * 1.3
+	t["rim"] = float(t["rim"]) * 0.55
+	return t
 
 
 static func night_amount(time_of_day: int) -> float:

@@ -98,7 +98,9 @@ func _run() -> void:
 			# O amigo não carrega cena: confirma na hora
 			friend.send_to_server("race_cmd", {"cmd": "loaded"}))
 	var r: Dictionary = await net.request("room_create", {"kind": "custom", "name": "Recomeço"})
-	await net.request("room_settings", {"track": "monaco", "laps": 3, "bots": true, "cars": 6, "difficulty": 1})
+	# Com volta de aquecimento: a primeira largada passa por ela; a corrida recomeçada por votação
+	# larga direto do grid, com os pneus que ela deixou
+	await net.request("room_settings", {"track": "monaco", "laps": 3, "bots": true, "cars": 6, "difficulty": 1, "formation": true, "line_guide": false})
 	await friend.request("room_join", {"id": r.get("room", "")})
 	await friend.request("room_ready", {"ready": true})
 	await net.request("room_start")
@@ -108,12 +110,31 @@ func _run() -> void:
 			var rm := _rm()
 			return rm != null and rm.net_client != null, 120.0)
 		_check(loaded, "corrida carregada (%s)" % label)
+		var seen := {"formation": false, "limited": false, "bot_temp": 0.0}
 		var racing := await _wait_for(func() -> bool:
 			var rm := _rm()
-			return rm != null and rm.state == RaceManager.State.RACING, 60.0)
+			if rm == null:
+				return false
+			if rm.state == RaceManager.State.FORMATION:
+				seen["formation"] = true
+				if rm.player_entry and rm.player_entry.car.formation and rm.player_entry.car.limiter_on:
+					seen["limited"] = true
+			elif rm.state == RaceManager.State.GRID:
+				for e in rm.entries:
+					if not e.is_player and not e.is_human and e.car:
+						seen["bot_temp"] = maxf(float(seen["bot_temp"]), e.car.tire_temp[0])
+			return rm.state == RaceManager.State.RACING, 170.0)
 		_check(racing, label)
 		if not racing:
 			break
+		_check(_rm().line_guide == null and not _rm().line_guide_allowed, "guia de linha ideal desligada na sala: o cliente não a cria")
+		if k == 0:
+			_check(seen["formation"], "a primeira largada passa pela volta de aquecimento (o cliente vê o estado)")
+			_check(seen["limited"], "no cliente o carro fica em modo de aquecimento, com o limitador ligado")
+		else:
+			_check(not seen["formation"], "a corrida recomeçada não repete a volta de aquecimento")
+		_check(float(seen["bot_temp"]) > 80.0, "no grid os pneus dos bots estão aquecidos (%.0f °C)%s" % [float(seen["bot_temp"]),
+			"" if k == 0 else ": os guardados da volta de aquecimento"])
 		Input.action_press("accelerate")
 		await create_timer(3.0).timeout
 		Input.action_release("accelerate")

@@ -38,6 +38,8 @@ func _load(pit_collisions: bool) -> void:
 	RaceSettings.opponents = 3
 	RaceSettings.quali_laps = 0
 	RaceSettings.skip_menu = true
+	# Tempo seco: sem isto a corrida tem 10% de chance de chuva e o teste muda de uma rodada para outra
+	RaceSettings.force_rain = 0
 	RaceSettings.pit_collisions = pit_collisions
 	scene = (load("res://scenes/tracks/monza.tscn") as PackedScene).instantiate()
 	scene.set("start_light_sequence", false)
@@ -70,8 +72,9 @@ func _pit_pair() -> bool:
 
 
 func _run() -> void:
+	_check(not RaceSettings.pit_collisions, "padrão: sem colisão no box")
 	await _load(true)
-	_check(manager.pit_collisions, "padrão: colisões no box ligadas")
+	_check(manager.pit_collisions, "opção ligada chega ao RaceManager")
 	var ghost := await _pit_pair()
 	_check(manager._in_pit_area(manager.player_entry), "jogador na área dos boxes")
 	_check(not ghost, "ligadas: jogador e bot colidem nos boxes")
@@ -90,6 +93,6 @@ func _run() -> void:
 	await _physics(10)
 	_check(not me.car.get_collision_exceptions().has(bot.car) and not bot.car.get_collision_exceptions().has(me.car)
 		or manager._is_start_ghost(me, bot), "fora dos boxes e afastados voltam a colidir")
-	RaceSettings.pit_collisions = true
+	RaceSettings.pit_collisions = false
 	print("pit_collisions_test: %d falhas" % failures)
 	quit(1 if failures > 0 else 0)

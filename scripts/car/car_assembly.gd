@@ -13,11 +13,14 @@ signal parts_rebuilt
 const HEAD_LAYER := 1 << 9
 ## Camada extra das malhas do carro (a luz de contorno do Daylight só ilumina esta camada).
 const CAR_LAYER := 1 << 10
-## Camada do halo, do volante (com o painel) e do corpo do piloto: a câmera do capô a remove do
-## cull_mask, para mostrar só o lado de fora do carro (rodas da frente, bico e retrovisores).
+## Camada do volante (com o painel) e do corpo do piloto (braços e mãos): aparece em todas as
+## câmeras, para o volante virando e as mãos nele serem vistos também do capô e da T-Cam.
 const INTERIOR_LAYER := 1 << 11
+## Camada do halo: a câmera do capô a remove do cull_mask (ela fica logo atrás do pilar do halo,
+## que taparia o bico e a pista).
+const HALO_LAYER := 1 << 12
 ## Camadas que só o próprio carro usa (decals e luzes de efeito não devem pegar nelas).
-const OWN_LAYERS := CAR_LAYER | HEAD_LAYER | INTERIOR_LAYER
+const OWN_LAYERS := CAR_LAYER | HEAD_LAYER | INTERIOR_LAYER | HALO_LAYER
 ## Peças miúdas sem sombra (menos o capacete): a sombra delas cai dentro da do resto do carro, e
 ## cada uma custava uma chamada de desenho por cascata da sombra do sol (com 10 carros, a maior
 ## parte da sombra).
@@ -145,9 +148,11 @@ static func _tune_render(slot: String, node: Node) -> void:
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## Halo inteiro, volante e painel do cockpit, corpo do piloto (o capacete fica na HEAD_LAYER).
+## Volante e painel do cockpit e corpo do piloto na INTERIOR_LAYER; o halo inteiro na HALO_LAYER
+## (o capacete fica na HEAD_LAYER).
 static func _tag_interior(slot: String, node: Node) -> void:
 	var targets: Array[Node] = []
+	var layer := HALO_LAYER if slot == "halo" else INTERIOR_LAYER
 	match slot:
 		"halo", "driver":
 			targets.append(node)
@@ -160,7 +165,7 @@ static func _tag_interior(slot: String, node: Node) -> void:
 			list.append(t)
 		for vi in list:
 			if not (vi as VisualInstance3D).layers & HEAD_LAYER:
-				(vi as VisualInstance3D).layers = INTERIOR_LAYER
+				(vi as VisualInstance3D).layers = layer
 
 
 func _replace_wheel_part(slot: String, variant: String, wheel: Node3D) -> void:

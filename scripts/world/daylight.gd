@@ -20,6 +20,8 @@ signal mood_changed(time_of_day: int, biome: int)
 
 ## Quanto é noite agora (0 = dia, 0.35 = entardecer, 1 = noite), para scripts (luzes do carro).
 static var current_night := 0.0
+## Pista molhada agora (0 = seca, 1 = chuva), para scripts (spray dos carros, efeito de chuva).
+static var current_wet := 0.0
 
 @export var time_of_day: DaylightPresets.TimeOfDay = DaylightPresets.TimeOfDay.DAY:
 	set(value):
@@ -28,6 +30,13 @@ static var current_night := 0.0
 @export var biome: DaylightPresets.Biome = DaylightPresets.Biome.SUMMER:
 	set(value):
 		biome = value
+		_apply_mood()
+
+## Chuva (o clima da corrida, scripts/race/weather.gd): céu encoberto, mais neblina, sol fraco e o
+## chão molhado refletindo (uniform global `rain_wet`, lido pelo shader do asfalto).
+@export var rain := false:
+	set(value):
+		rain = value
 		_apply_mood()
 
 ## Altura do sol acima do horizonte (graus).
@@ -88,7 +97,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _apply_mood() -> void:
 	if not is_inside_tree():
 		return
-	var t: Dictionary = DaylightPresets.TIMES[time_of_day]
+	var t: Dictionary = DaylightPresets.rainy(time_of_day) if rain else DaylightPresets.TIMES[time_of_day]
 	var b: Dictionary = DaylightPresets.BIOMES[biome]
 	sun_elevation = t.sun_elevation
 	sun_azimuth = t.sun_azimuth
@@ -113,12 +122,14 @@ func _apply_mood() -> void:
 			var horizon: Color = t.sky_horizon
 			var fog: Color = t.fog_color
 			if b.has("sky"):
+				# (com chuva o céu próprio do ambiente fica só como um tom no cinza)
 				var custom: Array = b.sky[time_of_day]
-				top = custom[0]
-				horizon = custom[1]
-				fog = fog.lerp(custom[2], 0.7)
+				var keep := 0.25 if rain else 1.0
+				top = top.lerp(custom[0], keep)
+				horizon = horizon.lerp(custom[1], keep)
+				fog = fog.lerp(custom[2], 0.7 * keep)
 				env.fog_light_color = fog
-			elif b.has("horizon_tint") and time_of_day == DaylightPresets.TimeOfDay.DAY:
+			elif b.has("horizon_tint") and time_of_day == DaylightPresets.TimeOfDay.DAY and not rain:
 				horizon = horizon.lerp(b.horizon_tint, 0.5)
 				env.fog_light_color = fog.lerp(b.horizon_tint, 0.4)
 			sky.set_shader_parameter("top_color", top)
@@ -143,6 +154,8 @@ func _apply_mood() -> void:
 	RenderingServer.global_shader_parameter_set(&"petals", b.petals)
 	RenderingServer.global_shader_parameter_set(&"night", night)
 	current_night = night
+	current_wet = 1.0 if rain else 0.0
+	RenderingServer.global_shader_parameter_set(&"rain_wet", current_wet)
 	CarEffectsCore.set_night(night)
 	_apply()
 	if not Engine.is_editor_hint():

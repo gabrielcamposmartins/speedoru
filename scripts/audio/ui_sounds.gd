@@ -74,6 +74,39 @@ static func discovery() -> AudioStreamWAV:
 	return _cache["discovery"]
 
 
+## Seletor de pneus: troca de cartão — um toque curto e macio (duas senoides, 880 e 1320 Hz).
+static func tyre_move() -> AudioStreamWAV:
+	if not _cache.has("tyre_move"):
+		_cache["tyre_move"] = _synth(0.07, func(t: float) -> float:
+			var env := minf(t / 0.003, 1.0) * exp(-t * 55.0)
+			return (sin(TAU * 880.0 * t) + 0.4 * sin(TAU * 1320.0 * t)) * env * 0.45)
+	return _cache["tyre_move"]
+
+
+## Seletor de pneus: o jogo escolhido passou a valer (largada ou pit stop) — duas notas subindo.
+static func tyre_confirm() -> AudioStreamWAV:
+	if not _cache.has("tyre_confirm"):
+		_cache["tyre_confirm"] = _synth(0.26, func(t: float) -> float:
+			var v := 0.0
+			var notes := [659.25, 987.77]
+			for i in notes.size():
+				var nt := t - 0.085 * i
+				if nt >= 0.0:
+					var f: float = notes[i]
+					v += (sin(TAU * f * nt) + 0.25 * sin(TAU * f * 2.0 * nt)) * minf(nt / 0.004, 1.0) * exp(-nt * 16.0)
+			return v * 0.4)
+	return _cache["tyre_confirm"]
+
+
+## Seletor de pneus: composto esgotado — um aviso grave e curto, sem aspereza.
+static func tyre_denied() -> AudioStreamWAV:
+	if not _cache.has("tyre_denied"):
+		_cache["tyre_denied"] = _synth(0.16, func(t: float) -> float:
+			var env := minf(t / 0.004, 1.0) * exp(-t * 20.0)
+			return (sin(TAU * 196.0 * t) + 0.5 * sin(TAU * 147.0 * t) + 0.15 * sin(TAU * 392.0 * t)) * env * 0.5)
+	return _cache["tyre_denied"]
+
+
 ## Toca `stream` num player temporário filho de `parent` (some quando acaba).
 static func play(parent: Node, stream: AudioStream, db := -14.0, pitch := 1.0) -> void:
 	if parent == null or not parent.is_inside_tree():

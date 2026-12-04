@@ -99,6 +99,8 @@ func enter() -> void:
 		return
 	if spot_list.is_empty():
 		spot_list = spots(m.track)
+	# (as câmeras escolhidas assistindo não mudam o modo salvo do jogador para as corridas dele)
+	_cam.remember_mode = false
 	active = true
 	follow = maxi(m.entries.find(m.player_entry), 0)
 	_start_autopilot()
@@ -114,6 +116,7 @@ func exit() -> void:
 	_stop_autopilot()
 	if _cam:
 		_cam.cinematic = false
+		_cam.remember_mode = true
 		var m := manager()
 		if m.player_entry:
 			_cam.target = m.player_entry.car

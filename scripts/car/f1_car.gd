@@ -89,6 +89,12 @@ var tire_temp := PackedFloat32Array([TYRES.BLANKET, TYRES.BLANKET, TYRES.BLANKET
 var wheel_damage_grip := PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
 ## Multiplicador do desgaste posto à mão (testes); <= 0: pela duração da corrida e pela pista.
 var tyre_wear_scale := -1.0
+## Volta de aquecimento (scripts/race/formation_lap.gd): o pneu esquenta mais depressa e não se
+## gasta (o modelo dos pneus, TYRES, lê isto).
+var formation := false
+## Pista molhada (0 = seca, 1 = chuva): o RaceManager põe em todos os carros da corrida; o modelo
+## dos pneus (TYRES) tira a aderência dos compostos de seco e esfria os pneus.
+var track_wet := 0.0
 var tyres: Node
 
 

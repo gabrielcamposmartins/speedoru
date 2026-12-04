@@ -11,6 +11,7 @@ extends HBoxContainer
 const TYPE_ICONS := {"part": "parts", "decal": "decals", "boost": "boost", "neon": "neon", "trail": "trail", "signal": "signal",
 	"title": "title", "icon": "icon", "banner": "banner"}
 const CardArt := preload("res://scripts/ui/card_art.gd")
+const PAGED_BOX := preload("res://scripts/ui/paged_box.gd")
 
 var type := "part"
 var selected_id := ""
@@ -25,6 +26,11 @@ var _title: Label
 var _note: Label
 var _details: VBoxContainer
 var _grid: GridContainer
+## Garagem do menu (ligar antes do setup): a grade de peças fica num paginador no lugar da rolagem
+## e a coluna de abas em outro, compacto (como no Estúdio: StudioPanel.paged).
+var paged := false
+var pager: PAGED_BOX
+var tabs_pager: PAGED_BOX
 
 
 func setup(p_menu: Node = null) -> void:
@@ -33,7 +39,14 @@ func setup(p_menu: Node = null) -> void:
 	add_theme_constant_override("separation", 10)
 	_tabs = VBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 6)
-	add_child(_tabs)
+	if paged:
+		tabs_pager = PAGED_BOX.new()
+		tabs_pager.name = "TabsPager"
+		tabs_pager.compact = true
+		add_child(tabs_pager)
+		tabs_pager.set_content(_tabs)
+	else:
+		add_child(_tabs)
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 8)
 	add_child(right)
@@ -53,7 +66,16 @@ func setup(p_menu: Node = null) -> void:
 	_grid.columns = 2
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
-	right.add_child(_grid)
+	if paged:
+		pager = PAGED_BOX.new()
+		pager.name = "Pager"
+		pager.prev_button = PAGED_BOX.PAD.LT
+		pager.next_button = PAGED_BOX.PAD.RT
+		pager.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		right.add_child(pager)
+		pager.set_content(_grid)
+	else:
+		right.add_child(_grid)
 	if not _profile.changed.is_connected(_rebuild_deferred):
 		_profile.changed.connect(_rebuild_deferred)
 	_rebuild()
@@ -76,10 +98,15 @@ func _rebuild() -> void:
 		tab.selected = t[0] == type
 		tab.tint = Retro.c("text_2")
 		tab.pressed.connect(func() -> void:
+			# (outro tipo: as peças recomeçam da primeira página)
+			if pager and type != t[0]:
+				pager.reset()
 			type = t[0]
 			selected_id = ""
 			_rebuild())
 		_tabs.add_child(tab)
+		if tabs_pager and tab.selected:
+			tabs_pager.reveal(tab)
 	var count := _profile.collection_count(type)
 	_title.text = str(ShopCatalog.type_info(type)[1]).to_upper()
 	_note.text = "%d de %d · as que vêm com o jogo não contam" % [count.x, count.y]

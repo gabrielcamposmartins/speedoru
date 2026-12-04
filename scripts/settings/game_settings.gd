@@ -42,9 +42,10 @@ const ACTIONS := [
 	["go_to_pit", "Voltar aos boxes (pede confirmação)", "Corrida"],
 	["pass_signal", "Pedir passagem (pisca a luz dos retrovisores)", "Corrida"],
 	["vote_yes", "Votar sim · no controle: abre a votação (A aceita, B recusa) ou leva o carro quebrado ao box", "Corrida"],
-	["pit_soft", "Pneu do pit: macio", "Corrida"],
-	["pit_medium", "Pneu do pit: médio", "Corrida"],
-	["pit_hard", "Pneu do pit: duro", "Corrida"],
+	["pit_soft", "Pneu (largada e pit stop): macio", "Corrida"],
+	["pit_medium", "Pneu (largada e pit stop): médio", "Corrida"],
+	["pit_hard", "Pneu (largada e pit stop): duro", "Corrida"],
+	["pit_wet", "Pneu (largada e pit stop): chuva", "Corrida"],
 	["standings_next", "Classificação: próxima página", "Corrida"],
 	["standings_prev", "Classificação: página anterior", "Corrida"],
 	["camera_next", "Trocar câmera", "Câmera"],
@@ -63,7 +64,7 @@ const ACTIONS := [
 
 ## Ações que não estão no project.godot (antes eram teclas fixas no código): [ação, tecla].
 const EXTRA_ACTIONS := [
-	["pit_soft", KEY_1], ["pit_medium", KEY_2], ["pit_hard", KEY_3],
+	["pit_soft", KEY_1], ["pit_medium", KEY_2], ["pit_hard", KEY_3], ["pit_wet", KEY_4],
 	["standings_next", KEY_PAGEDOWN], ["standings_prev", KEY_PAGEUP],
 	["pause", KEY_ESCAPE], ["open_settings", KEY_F10], ["toggle_help", KEY_H], ["toggle_racing_line", KEY_L],
 	["pit_limiter", KEY_P], ["go_to_pit", KEY_K], ["pass_signal", KEY_X], ["vote_yes", KEY_Y], ["spectator", KEY_F6],
@@ -107,8 +108,14 @@ const DEFAULTS := {
 	"audio": {"master": 1.0, "car": 1.0, "music": 1.0, "ambient": 1.0, "music_on": true, "track": 0, "mute_unfocused": true},
 	# Engenheiro no rádio (scripts/race/race_engineer.gd): modo de cada engenheiro ({id: 0 desligado,
 	# 1 só a foto, 2 só o áudio, 3 foto e áudio}; quem não está na lista = 3), idioma da voz
-	# (0 inglês, 1 japonês; a legenda é sempre em português) e volume do rádio
-	"engineer": {"modes": {}, "language": 0, "volume": 1.0},
+	# (0 inglês, 1 japonês; a legenda é sempre em português), volume da voz ("volume") e volume dos
+	# efeitos do rádio: clique, chiado, estalos e bipe ("fx_volume"). Até a 0.18.0 havia só "volume",
+	# que valia para tudo: um arquivo antigo, sem "fx_volume", usa o mesmo valor nos dois
+	"engineer": {"modes": {}, "language": 0, "volume": 1.0, "fx_volume": 1.0},
+	# Corrida: o modo de câmera que o jogador deixou na última corrida (RaceCamera.Mode; -1 = ainda
+	# não escolheu, vale o da cena); "camera_2" é o do segundo jogador da tela dividida. Não aparece
+	# no menu: o botão da câmera grava (RaceCamera.cycle_mode).
+	"race": {"camera": -1, "camera_2": -1},
 }
 
 ## Predefinições gráficas: chaves de "graphics" aplicadas juntas (Baixo, Médio, Alto, Ultra).
@@ -126,6 +133,10 @@ const PRESETS := [
 var values := {}
 var _default_events := {}
 var _bus_base := {}
+## Motores (o seu carro e os rivais) abaixados por cima do volume das configurações: 1 = normal;
+## as telas de resultado da corrida deixam em 0,1 (set_engine_duck).
+var engine_duck := 1.0
+var _duck_tween: Tween
 var _overlay: PerfOverlay
 var _menu: SettingsMenu
 
@@ -140,6 +151,10 @@ func _ready() -> void:
 		_bus_base[bus] = AudioServer.get_bus_volume_db(i) if i >= 0 else 0.0
 	_overlay = PerfOverlay.new()
 	add_child(_overlay)
+	# Dica de seleção dos menus (toque e marcador que desliza) e os lados trocando o valor das opções
+	var hint: Node = load("res://scripts/ui/focus_hint.gd").new()
+	hint.name = "FocusHint"
+	add_child(hint)
 	load_settings()
 	apply_all()
 	# O mundo 3D muda a cada cena carregada: reaplica os gráficos quando o ambiente aparece
@@ -254,6 +269,9 @@ func load_settings() -> void:
 			# Mantém o tipo do padrão (um arquivo editado à mão não quebra o jogo)
 			if typeof(v) == typeof(DEFAULTS[section][key]) or (DEFAULTS[section][key] is float and v is int):
 				values[section][key] = float(v) if DEFAULTS[section][key] is float else v
+	# Arquivo de antes do volume separado dos efeitos do rádio: o volume único valia para tudo
+	if cfg.has_section_key("engineer", "volume") and not cfg.has_section_key("engineer", "fx_volume"):
+		values["engineer"]["fx_volume"] = values["engineer"]["volume"]
 	if cfg.has_section("controls"):
 		var old_pad := int(cfg.get_value("meta", "controls_version", 1)) < CONTROLS_VERSION
 		for a in ACTIONS:
@@ -581,6 +599,25 @@ func _on_node_added(node: Node) -> void:
 			RENDER_STYLE.apply_node.call_deferred(node)
 
 
+## Abaixa (ou devolve) o som dos motores, por cima do volume das configurações, com uma passagem
+## suave de `fade` segundos. 1 = normal.
+func set_engine_duck(factor: float, fade := 0.5) -> void:
+	factor = clampf(factor, 0.0, 1.0)
+	if _duck_tween:
+		_duck_tween.kill()
+		_duck_tween = null
+	if fade <= 0.0 or not is_inside_tree() or is_equal_approx(factor, engine_duck):
+		_set_engine_duck(factor)
+		return
+	_duck_tween = create_tween()
+	_duck_tween.tween_method(_set_engine_duck, engine_duck, factor, fade)
+
+
+func _set_engine_duck(factor: float) -> void:
+	engine_duck = factor
+	_apply_audio()
+
+
 func _apply_audio() -> void:
 	var a: Dictionary = values["audio"]
 	# O volume "Carro" vale para o seu carro e para os rivais (canais separados: o compressor do
@@ -591,7 +628,8 @@ func _apply_audio() -> void:
 			continue
 		var v: float = a[bus_key[1]]
 		AudioServer.set_bus_mute(i, v <= 0.001)
-		AudioServer.set_bus_volume_db(i, _bus_base[bus_key[0]] + linear_to_db(maxf(v, 0.001)))
+		var duck := engine_duck if bus_key[0] in ["Car", "Rivals"] else 1.0
+		AudioServer.set_bus_volume_db(i, _bus_base[bus_key[0]] + linear_to_db(maxf(v * duck, 0.001)))
 	var music := get_node_or_null("/root/Music")
 	if music and music.has_method("configure"):
 		music.configure(a["music_on"], a["track"])

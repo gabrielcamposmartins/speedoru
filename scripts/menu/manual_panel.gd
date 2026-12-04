@@ -27,9 +27,9 @@ static func chapters() -> Array:
 	return [
 		["PRIMEIROS PASSOS", """[b]Jogar solo[/b]: corrida contra bots (3 a 20 voltas, com um pit stop obrigatório) ou treino livre, em pistas reais e de fantasia. Você escolhe adversários, dificuldade, largada, classificatória, horário e ambiente.
 
-[b]Tela dividida[/b]: dois jogadores no mesmo computador, cada um com o seu controle ou metade do teclado.
+[b]Multiplayer › Local[/b]: tela dividida, dois jogadores no mesmo computador, cada um com o seu controle ou metade do teclado.
 
-[b]Multiplayer[/b]: salas online com amigos, fila de corrida rápida, torneios, ranking, missões do dia e perfil.
+[b]Multiplayer › Online[/b]: salas com amigos, fila de corrida rápida, torneios, ranking, missões do dia e perfil. O servidor oficial já vem escolhido; a engrenagem ao lado dele abre as opções de outro endereço e de hospedar o seu.
 
 [b]Garagem[/b]: o Estúdio (cores, peças, decalques, aura, engenharia do carro), a Galeria (sua coleção), a Loja (roletas) e o Piloto (capacete e macacão).
 
@@ -42,16 +42,16 @@ static func chapters() -> Array:
 
 [b]DRS[/b]: abre a asa traseira (%s) e o carro ganha velocidade de reta, perdendo apoio aerodinâmico. Vale acima de 80 km/h e fecha sozinho ao frear. Conforme a regra da corrida, ele é livre ou só fica disponível a até 1 segundo do carro da frente: nesse caso o painel avisa (com som) quando pode abrir.
 
-[b]Vácuo[/b]: atrás de outro carro, acima de uns 80 km/h, o ar empurra menos e você ganha velocidade. Cole na reta e saia para o lado na hora de passar.
+[b]Vácuo[/b]: atrás de outro carro, acima de uns 80 km/h, o ar empurra menos e você ganha velocidade. Cole na reta e saia para o lado na hora de passar. Quando você ultrapassa na pista, a torcida vibra e as bordas da tela piscam em verde.
 
 [b]Pedir passagem[/b]: %s pisca a luz dos retrovisores para o carro da frente."""],
 		["BOXES E PIT STOP", """[b]Pit stop obrigatório[/b]: nas corridas, quem não para pelo menos uma vez é desclassificado.
 
-[b]Entrada[/b]: siga a pista dos boxes e pare na sua vaga, que tem a borda acesa. A equipe troca os quatro pneus em 2 a 4 segundos (mais 5 se houver peça quebrada para trocar).
+[b]Entrada[/b]: siga a pista dos boxes e pare na sua vaga, que tem a borda acesa. A equipe troca os quatro pneus em 2 a 4 segundos. A parada só passa disso quando falta alguma peça no carro, arrancada numa batida: aí são mais 5 segundos para recolocá-la. Peça só amassada é consertada dentro do tempo normal. A placa na frente do carro fica na face vermelha a parada inteira e só vira para a verde na hora em que você é liberado.
 
 [b]Limite de 80 km/h[/b]: na pista dos boxes, passar disso dá +5 s. O limitador (%s) segura o carro em 80 km/h; ligue antes de entrar e desligue ao sair.
 
-[b]Qual pneu[/b]: antes de parar, escolha o composto do próximo jogo: macio (%s), médio (%s) ou duro (%s).
+[b]Qual pneu[/b]: na pista dos boxes o seletor de pneus abre na parte de baixo da tela. Escolha o composto do próximo jogo: macio (%s), médio (%s), duro (%s) ou chuva (%s). No controle, mova o analógico direito para a direita ou para a esquerda para passar de um cartão a outro enquanto o seletor está aberto; com o mouse, clique no cartão. No grid, antes da largada, o mesmo seletor escolhe o pneu com que você larga.
 
 [b]Carro quebrado[/b]: %s (com confirmação) leva o carro direto ao box para o conserto. A volta em que você estava recomeça."""],
 		["REGRAS E PENALIDADES", """[b]Limites de pista[/b]: sair da pista dá aviso; depois de três avisos, cada saída custa +5 s. Cortar a pista e ganhar tempo: +5 s.
@@ -67,9 +67,13 @@ static func chapters() -> Array:
 [b]Classificação[/b]: vale quem completou mais voltas e, com as mesmas voltas, o menor tempo somado às penalidades. A volta mais rápida aparece em roxo (e toca um aviso quando é sua).
 
 [b]Votações online[/b]: %s abre ou aprova uma votação para recomeçar ou pausar a corrida."""],
-		["MULTIPLAYER E TORNEIOS", """[b]Salas[/b]: entre na fila de corrida rápida ou crie uma sala Custom (nome, senha, pista, voltas, bots, classificatória, horário). O anfitrião larga; os outros marcam pronto. Dá para entrar só para assistir.
+		["MULTIPLAYER E TORNEIOS", """[b]Salas[/b]: entre na fila de corrida rápida ou crie uma sala Custom (com ou sem a guia de linha ideal para todos, nome, senha, pista, voltas, bots, classificatória, horário, ambiente e clima). O anfitrião larga; os outros marcam pronto. Dá para entrar só para assistir. Quem sorteia a chuva é o servidor: chove (ou não) igual para todos.
 
-[b]Torneio[/b]: na sala Custom, o anfitrião troca o modo para TORNEIO e escolhe de %d a %d pistas. Elas são corridas em sequência com os mesmos pilotos (e os mesmos bots). Quando a corrida acaba para todos, aparece o placar: os pontos de cada um sobem e a ordem se rearruma. A próxima pista larga sozinha depois do intervalo, ou antes, se todos pedirem.
+[b]Torneio[/b]: na sala Custom, o anfitrião troca o modo para TORNEIO e escolhe de %d a %d pistas. Elas são corridas em sequência com os mesmos pilotos (e os mesmos bots). Quem termina a corrida já vê a tela do torneio, com o resultado da corrida, os detalhes em outra aba e o botão PRÓXIMA CORRIDA esperando os outros terminarem. Dali dá para ver o pódio, assistir quem ainda corre ou continuar dirigindo. Quando a corrida acaba para todos, aparece o placar: os pontos de cada um sobem e a ordem se rearruma. A próxima pista larga sozinha depois do intervalo, ou antes, se todos pedirem. "Sair do torneio", no canto, tira você da sala.
+
+[b]Horário, ambiente e clima por pista[/b]: na lista de pistas do torneio, o anfitrião escolhe o horário, o ambiente e o clima de cada uma. Todos na sala veem. O placar entre as corridas mostra como será a próxima pista e avisa se vai chover.
+
+[b]Pneus do torneio[/b]: cada piloto tem um jogo de cada composto de seco por pista do torneio (veja o capítulo PNEUS). O placar, a sala e o contador de cada cartão do seletor de pneus mostram quantos jogos restam.
 
 [b]Pontos por corrida[/b]: %s para os dez primeiros, +%d para a volta mais rápida. Quem abandona não pontua. No fim, os três primeiros jogadores ganham créditos.
 
@@ -78,7 +82,7 @@ static func chapters() -> Array:
 [b]Card de jogador[/b]: o cartão que aparece na sala, com ícone, banner, título, nível e comportamento. Ícones e banners saem nas roletas; escolha os seus na aba PERFIL do multiplayer ou na Galeria.
 
 [b]Amigos e grupo[/b]: adicione pelo código da aba AMIGOS; o líder do grupo leva todos para a mesma sala."""],
-		["CÂMERAS E TELA", """[b]Câmeras[/b]: %s troca entre perseguição (perto e longe), T-Cam, piloto em primeira pessoa e capô. %s olha para trás (na primeira pessoa, pelo retrovisor). %s gira a câmera em volta do carro e %s abre o modo espectador, com câmeras de TV.
+		["CÂMERAS E TELA", """[b]Câmeras[/b]: %s troca entre perseguição (perto e longe), T-Cam, piloto em primeira pessoa e capô. A câmera escolhida fica salva neste computador: a corrida seguinte já começa nela. %s olha para trás (na primeira pessoa, pelo retrovisor). %s gira a câmera em volta do carro e %s abre o modo espectador, com câmeras de TV.
 
 [b]Painel[/b]: velocidade, marcha, giro, bateria, DRS, câmbio, controle de tração e o estado de cada pneu com a temperatura. No canto, o mapa, a classificação (%s e %s mudam de página) e o dano do carro.
 
@@ -203,7 +207,7 @@ static func _fill(index: int, text: String) -> String:
 		3:
 			return text % [key("boost"), key("drs"), key("pass_signal")]
 		4:
-			return text % [key("pit_limiter"), key("pit_soft"), key("pit_medium"), key("pit_hard"), key("go_to_pit")]
+			return text % [key("pit_limiter"), key("pit_soft"), key("pit_medium"), key("pit_hard"), key("pit_wet"), key("go_to_pit")]
 		5:
 			return text % [key("vote_yes")]
 		6:
@@ -233,6 +237,7 @@ static func _controls() -> String:
 		var pad := settings.get_binding(str(a[0]), true)
 		out += "[cell]%s    [/cell][cell][color=#%s]%s[/color]    [/cell][cell][color=#%s]%s[/color][/cell]" % [str(a[1]), accent,
 			GameSettings.event_label(keyboard) if keyboard else "—", accent, GameSettings.event_label(pad).trim_prefix("Botão ") if pad else "—"]
-	out += "[/table]\n\nNos menus com o controle: direcional ou analógico navegam, %s confirma, %s volta, %s e %s trocam de aba e %s é o botão principal da tela (correr, largar)." % [
-		PAD.label(JOY_BUTTON_A), PAD.label(JOY_BUTTON_B), PAD.label(JOY_BUTTON_LEFT_SHOULDER), PAD.label(JOY_BUTTON_RIGHT_SHOULDER), PAD.label(JOY_BUTTON_START)]
+	out += "[/table]\n\nNos menus com o controle: direcional ou analógico navegam, %s confirma, %s volta, %s e %s trocam de aba e %s é o botão principal da tela (correr, largar). Os quatro lados só movem a seleção: para mexer num controle deslizante (volume, ajustes do carro) ou trocar a pista no carrossel, aperte %s nele, ajuste com os lados e conclua com %s. Na garagem, %s e %s passam as páginas." % [
+		PAD.label(JOY_BUTTON_A), PAD.label(JOY_BUTTON_B), PAD.label(JOY_BUTTON_LEFT_SHOULDER), PAD.label(JOY_BUTTON_RIGHT_SHOULDER), PAD.label(JOY_BUTTON_START),
+		PAD.label(JOY_BUTTON_A), PAD.label(JOY_BUTTON_B), PAD.label(PAD.LT), PAD.label(PAD.RT)]
 	return out

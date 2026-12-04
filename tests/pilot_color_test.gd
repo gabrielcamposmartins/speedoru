@@ -50,11 +50,14 @@ func _find_pickers(node: Node, out: Array) -> void:
 
 ## Clique de verdade (o caminho do mouse): aperta e solta no meio do controle.
 func _click(c: Control) -> void:
+	# (a garagem é paginada: abre a página em que o controle está)
 	var parent := c.get_parent()
-	while parent and not parent is ScrollContainer:
+	while parent and not parent.has_method("show_control"):
 		parent = parent.get_parent()
 	if parent:
-		(parent as ScrollContainer).ensure_control_visible(c)
+		for i in 4:
+			await process_frame
+		parent.call("show_control", c)
 		await process_frame
 		await process_frame
 	# (a interface é esticada: do espaço da tela lógica para o da janela)

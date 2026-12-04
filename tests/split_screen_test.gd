@@ -35,6 +35,8 @@ func _initialize() -> void:
 	RaceSettings.local_players = 2
 	RaceSettings.local_devices = [0, 3]
 	RaceSettings.skip_menu = true
+	# Tempo seco: sem isto a corrida tem 10% de chance de chuva e o teste muda de uma rodada para outra
+	RaceSettings.force_rain = 0
 	Engine.max_physics_steps_per_frame = 200
 	var profile := root.get_node_or_null("Profile") as PlayerProfile
 	if profile:
@@ -157,14 +159,27 @@ func _run() -> void:
 	var mode1 := cam1.mode
 	var mode2 := cam2.mode
 	var auto2 := car2.automatic
-	_button(1, JOY_BUTTON_Y, true)
+	# No grid o seletor de pneus está aberto: o analógico direito do controle para o lado passa
+	# para o próximo pneu daquele jogador (as câmeras ficam); o teclado tem as teclas dos cartões
+	var tyre1 := car1.config.tyre_compound
+	var tyre2 := car2.config.tyre_compound
+	_axis(1, JOY_AXIS_RIGHT_X, 1.0)
 	_button(1, JOY_BUTTON_X, true)
 	await _physics(4)
-	_button(1, JOY_BUTTON_Y, false)
+	_axis(1, JOY_AXIS_RIGHT_X, 0.0)
 	_button(1, JOY_BUTTON_X, false)
 	await _physics(2)
-	_check(cam2.mode != mode2 and cam1.mode == mode1, "Y do controle 2 troca só a câmera do jogador 2")
+	_check(car2.config.tyre_compound != tyre2 and car1.config.tyre_compound == tyre1 and cam2.mode == mode2 and cam1.mode == mode1,
+		"no grid, o analógico direito do controle 2 passa para o próximo pneu só do jogador 2 (as câmeras ficam)")
 	_check(car2.automatic != auto2, "X do controle 2 troca o câmbio do jogador 2")
+	# O botão da câmera do controle troca a câmera daquele jogador, mesmo com o seletor aberto
+	var tyre2_now := car2.config.tyre_compound
+	_button(1, JOY_BUTTON_Y, true)
+	await _physics(4)
+	_button(1, JOY_BUTTON_Y, false)
+	await _physics(2)
+	_check(cam2.mode != mode2 and cam1.mode == mode1 and car2.config.tyre_compound == tyre2_now,
+		"Y do controle 2 troca a câmera só do jogador 2 (o pneu fica)")
 	_key(KEY_C, true)
 	await _physics(4)
 	_key(KEY_C, false)

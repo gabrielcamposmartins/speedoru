@@ -311,13 +311,14 @@ static func _shadow_texture() -> ImageTexture:
 
 
 ## Tudo do carro só na camada CAR_LAYER (o neon de baixo e a luz de contorno usam isso);
-## a cabeça do piloto continua na HEAD_LAYER e halo, volante e corpo do piloto na INTERIOR_LAYER.
+## a cabeça do piloto continua na HEAD_LAYER, o volante e o corpo do piloto na INTERIOR_LAYER e o
+## halo na HALO_LAYER.
 func _retag_layers() -> void:
 	for vi in car.find_children("*", "VisualInstance3D", true, false):
 		if vi is Light3D or vi is Decal:
 			continue
 		var v := vi as VisualInstance3D
-		if v.layers & (CarAssembly.HEAD_LAYER | CarAssembly.INTERIOR_LAYER):
+		if v.layers & (CarAssembly.HEAD_LAYER | CarAssembly.INTERIOR_LAYER | CarAssembly.HALO_LAYER):
 			continue
 		v.layers = CarAssembly.CAR_LAYER
 

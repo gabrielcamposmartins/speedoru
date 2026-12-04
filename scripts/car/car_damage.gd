@@ -653,3 +653,9 @@ func get_overall() -> float:
 	for k in health:
 		total += float(health[k])
 	return total / health.size()
+
+
+## Quantas peças foram arrancadas do carro (asa, roda…) e ainda faltam. É só isto que faz o pit
+## stop passar do tempo normal: peça amassada é consertada dentro dele.
+func missing_parts() -> int:
+	return detached.size()

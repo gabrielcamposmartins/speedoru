@@ -8,7 +8,16 @@ const PAGE_SIZE := 5
 const NAME_TAGS := preload("res://scripts/ui/name_tags.gd")
 const RACE_ENGINEER := preload("res://scripts/race/race_engineer.gd")
 const PAD := preload("res://scripts/ui/pad_hints.gd")
+const TYRE_SELECTOR := preload("res://scripts/ui/tyre_selector.gd")
+const OVERTAKE_FX := preload("res://scripts/ui/overtake_fx.gd")
+const TOURNAMENT_SCREEN := preload("res://scripts/ui/tournament_screen.gd")
+## Quanto do som dos motores fica nas telas de resultado (até "Continuar dirigindo" ou "Assistir").
+const RESULT_ENGINE := 0.1
 const MARGIN := 24.0
+## Seletor de pneus (grid e boxes): fica embaixo, no centro, a esta distância da borda da tela.
+const TYRE_SELECTOR_BOTTOM := 14.0
+const FLAG_Y := 262.0
+const VOTE_Y := 334.0
 const MINIMAP := 210.0
 
 var manager: RaceManager
@@ -26,6 +35,11 @@ var vote_bar: VoteBar
 var spectator: Spectator
 var spectator_bar: SpectatorBar
 var info: RaceInfo
+var tyre_selector: Control
+## Ultrapassagem do jogador: torcida e brilho verde nas bordas (scripts/ui/overtake_fx.gd).
+var overtake_fx: Control
+## "Assistir": o que fazer quando o jogador sai do modo espectador (voltar à tela de resultado).
+var _watch_return := Callable()
 var menu: Control
 var results: Control
 ## Tela final: onde vai o prêmio e se a roleta do vencedor já foi girada.
@@ -52,6 +66,10 @@ func _ready() -> void:
 	var tags: Control = NAME_TAGS.new()
 	tags.set("hud", self)
 	add_child(tags)
+	overtake_fx = OVERTAKE_FX.new()
+	overtake_fx.name = "OvertakeFx"
+	overtake_fx.set("hud", self)
+	add_child(overtake_fx)
 	standings = Standings.new()
 	standings.hud = self
 	standings.position = Vector2(MARGIN, MARGIN)
@@ -68,16 +86,23 @@ func _ready() -> void:
 	info.position = Vector2(-230, 16)
 	info.size = Vector2(460, 250)
 	add_child(info)
+	tyre_selector = TYRE_SELECTOR.new()
+	tyre_selector.name = "TyreSelector"
+	tyre_selector.set("hud", self)
+	tyre_selector.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	tyre_selector.position = Vector2(-TYRE_SELECTOR.WIDTH * 0.5, -TYRE_SELECTOR.HEIGHT - TYRE_SELECTOR_BOTTOM)
+	tyre_selector.size = Vector2(TYRE_SELECTOR.WIDTH, TYRE_SELECTOR.HEIGHT)
+	add_child(tyre_selector)
 	flag_panel = FlagPanel.new()
 	flag_panel.hud = self
 	flag_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	flag_panel.position = Vector2(-320, 262)
+	flag_panel.position = Vector2(-320, FLAG_Y)
 	flag_panel.size = Vector2(640, 64)
 	add_child(flag_panel)
 	vote_bar = VoteBar.new()
 	vote_bar.hud = self
 	vote_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	vote_bar.position = Vector2(-260, 334)
+	vote_bar.position = Vector2(-260, VOTE_Y)
 	vote_bar.size = Vector2(520, 46)
 	add_child(vote_bar)
 	if not secondary:
@@ -85,6 +110,7 @@ func _ready() -> void:
 		spectator.name = "Spectator"
 		spectator.hud = self
 		add_child(spectator)
+		spectator.changed.connect(_on_spectator_changed)
 	spectator_bar = SpectatorBar.new()
 	spectator_bar.hud = self
 	spectator_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -332,7 +358,7 @@ func _on_state(state: int) -> void:
 	var observer := manager.observer and manager.player_entry == null
 	if state == RaceManager.State.FINISHED and (observer or manager.split
 			or (manager.player_entry and (manager.player_entry.finished or manager.net == RaceManager.Net.CLIENT))):
-		get_tree().create_timer(2.5).timeout.connect(_show_podium)
+		get_tree().create_timer(2.5).timeout.connect(_show_finish)
 
 
 ## O primeiro cruzou a linha: avisa quem ainda está correndo (e quem assiste).
@@ -467,6 +493,8 @@ func _show_menu() -> void:
 	_option(box, "DRS", ["Livre", "Só a até 1 s do carro da frente"], RaceSettings.drs_rule,
 		func(i: int) -> void: RaceSettings.drs_rule = i)
 	_row_check(box, "Colisões no box", RaceSettings.pit_collisions, func(on: bool) -> void: RaceSettings.pit_collisions = on)
+	_row_check(box, "Volta de aquecimento (aquece os pneus antes da largada)", RaceSettings.formation_lap,
+		func(on: bool) -> void: RaceSettings.formation_lap = on)
 	_option(box, "Classificatória", RaceSettings.QUALI_LAP_NAMES, RaceSettings.quali_laps,
 		func(i: int) -> void: RaceSettings.quali_laps = i)
 	_row_check(box, "Colisão", RaceSettings.quali_collisions, func(on: bool) -> void: RaceSettings.quali_collisions = on)
@@ -477,6 +505,9 @@ func _show_menu() -> void:
 		func(i: int) -> void: RaceSettings.time_of_day = i)
 	_option(box, "Ambiente", Array(DaylightPresets.BIOME_NAMES), RaceSettings.biome,
 		func(i: int) -> void: RaceSettings.biome = i)
+	if manager.rain_allowed():
+		_option(box, "Clima", Array(RaceManager.Weather.NAMES), RaceSettings.weather,
+			func(i: int) -> void: RaceSettings.weather = i)
 	var rules := Label.new()
 	rules.text = "Regras: limites de pista (3 avisos, depois +5 s), cortar a pista +5 s, colisão +5/+10 s,\nlargada queimada +10 s, mais de 80 km/h nos boxes +5 s, sem pit stop = desclassificado.\nBoxes: entre logo depois da Parabolica, pare na sua vaga; 1/2/3 escolhem o pneu."
 	rules.theme_type_variation = "RetroMuted"
@@ -491,31 +522,142 @@ func _show_menu() -> void:
 	cfg.custom_minimum_size.x = 190
 
 
-## Tela de vitória: os três primeiros no pódio; ao fechar, a tabela de resultado.
-func _show_podium() -> void:
-	if results or is_instance_valid(_podium):
+## A corrida acabou para este jogador. Num torneio: a tela única (resultado no estilo do placar,
+## detalhes em outra aba e todos os botões; scripts/ui/tournament_screen.gd) — quem só assiste a
+## recebe do Net quando o placar chega. Fora de torneio: o pódio e depois a tabela de resultado.
+func _show_finish() -> void:
+	if manager.tournament_info().is_empty():
+		_show_podium()
+	elif not (manager.observer and manager.player_entry == null):
+		_show_tournament_result()
+
+
+## Torneio: abre a tela única por cima da corrida, esperando o placar do servidor.
+func _show_tournament_result() -> void:
+	var root := get_tree().root
+	if root.get_node_or_null("TournamentScreen"):
+		return
+	var net := get_node_or_null("/root/Net")
+	var account: Variant = net.get("account") if net else null
+	var screen: CanvasLayer = TOURNAMENT_SCREEN.new()
+	screen.name = "TournamentScreen"
+	screen.set("manager", manager)
+	screen.set("hud", self)
+	screen.set("my_id", str((account as Dictionary).get("id", "")) if account is Dictionary else "")
+	root.add_child(screen)
+
+
+## Motores a 10% nas telas de resultado (devolvidos em "Continuar dirigindo", "Assistir" e ao sair).
+func _duck_engines(on: bool) -> void:
+	var settings := get_node_or_null("/root/Settings") as GameSettings
+	if settings:
+		settings.set_engine_duck(RESULT_ENGINE if on else 1.0)
+
+
+func _exit_tree() -> void:
+	var settings := get_node_or_null("/root/Settings") as GameSettings
+	if settings:
+		settings.set_engine_duck(1.0, 0.0)
+
+
+## Ainda há alguém correndo e dá para abrir o modo espectador? (botão "Assistir")
+func can_watch_others() -> bool:
+	return spectator != null and not spectator.active and manager.others_racing() and spectator.can_enter()
+
+
+## "Assistir": mostra os carros que ainda não terminaram (modo espectador, seguindo o primeiro
+## deles). `on_return` é chamado quando o jogador sai do modo (F6).
+func watch_others(on_return: Callable) -> void:
+	if not can_watch_others():
+		on_return.call()
+		return
+	spectator.enter()
+	if not spectator.active:
+		on_return.call()
+		return
+	for k in manager.entries.size():
+		var e: RaceEntry = manager.entries[k]
+		if e != manager.player_entry and not e.finished and not e.retired:
+			spectator.follow = k
+			break
+	_watch_return = on_return
+	banner.push("ASSISTINDO", "←/→ troca de carro · F6 volta ao resultado", false)
+
+
+func _on_spectator_changed() -> void:
+	if spectator.active or not _watch_return.is_valid():
+		return
+	var back := _watch_return
+	_watch_return = Callable()
+	back.call()
+
+
+## Fora de torneio: "Assistir" a partir do pódio ou do resultado; ao sair, o resultado volta.
+func _watch_from_results() -> void:
+	if is_instance_valid(results):
+		results.visible = false
+	_duck_engines(false)
+	watch_others(func() -> void:
+		_duck_engines(true)
+		if is_instance_valid(results):
+			results.visible = true
+		else:
+			_show_results())
+
+
+## Pódio pedido por outra tela (a do torneio): `after` é chamado quando ele fecha.
+func open_podium(after: Callable) -> void:
+	if is_instance_valid(_podium):
+		return
+	_show_podium(after)
+	if not is_instance_valid(_podium):
+		after.call()
+
+
+## Tela de vitória: os três primeiros no pódio; ao fechar, a tabela de resultado (ou `after`).
+func _show_podium(after := Callable()) -> void:
+	if (results and not after.is_valid()) or is_instance_valid(_podium):
 		return
 	var top: Array[RaceEntry] = []
 	for e in manager.final_classification():
 		if top.size() < 3 and not e.disqualified and not e.retired:
 			top.append(e)
 	if top.is_empty():
-		_show_results()
+		if not after.is_valid():
+			_show_results()
 		return
 	_podium = PodiumScreen.new()
 	_podium.entries = top
 	_podium.manager = manager
-	_podium.closed.connect(func() -> void:
-		if is_instance_valid(results):
-			results.visible = true
-		else:
-			_show_results())
+	if after.is_valid():
+		_podium.closed.connect(after)
+	else:
+		_duck_engines(true)
+		_podium.can_watch = can_watch_others()
+		_podium.watch.connect(_watch_from_results)
+		_podium.closed.connect(func() -> void:
+			if is_instance_valid(results):
+				results.visible = true
+			else:
+				_show_results())
 	get_tree().root.add_child(_podium)
+
+
+## Detalhes do resultado para a tela do torneio (aba DETALHES): a tabela completa, as penalidades
+## e o prêmio da corrida (com a roleta do vencedor).
+func fill_result_details(body: VBoxContainer) -> void:
+	var rows := _result_grid(body)
+	_penalty_breakdown(body, rows)
+	_prize = VBoxContainer.new()
+	_prize.add_theme_constant_override("separation", 4)
+	body.add_child(_prize)
+	_refresh_prize()
 
 
 func _show_results() -> void:
 	if results:
 		return
+	_duck_engines(true)
 	var box := _panel("BANDEIRA QUADRICULADA", "RESULTADO", 800)
 	results = box.get_meta("root")
 	# Classificação e penalidades rolam numa área do tamanho que cabe na tela; o prêmio e os botões
@@ -527,6 +669,43 @@ func _show_results() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
 	scroll.add_child(body)
+	var rows := _result_grid(body)
+	_penalty_breakdown(body, rows)
+	# Altura da área: o conteúdo inteiro, ou o que sobra da tela (título, prêmio e botões fora dela).
+	# As linhas com quebra de texto só sabem a altura depois de saber a largura: confere no quadro seguinte
+	var fit := func() -> void:
+		if not is_instance_valid(scroll):
+			return
+		var room := maxf(get_viewport().get_visible_rect().size.y - 300.0, 120.0)
+		scroll.custom_minimum_size = Vector2(0, clampf(body.get_combined_minimum_size().y, 60.0, room))
+	fit.call()
+	get_tree().process_frame.connect(fit, CONNECT_ONE_SHOT)
+	_prize = VBoxContainer.new()
+	_prize.add_theme_constant_override("separation", 4)
+	box.add_child(_prize)
+	_refresh_prize()
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 16)
+	box.add_child(buttons)
+	if manager.net == RaceManager.Net.CLIENT:
+		_button(buttons, "Voltar à sala", func() -> void: manager.restart(false), true)
+	else:
+		_button(buttons, "Correr de novo", func() -> void: manager.restart(true), true)
+		_button(buttons, "Menu", func() -> void: manager.restart(false))
+	_button(buttons, "Pódio", func() -> void:
+		results.visible = false
+		_show_podium_again())
+	if can_watch_others():
+		_button(buttons, "Assistir", _watch_from_results).name = "Watch"
+	_button(buttons, "Continuar dirigindo", func() -> void:
+		_duck_engines(false)
+		results.queue_free()
+		results = null)
+
+
+## A tabela do resultado (posição, piloto, voltas, tempo, penalidade e melhor volta) dentro de
+## `body`. Devolve a classificação usada.
+func _result_grid(body: VBoxContainer) -> Array[RaceEntry]:
 	var grid := GridContainer.new()
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 24)
@@ -574,34 +753,7 @@ func _show_results() -> void:
 			if c == 5 and e == manager.fastest_entry:
 				l.add_theme_color_override("font_color", Retro.FASTEST)
 			grid.add_child(l)
-	_penalty_breakdown(body, rows)
-	# Altura da área: o conteúdo inteiro, ou o que sobra da tela (título, prêmio e botões fora dela).
-	# As linhas com quebra de texto só sabem a altura depois de saber a largura: confere no quadro seguinte
-	var fit := func() -> void:
-		if not is_instance_valid(scroll):
-			return
-		var room := maxf(get_viewport().get_visible_rect().size.y - 300.0, 120.0)
-		scroll.custom_minimum_size = Vector2(0, clampf(body.get_combined_minimum_size().y, 60.0, room))
-	fit.call()
-	get_tree().process_frame.connect(fit, CONNECT_ONE_SHOT)
-	_prize = VBoxContainer.new()
-	_prize.add_theme_constant_override("separation", 4)
-	box.add_child(_prize)
-	_refresh_prize()
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 16)
-	box.add_child(buttons)
-	if manager.net == RaceManager.Net.CLIENT:
-		_button(buttons, "Voltar à sala", func() -> void: manager.restart(false), true)
-	else:
-		_button(buttons, "Correr de novo", func() -> void: manager.restart(true), true)
-		_button(buttons, "Menu", func() -> void: manager.restart(false))
-	_button(buttons, "Pódio", func() -> void:
-		results.visible = false
-		_show_podium_again())
-	_button(buttons, "Continuar dirigindo", func() -> void:
-		results.queue_free()
-		results = null)
+	return rows
 
 
 func _show_podium_again() -> void:
@@ -1252,44 +1404,28 @@ class RaceInfo extends Control:
 				Color(Retro.c("good"), a), Retro.c("good"))
 			Retro.draw_label(self, Retro.display(700), Vector2(0, 212), "a menos de 1 s do carro da frente · aperte o DRS",
 				HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color(Retro.c("good"), a))
-		if m.state == RaceManager.State.GRID:
+		# Grid e boxes: o aviso fica aqui; os cartões dos pneus ficam embaixo (scripts/ui/tyre_selector.gd)
+		if m.state == RaceManager.State.FORMATION:
+			# Volta de aquecimento: as regras e quanto falta para a vaga
+			Retro.draw_glow_text(self, disp, Vector2(0, 190), "VOLTA DE AQUECIMENTO", HORIZONTAL_ALIGNMENT_CENTER, size.x,
+				20, Retro.c("warn"), Retro.c("warn"))
+			var to_slot := m.formation_distance(e)
+			var slot_text := "Pare na sua vaga" if absf(to_slot) < 3.0 else "Sua vaga: %d m — pare nela" % roundi(maxf(to_slot, 0.0))
+			Retro.draw_label(self, Retro.body(600), Vector2(0, 212), "Limite 80 km/h · sem ultrapassar · %s" % slot_text,
+				HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Retro.c("text_2"))
+		elif m.state == RaceManager.State.GRID:
 			Retro.draw_glow_text(self, disp, Vector2(0, 192), "AGUARDE AS LUZES APAGAREM", HORIZONTAL_ALIGNMENT_CENTER, size.x,
 				22, Retro.c("bad"), Retro.c("bad"))
 		elif e.in_pit:
-			_pit_panel(e)
+			Retro.draw_glow_text(self, disp, Vector2(0, 190), "PIT STOP · TROCANDO OS PNEUS" if e.in_pit_stop else "BOXES · LIMITE 80 KM/H",
+				HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Retro.c("warn"), Retro.c("warn"))
+			if not e.in_pit_stop and m.track:
+				var box := m.track.get_pit_box_transform(e.garage)
+				Retro.draw_label(self, Retro.body(600), Vector2(0, 212), "Seu box: %d m — pare na vaga" % roundi(e.car.global_position.distance_to(box.origin)),
+					HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Retro.c("text_2"))
 		elif m.state == RaceManager.State.FINISHED and e.finished:
 			Retro.draw_glow_text(self, disp, Vector2(0, 192), "BANDEIRA QUADRICULADA!", HORIZONTAL_ALIGNMENT_CENTER, size.x,
 				24, Retro.c("text"))
-
-	func _pit_panel(e: RaceEntry) -> void:
-		var m := hud.manager
-		var r := Rect2(0, 166, size.x, 74)
-		draw_rect(r, Color(Retro.c("bg"), 0.5))
-		Retro.draw_corners(self, r.grow(1.0), Retro.c("warn"), 10.0, 2.0)
-		var title := "PIT STOP..." if e.in_pit_stop else "BOXES · LIMITE 80 KM/H"
-		draw_string(Retro.display(800), Vector2(0, r.position.y + 22), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14,
-			Retro.c("warn"))
-		var labels := ["8 MACIO", "9 MÉDIO", "0 DURO"] if hud.secondary else ["1 MACIO", "2 MÉDIO", "3 DURO"]
-		var font := Retro.display(700)
-		var x := 34.0
-		for k in 3:
-			var sel := k == e.pit_compound
-			var c: Color = Retro.ctx(CarConfig.COMPOUND_COLORS[k])
-			var chip := Rect2(x, r.position.y + 32, 120, 24)
-			if sel:
-				draw_rect(chip.grow(2.0), Color(c, 0.2))
-				draw_rect(chip, Color(c, 0.22))
-				draw_rect(chip, c, false, 1.0)
-			draw_circle(Vector2(x + 14, chip.position.y + 12), 6, c)
-			draw_string(font, Vector2(x + 28, chip.position.y + 17), labels[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
-				Retro.c("text") if sel else Retro.c("muted"))
-			x += 132.0
-		if not e.in_pit_stop:
-			var box := m.track.get_pit_box_transform(e.garage)
-			var d := e.car.global_position.distance_to(box.origin)
-			draw_string(Retro.body(600), Vector2(0, r.end.y - 4), "Seu box: %d m — pare na vaga" % roundi(d),
-				HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Retro.c("text_2"))
-
 
 # ---------------------------------------------------------------------------
 # Bandeira e instruções (centro, abaixo dos tempos)

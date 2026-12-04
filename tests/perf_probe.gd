@@ -5,7 +5,9 @@ extends SceneTree
 ## de cada vez e mede quanto cada um custa. Com "sombras", compara variações da sombra do sol em
 ## cada ponto (cascatas e distância), separando os desenhos da tela dos da sombra. Com "hud", mede o
 ## quanto a interface da corrida (HUD, classificação, minimapa…) custa: com ela e escondida.
-##   godot --path . -s res://tests/perf_probe.gd -- [pistas: monza,suzuka,monaco] [grupos] [sombras] [hud] [noite|entardecer]
+## Com "chuva", mede o custo da chuva (céu fechado, chão molhado, riscos, spray) alternando seco e
+## chuva na mesma execução, em cada ponto (A/B intercalado: seco, chuva, seco, chuva).
+##   godot --path . -s res://tests/perf_probe.gd -- [pistas: monza,suzuka,monaco] [grupos] [sombras] [hud] [chuva] [noite|entardecer]
 
 const POINTS := [0.0, 0.25, 0.5, 0.75]
 const SAMPLE_S := 2.5
@@ -20,6 +22,7 @@ var _cpu := [0.0, 0.0, 0.0]
 var pines := false
 var shadows := false
 var hud := false
+var rain_ab := false
 
 
 func _initialize() -> void:
@@ -85,6 +88,8 @@ func _run() -> void:
 				group_at = float(a.get_slice("@", 1))
 		elif a == "hud":
 			hud = true
+		elif a == "chuva":
+			rain_ab = true
 		elif a == "noite" or a == "entardecer":
 			RaceSettings.time_of_day = 2 if a == "noite" else 1
 		elif not a.begins_with("--"):
@@ -131,6 +136,8 @@ func _run() -> void:
 		print("  média: %4.0f fps · quadro %.1f ms · GPU %.1f ms · %4.0f desenhos · %5.0f mil triângulos" % [total[0], total[1], total[2], total[3], total[4]])
 		if hud:
 			await _hud(scene, manager, path.length * 0.5 + 30.0)
+		if rain_ab:
+			await _rain(manager)
 		if by_group:
 			await _groups(manager, path.length * group_at + 30.0)
 		if shadow_groups:
@@ -140,6 +147,37 @@ func _run() -> void:
 		scene.queue_free()
 		await _frames(10)
 	quit()
+
+
+## Custo da chuva: em cada ponto da volta, seco e chuva alternados duas vezes (as médias saem das
+## duas passadas de cada um, para a oscilação da máquina pesar igual nos dois).
+func _rain(manager: RaceManager) -> void:
+	if not manager.has_method("set_rain") or not manager.rain_allowed():
+		print("  (pista sem chuva)")
+		return
+	var car := manager.player
+	var path := manager.track.path
+	var sum := [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
+	print("  chuva × seco (A/B intercalado, 2 passadas de %.1f s cada em cada ponto):" % SAMPLE_S)
+	for f: float in POINTS:
+		car.global_transform = path.frame_at(path.length * f + 30.0, 0.0, 0.6)
+		car.reset_physics_interpolation()
+		var at := [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
+		for pass_k in 2:
+			for wet in 2:
+				manager.set_rain(wet == 1)
+				await _frames(25)
+				var r := await _sample(SAMPLE_S)
+				for k in 4:
+					at[wet][k] += [r[1], r[2], r[3], _cpu[0]][k] * 0.5
+		print("    ponto %.2f: seco quadro %.2f ms, GPU %.2f ms, %4.0f desenhos · chuva quadro %.2f ms, GPU %.2f ms, %4.0f desenhos · diferença na GPU %+.2f ms" % [
+			f, at[0][0], at[0][1], at[0][2], at[1][0], at[1][1], at[1][2], at[1][1] - at[0][1]])
+		for wet in 2:
+			for k in 4:
+				sum[wet][k] += at[wet][k] / POINTS.size()
+	manager.set_rain(false)
+	print("    média: seco quadro %.2f ms (%.0f fps), GPU %.2f ms, scripts %.2f ms · chuva quadro %.2f ms (%.0f fps), GPU %.2f ms, scripts %.2f ms · chuva custa %+.2f ms de GPU e %+.2f ms de quadro" % [
+		sum[0][0], 1000.0 / sum[0][0], sum[0][1], sum[0][3], sum[1][0], 1000.0 / sum[1][0], sum[1][1], sum[1][3], sum[1][1] - sum[0][1], sum[1][0] - sum[0][0]])
 
 
 ## Variações da sombra do sol, nos mesmos pontos da volta: [nome, cascatas, distância máxima].

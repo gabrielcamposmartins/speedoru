@@ -521,18 +521,28 @@ func msg(type: String, data: Dictionary) -> void:
 	message.emit(type, data)
 
 
-## Placar do torneio por cima da tela atual (corrida ou menu). Na corrida, espera o pódio.
+## Placar do torneio por cima da tela atual (corrida ou menu). Quem terminou a corrida já está com
+## a tela única aberta (o HUD a criou, esperando os outros): ela só recebe o placar. Senão a tela
+## nasce aqui (quem assistia, ou quem a corrida fechou antes de terminar), já com a corrida por
+## baixo para as abas dela.
 func _show_tournament(data: Dictionary) -> void:
-	_close_overlays(false)
+	var open := get_tree().root.get_node_or_null("TournamentScreen")
 	if bool(data.get("cancelled", false)):
+		_close_overlays(false)
 		return
+	if open and open.has_method("set_standings") and open.get("manager") != null and (open.get("data") as Dictionary).is_empty():
+		open.call("set_standings", data)
+		return
+	_close_overlays(false)
 	var screen := TOURNAMENT_SCREEN.new()
 	screen.name = "TournamentScreen"
 	screen.data = data
 	screen.my_id = str(account.get("id", ""))
 	var scene := get_tree().current_scene
-	var racing := scene != null and scene.get_node_or_null("RaceManager") != null
-	screen.delay = float(data.get("wait", 0.0)) if racing else 0.0
+	var manager := scene.get_node_or_null("RaceManager") as RaceManager if scene else null
+	if manager:
+		screen.manager = manager
+		screen.hud = scene.get_node_or_null("RaceHud")
 	get_tree().root.add_child(screen)
 
 
@@ -553,6 +563,9 @@ func _enter_race(data: Dictionary) -> void:
 	RaceSettings.laps = int(st.get("laps", 5))
 	RaceSettings.time_of_day = int(st.get("time_of_day", 0))
 	RaceSettings.biome = int(st.get("biome", 0))
+	# Clima: o que o servidor sorteou (a tela de carregamento já mostra)
+	RaceSettings.weather = int(st.get("weather", 0))
+	RaceSettings.rain = bool(st.get("rain", false))
 	RaceSettings.skip_menu = false
 	RaceSettings.track = RaceSettings.valid_track(str(st.get("track", "monza")))
 	RaceManager.client_setup = data

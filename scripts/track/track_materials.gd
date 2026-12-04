@@ -22,37 +22,38 @@ static var stone := false
 ## Pista na cidade do neon (Las Vegas): asfalto novo e escuro (TrackRoad.NEON_ASPHALT). O RaceTrack
 ## liga/desliga ao gerar.
 static var neon := false
-## Asfalto com reflexo (track_surface_neon*.gdshader): brilho acetinado de dia e, à noite, molhado
-## refletindo as luzes em volta em riscos de cor. Cada lugar tem as suas luzes (chave de SHINE); o
+## Asfalto que reflete quando molha (track_surface_neon*.gdshader): fosco de dia e seco; na chuva,
+## em qualquer horário, molhado com poças refletindo o céu e as luzes em volta em riscos de cor;
+## numa noite seca, metade desse reflexo. Cada lugar tem as suas luzes (chave de SHINE); o
 ## RaceTrack escolhe ao gerar. A Rainbow Raceway (verniz) e a Atlantis (placas de vidro) têm o
-## reflexo delas em shaders próprios.
+## reflexo delas em shaders próprios (e não têm chuva).
 static var shine := "circuit"
-## Por lugar: brilho de dia (rugosidade, reflexo), quanto o asfalto escurece à noite, o brilho de
-## molhado (rugosidade, reflexo), a força dos riscos de luz e as 8 cores sorteadas para eles
-## (lineares; repetir uma cor a deixa mais comum).
+## Por lugar: acabamento seco de dia (rugosidade, reflexo: fosco), quanto o asfalto escurece
+## molhado, o brilho de molhado (rugosidade, reflexo), a força dos riscos de luz e as 8 cores
+## sorteadas para eles (lineares; repetir uma cor a deixa mais comum).
 const SHINE := {
 	# Autódromos (Monza, Suzuka): refletores brancos e as placas de anúncio
-	"circuit": {"day_roughness": 0.42, "day_specular": 0.4, "neon_dark": 0.7, "neon_roughness": 0.26,
+	"circuit": {"day_roughness": 0.9, "day_specular": 0.2, "neon_dark": 0.7, "neon_roughness": 0.26,
 		"neon_specular": 0.5, "neon_reflect": 0.2,
 		"tones": [Vector3(0.85, 0.92, 1.0), Vector3(1.0, 0.9, 0.72), Vector3(0.85, 0.92, 1.0), Vector3(1.0, 0.9, 0.72),
 			Vector3(0.9, 0.95, 1.0), Vector3(1.0, 0.6, 0.15), Vector3(1.0, 0.15, 0.15), Vector3(0.1, 0.7, 1.0)]},
 	# Mônaco: luz de sódio das ruas, janelas, os iates
-	"riviera": {"day_roughness": 0.42, "day_specular": 0.4, "neon_dark": 0.62, "neon_roughness": 0.24,
+	"riviera": {"day_roughness": 0.9, "day_specular": 0.2, "neon_dark": 0.62, "neon_roughness": 0.24,
 		"neon_specular": 0.52, "neon_reflect": 0.3,
 		"tones": [Vector3(1.0, 0.62, 0.22), Vector3(1.0, 0.85, 0.6), Vector3(1.0, 0.62, 0.22), Vector3(1.0, 0.85, 0.6),
 			Vector3(1.0, 0.75, 0.3), Vector3(0.2, 0.85, 0.9), Vector3(1.0, 0.4, 0.6), Vector3(0.9, 0.95, 1.0)]},
 	# Las Vegas: o neon dos cassinos e o branco quente das janelas
-	"neon": {"day_roughness": 0.42, "day_specular": 0.4, "neon_dark": 0.32, "neon_roughness": 0.22,
+	"neon": {"day_roughness": 0.9, "day_specular": 0.2, "neon_dark": 0.32, "neon_roughness": 0.22,
 		"neon_specular": 0.55, "neon_reflect": 0.5,
 		"tones": [Vector3(1.0, 0.08, 0.7), Vector3(0.05, 0.8, 1.0), Vector3(1.0, 0.62, 0.1), Vector3(0.55, 0.2, 1.0),
 			Vector3(1.0, 0.12, 0.16), Vector3(0.25, 1.0, 0.3), Vector3(1.0, 0.82, 0.55), Vector3(1.0, 0.82, 0.55)]},
 	# Sky Aerobase: os LEDs da base
-	"sky": {"day_roughness": 0.4, "day_specular": 0.42, "neon_dark": 0.8, "neon_roughness": 0.22,
+	"sky": {"day_roughness": 0.9, "day_specular": 0.2, "neon_dark": 0.8, "neon_roughness": 0.22,
 		"neon_specular": 0.55, "neon_reflect": 0.34,
 		"tones": [Vector3(0.1, 0.85, 1.0), Vector3(0.2, 0.4, 1.0), Vector3(0.6, 0.3, 1.0), Vector3(0.2, 1.0, 0.5),
 			Vector3(0.1, 0.85, 1.0), Vector3(0.8, 0.9, 1.0), Vector3(1.0, 0.55, 0.15), Vector3(0.2, 0.4, 1.0)]},
 	# Vale Real: o fogo das tochas e dos braseiros, as lanternas e as janelas do castelo
-	"royal": {"day_roughness": 0.46, "day_specular": 0.36, "neon_dark": 0.66, "neon_roughness": 0.26,
+	"royal": {"day_roughness": 0.9, "day_specular": 0.2, "neon_dark": 0.66, "neon_roughness": 0.26,
 		"neon_specular": 0.5, "neon_reflect": 0.3,
 		"tones": [Vector3(1.0, 0.5, 0.12), Vector3(1.0, 0.72, 0.3), Vector3(1.0, 0.5, 0.12), Vector3(1.0, 0.72, 0.3),
 			Vector3(1.0, 0.38, 0.08), Vector3(1.0, 0.85, 0.55), Vector3(1.0, 0.6, 0.2), Vector3(0.75, 0.4, 1.0)]},

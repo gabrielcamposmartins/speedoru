@@ -140,10 +140,13 @@ func send_to_pit(e: RaceEntry) -> void:
 		return
 	involved[e]["in_box"] = true
 	manager.teleport_to_box(e)
+	# O tempo de conserto só entra se faltar alguma peça no carro; o resto sai no tempo normal
+	var damage := e.car.get_node_or_null("Damage") as CarDamage
+	var extra := REPAIR_TIME if damage != null and damage.missing_parts() > 0 else 0.0
 	if e.bot:
-		e.bot.force_pit_stop(REPAIR_TIME)
+		e.bot.force_pit_stop(extra)
 	else:
-		manager.begin_player_pit(e, REPAIR_TIME)
+		manager.begin_player_pit(e, extra)
 
 
 ## O jogador pode voltar aos boxes agora (Select/K, depois da confirmação)? Na pista, sem estar

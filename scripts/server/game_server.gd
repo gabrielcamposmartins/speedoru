@@ -17,6 +17,8 @@ extends Node
 
 const Behavior := preload("res://scripts/net/behavior.gd")
 const Tournament := preload("res://scripts/net/tournament.gd")
+const Weather := preload("res://scripts/race/weather.gd")
+const TyreStock := preload("res://scripts/net/tyre_stock.gd")
 
 var store: AccountStore
 var db: TursoDB
@@ -1046,7 +1048,11 @@ func _new_room(kind: String, name: String, host_id: String) -> Dictionary:
 		"spectators": {},
 		# Torneio em andamento (Tournament.new_state) e quem já pediu a próxima corrida no intervalo
 		"tour": null, "tour_ready": {},
-		"settings": {"tournament": [], "track": "monza", "laps": 5, "difficulty": 1, "bots": true, "cars": NetProtocol.MAX_ROOM_PLAYERS, "quali_laps": 0, "quali_collisions": true, "quali_time": 0, "quali_strict": true, "drs": 0, "pit_collisions": true, "time_of_day": 0, "biome": 0, "max": NetProtocol.MAX_ROOM_PLAYERS},
+		"settings": {"tournament": [], "track": "monza", "laps": 5, "difficulty": 1, "bots": true, "cars": NetProtocol.MAX_ROOM_PLAYERS, "quali_laps": 0, "quali_collisions": true, "quali_time": 0, "quali_strict": true, "drs": 0, "pit_collisions": false, "formation": false, "line_guide": true, "time_of_day": 0, "biome": 0, "max": NetProtocol.MAX_ROOM_PLAYERS,
+			# Clima da sala (Weather.Setting: padrão = 10% de chance de chuva, ou chuva) e, no torneio,
+			# horário, ambiente e clima de cada pista ([{time_of_day, biome, weather}], na ordem de
+			# "tournament")
+			"weather": 0, "tournament_moods": []},
 	}
 
 
@@ -1064,7 +1070,9 @@ func _room_payload(room: Dictionary) -> Dictionary:
 			"wins": int(s["account"]["counters"].get("wins", 0)), "races": int(s["account"]["counters"].get("races", 0))})
 	var tour := {}
 	if room.get("tour") != null:
-		tour = {"round": int(room["tour"]["round"]), "total": (room["tour"]["tracks"] as Array).size()}
+		# (com o torneio em andamento: quantas já foram e os pneus que restam a cada conta)
+		tour = {"round": int(room["tour"]["round"]), "total": (room["tour"]["tracks"] as Array).size(),
+			"tyres": room["tour"].get("tyres", {})}
 	return {"id": room["id"], "kind": room["kind"], "name": room["name"], "host": room["host"],
 		"locked": room["password"] != "", "state": room["state"], "settings": room["settings"], "members": members, "tour": tour}
 
@@ -1107,15 +1115,38 @@ func _apply_room_settings(room: Dictionary, data: Dictionary) -> void:
 	if data.has("tournament") and room["kind"] == "custom":
 		# Torneio: lista de pistas corridas em sequência ([] = corrida única). A pista da sala passa
 		# a ser a primeira da lista.
+		var old_tracks: Array = st.get("tournament", [])
+		var old_moods: Array = st.get("tournament_moods", [])
 		st["tournament"] = Tournament.clean_tracks(data["tournament"])
+		# Horário, ambiente e clima de cada pista: os que vieram junto, ou os que as pistas já
+		# tinham (pista nova entra com os da sala)
+		var room_mood := {"time_of_day": st.get("time_of_day", 0), "biome": st.get("biome", 0), "weather": st.get("weather", 0)}
+		if data.get("tournament_moods") is Array:
+			st["tournament_moods"] = Tournament.clean_moods(data["tournament_moods"], st["tournament"], room_mood)
+		else:
+			st["tournament_moods"] = Tournament.remap_moods(old_tracks, old_moods, st["tournament"], room_mood)
 		if not (st["tournament"] as Array).is_empty():
 			st["track"] = st["tournament"][0]
+	if data.get("tournament_mood") is Dictionary and room["kind"] == "custom":
+		# Uma pista do torneio: {index, time_of_day, biome, weather} (só o que mudou)
+		var change: Dictionary = data["tournament_mood"]
+		var tracks: Array = st.get("tournament", [])
+		var moods: Array = Tournament.clean_moods(st.get("tournament_moods", []), tracks)
+		var index: Variant = change.get("index")
+		if (index is int or index is float) and int(index) >= 0 and int(index) < tracks.size():
+			moods[int(index)] = Tournament.clean_mood(change, str(tracks[int(index)]), moods[int(index)])
+		st["tournament_moods"] = moods
 	if data.has("quali_laps"):
 		st["quali_laps"] = clampi(int(data["quali_laps"]), 0, RaceSettings.QUALI_FREE)
 	if data.has("quali_collisions"):
 		st["quali_collisions"] = bool(data["quali_collisions"])
 	if data.has("pit_collisions"):
 		st["pit_collisions"] = bool(data["pit_collisions"])
+	if data.has("formation"):
+		st["formation"] = bool(data["formation"])
+	# Guia de linha ideal: desligada pelo anfitrião, não aparece para ninguém na corrida
+	if data.has("line_guide"):
+		st["line_guide"] = bool(data["line_guide"])
 	if data.has("quali_time"):
 		st["quali_time"] = clampi(int(data["quali_time"]), 0, RaceSettings.QUALI_TIMES.size() - 1)
 	if data.has("quali_strict"):
@@ -1129,6 +1160,8 @@ func _apply_room_settings(room: Dictionary, data: Dictionary) -> void:
 		st["time_of_day"] = clampi(int(data["time_of_day"]), 0, 2)
 	if data.has("biome"):
 		st["biome"] = clampi(int(data["biome"]), 0, 3)
+	if data.has("weather"):
+		st["weather"] = Weather.clean(data["weather"])
 	if data.has("name"):
 		room["name"] = str(data["name"]).strip_edges().substr(0, 24)
 	if data.has("password"):
@@ -1341,21 +1374,39 @@ func _room_start(peer: int, data: Dictionary) -> void:
 	_start_race(room["id"])
 
 
-func _start_race(room_id: String) -> void:
+## `again`: a mesma corrida de novo (recomeço por votação): mantém o clima que tinha sido sorteado.
+func _start_race(room_id: String, again := false) -> void:
 	var room: Dictionary = rooms[room_id]
 	room["state"] = "racing"
 	var race_settings: Dictionary = room["settings"].duplicate()
-	# Torneio: a primeira largada abre o placar; cada corrida usa a pista da vez e os mesmos bots
+	# Torneio: a primeira largada abre o placar; cada corrida usa a pista da vez (com o horário, o
+	# ambiente e o clima dela) e os mesmos bots
 	var list: Array = room["settings"].get("tournament", [])
 	if room.get("tour") == null and room["kind"] == "custom" and list.size() >= Tournament.MIN_TRACKS:
-		room["tour"] = Tournament.new_state(list)
-	if room.get("tour") != null:
-		var tour: Dictionary = room["tour"]
+		room["tour"] = Tournament.new_state(list, room["settings"].get("tournament_moods", []))
+	var tour: Variant = room.get("tour")
+	if tour != null:
 		var total: int = (tour["tracks"] as Array).size()
-		race_settings["track"] = str(tour["tracks"][mini(int(tour["round"]), total - 1)])
+		var index := mini(int(tour["round"]), total - 1)
+		var mood := Tournament.mood_at(tour, index)
+		race_settings["track"] = str(tour["tracks"][index])
+		race_settings["time_of_day"] = mood["time_of_day"]
+		race_settings["biome"] = mood["biome"]
+		race_settings["weather"] = mood["weather"]
+		race_settings["rain"] = Tournament.rain_at(tour, index)
 		race_settings["bot_roster"] = tour["bots"]
 		race_settings["tour"] = {"round": int(tour["round"]) + 1, "total": total}
 		room["settings"]["track"] = race_settings["track"]
+	else:
+		# Corrida única: o servidor sorteia o clima (todos recebem o mesmo)
+		var track := RaceSettings.valid_track(str(race_settings.get("track", "monza")))
+		race_settings["weather"] = Weather.clean(race_settings.get("weather", 0), track)
+		if again and room.has("rain"):
+			race_settings["rain"] = bool(room["rain"]) and Weather.allows(track)
+		else:
+			race_settings["rain"] = Weather.draw(int(race_settings["weather"]), track)
+	room["rain"] = bool(race_settings["rain"])
+	race_settings["tyres"] = {}
 	var players := []
 	var spectators := []
 	for m in room["members"]:
@@ -1372,6 +1423,14 @@ func _start_race(room_id: String) -> void:
 			pd["owned"] = ShopCatalog.ITEMS.keys()
 		players.append({"id": m, "name": s["account"]["name"], "title": str(s["account"].get("title", "")),
 			"peers": online[m].duplicate(), "profile": pd, "behavior": Behavior.of(s["account"]["counters"])})
+		# Torneio: os pneus que restam a esta conta (a corrida usa uma cópia; o que sobrar é gravado
+		# quando ela termina)
+		if tour != null:
+			race_settings["tyres"][m] = (Tournament.tyres_of(tour, m) as Array).duplicate()
+	# Volta de aquecimento: os pneus do fim dela ficam guardados por sala; a corrida recomeçada por
+	# votação larga do grid com eles
+	race_settings["formation_key"] = room_id
+	race_settings["formation_restore"] = again
 	var session := RaceSession.new()
 	session.name = "Race_" + room_id
 	races.add_child(session)
@@ -1394,7 +1453,7 @@ func _restart_race(room_id: String) -> void:
 	room["session"] = null
 	if old:
 		old.stop()
-	_start_race(room_id)
+	_start_race(room_id, true)
 
 
 ## Fim da corrida: aplica resultados (créditos, contadores, histórico) e volta a sala para o lobby.
@@ -1403,6 +1462,12 @@ func _on_race_finished(results: Array, room_id: String) -> void:
 	var ended: Variant = rooms[room_id]["session"] if rooms.has(room_id) else null
 	var rows: Array = ended.final_rows.duplicate(true) if ended else []
 	var bots: Array = ended.bots.duplicate(true) if ended else []
+	# Torneio: os pneus que sobraram a cada piloto nesta corrida
+	if ended and rooms[room_id].get("tour") != null:
+		var left: Dictionary = rooms[room_id]["tour"].get("tyres", {})
+		for acc: String in ended.tyres_left:
+			left[acc] = TyreStock.clean(ended.tyres_left[acc])
+		rooms[room_id]["tour"]["tyres"] = left
 	for r: Dictionary in results:
 		var acc_id: String = r["id"]
 		if not online.has(acc_id):
@@ -1456,10 +1521,20 @@ func _tour_round(room: Dictionary, rows: Array, bots: Array) -> void:
 	var track := str(tour["tracks"][mini(int(tour["round"]), total - 1)])
 	var table := Tournament.apply_round(tour, rows)
 	var done: bool = int(tour["round"]) >= total
+	var stocks: Dictionary = tour.get("tyres", {})
 	for row: Dictionary in table:
 		row["left"] = not row["bot"] and not row["key"] in room["members"]
+		# Pneus que restam a cada jogador para o resto do torneio
+		if stocks.has(row["key"]):
+			row["tyres"] = stocks[row["key"]]
 	var payload := {"round": int(tour["round"]), "total": total, "track": track, "next": "" if done else str(tour["tracks"][int(tour["round"])]),
 		"rows": table, "final": done, "wait": Tournament.PODIUM_TIME, "in": Tournament.BREAK_TIME}
+	if not done:
+		# A próxima pista: horário, ambiente, clima escolhido e se vai chover (já sorteado: o piloto
+		# sabe antes de escolher o pneu)
+		var next_mood := Tournament.mood_at(tour, int(tour["round"]))
+		next_mood["rain"] = Tournament.rain_at(tour, int(tour["round"]))
+		payload["next_mood"] = next_mood
 	if done:
 		payload["prizes"] = await _tour_prizes(table, total)
 		if not rooms.has(room_id):

@@ -25,6 +25,8 @@ extends Node
 const RADIO_PANEL := preload("res://scripts/ui/engineer_radio.gd")
 const INDEX := "res://assets/engineers/index.json"
 const BUS := "Radio"
+## Canal dos efeitos do rádio (clique, chiado, estalos, bipe): volume próprio.
+const FX_BUS := "RadioFx"
 const LANGUAGES := ["en", "ja"]
 const COOLDOWN := Vector2(10.0, 30.0)
 enum Mode { OFF, PHOTO, AUDIO, BOTH }
@@ -187,16 +189,32 @@ static func radio_params(source: Variant) -> Dictionary:
 	return out
 
 
-## Canal "Radio": a voz de rádio sobre a fala, criada em código. `params` são as características
-## (ver RADIO_DEFAULT); vazio = só garante o canal e o volume (na criação, entra o padrão). O volume
-## segue as configurações. Devolve o índice do canal.
+## Canais do rádio, criados em código: "Radio" leva a voz e "RadioFx" os efeitos do rádio (clique do
+## botão, chiado, estalos e bipe). Os dois passam pela mesma voz de rádio (`params`, ver
+## RADIO_DEFAULT; vazio = só garante os canais e os volumes; na criação entra o padrão) e cada um
+## segue o seu volume das configurações: "Volume da voz" (engineer.volume) e "Efeitos do rádio"
+## (engineer.fx_volume). Devolve o índice do canal da voz.
 static func ensure_bus(params := {}) -> int:
-	var i := AudioServer.get_bus_index(BUS)
+	var s := _settings()
+	var out := -1
+	for pair: Array in [[BUS, "volume"], [FX_BUS, "fx_volume"]]:
+		var i := _ensure_one(str(pair[0]), params)
+		var volume := float(s.get_value("engineer", str(pair[1]))) if s else 1.0
+		AudioServer.set_bus_mute(i, volume <= 0.001)
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(volume, 0.001)) + 1.0 + _bus_gain)
+		if out < 0:
+			out = i
+	return out
+
+
+## Um canal com a cadeia de efeitos da voz de rádio (criado se não existe).
+static func _ensure_one(bus_name: String, params: Dictionary) -> int:
+	var i := AudioServer.get_bus_index(bus_name)
 	var created := i < 0
 	if created:
 		AudioServer.add_bus()
 		i = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(i, BUS)
+		AudioServer.set_bus_name(i, bus_name)
 		AudioServer.set_bus_send(i, "Master")
 		AudioServer.add_bus_effect(i, AudioEffectHighPassFilter.new())
 		AudioServer.add_bus_effect(i, AudioEffectLowPassFilter.new())
@@ -252,10 +270,6 @@ static func ensure_bus(params := {}) -> int:
 		var limit := AudioServer.get_bus_effect(i, 6) as AudioEffectHardLimiter
 		limit.ceiling_db = -1.5
 		_bus_gain = float(p["gain"])
-	var s := _settings()
-	var volume := float(s.get_value("engineer", "volume")) if s else 1.0
-	AudioServer.set_bus_mute(i, volume <= 0.001)
-	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(volume, 0.001)) + 1.0 + _bus_gain)
 	return i
 
 
@@ -359,17 +373,17 @@ func setup(p_manager: RaceManager, panel_parent: Node, entry := {}) -> bool:
 	_voice.bus = BUS
 	add_child(_voice)
 	_fx = AudioStreamPlayer.new()
-	_fx.bus = BUS
+	_fx.bus = FX_BUS
 	_fx.stream = _noise(0.09, false, 0.5)
 	_fx.volume_db = click_db(float(radio["click"]))
 	add_child(_fx)
 	_hiss = AudioStreamPlayer.new()
-	_hiss.bus = BUS
+	_hiss.bus = FX_BUS
 	_hiss.stream = _noise(2.0, true, 0.35, float(radio["crackle"]))
 	_hiss.volume_db = hiss_db(float(radio["hiss"]))
 	add_child(_hiss)
 	_roger = AudioStreamPlayer.new()
-	_roger.bus = BUS
+	_roger.bus = FX_BUS
 	_roger.stream = _beep(1050.0, 0.07)
 	_roger.volume_db = beep_db(float(radio["beep"]))
 	add_child(_roger)

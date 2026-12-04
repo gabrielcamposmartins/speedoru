@@ -18,16 +18,34 @@ extends Node
 ##   (HEAT_GAIN) e a sua inércia (THERMAL_MASS): no ritmo dos bots em Monza, o macio rende o que
 ##   tem em ~30 s, o médio em ~45 s e o duro só depois de mais de um minuto; o macio passa da
 ##   janela fácil quando abusado e o duro precisa de direção forte para ficar nela.
+## * **Ritmo do aquecimento** (`warmup_rate`): o mesmo multiplicador do desgaste (race_scale).
+##   Esses tempos valem para corridas de 10 voltas ou mais; numa corrida curta o pneu que está
+##   ABAIXO da janela esquenta mais depressa na mesma proporção em que se gasta — 5 voltas 2×,
+##   3 voltas 3× —, para ele entrar na janela na mesma fração da vida do jogo em qualquer corrida
+##   (senão, na corrida curta, o pneu já estava gasto quando enfim esquentava). Só o aquecimento
+##   abaixo da janela é acelerado (some nos últimos WARMUP_BLEND °C antes dela): esfriar, e tudo o
+##   que acontece dentro e acima da janela, fica igual — o pneu não perde o calor do cobertor mais
+##   depressa na largada nem superaquece mais nas curvas. Efeito colateral desejado: na corrida
+##   curta o pneu pouco exigido (os dianteiros em Monza) fica mais perto da janela.
 ## * **Aderência** pela temperatura (wheel_grip de cada roda, junto com o dano da suspensão): 100%
 ##   dentro da janela; frio perde até COLD_LOSS (a COLD_SPAN °C abaixo dela) e superaquecido até
 ##   HOT_LOSS (a HOT_SPAN °C acima). Acima da janela o pneu também se gasta mais depressa (até
 ##   +HOT_WEAR).
+##
+## * **Volta de aquecimento** (F1Car.formation, scripts/race/formation_lap.gd): o pneu esquenta
+##   FORMATION_HEAT vezes mais depressa e o desgaste fica parado (tyre_wear_rate 0).
+## * **Chuva** (F1Car.track_wet = 1, posto pelo RaceManager; contas em scripts/race/weather.gd): a
+##   pista molhada tira aderência dos compostos de seco e quase nada do pneu de chuva, a água
+##   esfria os pneus (os de seco ficam abaixo da janela) e, no seco, o pneu de chuva esquenta
+##   demais e se desmancha.
 ##
 ## Vale igual no jogo solo, na tela dividida e em rede: o servidor simula e manda desgaste e
 ## temperatura no instantâneo (NetSnapshot); o cliente roda o mesmo modelo no carro previsto,
 ## entre um instantâneo e outro. Carros dos outros (puppets) só recebem os valores.
 ##
 ## Sem class_name (o editor do jogador fica aberto): use F1Car.TYRES.
+
+const WEATHER := preload("res://scripts/race/weather.gd")
 
 ## Temperatura do ambiente/asfalto e a dos pneus novos (cobertor), em °C.
 const AMBIENT := 30.0
@@ -61,6 +79,16 @@ const HOT_WEAR := 0.4
 ## Aderência perdida com o pneu 100% gasto (worn_grip_loss do carro; o código nativo vinha com
 ## 0,32: agora que o desgaste chega ao fim em qualquer corrida, o pneu acabado ainda é dirigível).
 const WORN_GRIP_LOSS := 0.26
+## Aquecimento acelerado da corrida curta (warmup_rate): vale abaixo da janela e some nestes
+## últimos graus antes dela.
+const WARMUP_BLEND := 8.0
+## Volta de aquecimento (F1Car.formation): o pneu esquenta tantas vezes mais depressa (a volta é
+## curta e a 80 km/h), só até o topo da janela ideal, e não se gasta. Nela o pneu também não
+## esfria (não perde o calor do cobertor andando devagar) e, abaixo da janela, ganha um pouco de
+## calor só de rodar (FORMATION_ROLL °C/s a 80 km/h, para o médio): quem anda reto chega morno, e
+## quem faz zigue-zague e freia chega na janela.
+const FORMATION_HEAT := 3.0
+const FORMATION_ROLL := 0.3
 ## Limites da temperatura (°C).
 const TEMP_MIN := 20.0
 const TEMP_MAX := 160.0
@@ -77,6 +105,9 @@ var car: F1Car
 var _prev_wear := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var _compound := -1
 var _scale_timer := 0.0
+## Quanto o pneu abaixo da janela esquenta mais depressa: o multiplicador da duração da corrida,
+## o mesmo do desgaste (_update_wear_rate). 1 = corrida de 10 voltas ou mais.
+var warmup_rate := 1.0
 ## Passos de física por passo do modelo, o contador (cada carro começa num passo diferente) e o
 ## tempo somado.
 const EVERY := 4
@@ -196,7 +227,7 @@ static func car_grip(target: F1Car) -> float:
 			front += g * 0.5
 		else:
 			rear += g * 0.5
-	return minf(front, rear) * CarConfig.COMPOUND_GRIP[compound]
+	return minf(front, rear) * CarConfig.COMPOUND_GRIP[compound] * WEATHER.surface_grip(compound, target.track_wet)
 
 
 # ---------------------------------------------------------------------------
@@ -231,6 +262,14 @@ func _physics_process(step: float) -> void:
 	var gain: float = HEAT_GAIN[compound]
 	var mass: float = THERMAL_MASS[compound]
 	var cooling := COOL_STILL + COOL_SPEED * speed
+	# Chuva: a água esfria o pneu e o asfalto; pneu de chuva no seco esquenta e se gasta a mais
+	var wet := clampf(car.track_wet, 0.0, 1.0)
+	var ambient := lerpf(AMBIENT, WEATHER.WET_AMBIENT, wet)
+	cooling *= lerpf(1.0, WEATHER.WET_COOLING, wet)
+	var surface: float = WEATHER.surface_grip(compound, wet)
+	var dry_abuse := (1.0 - wet) if WEATHER.is_wet_tyre(compound) else 0.0
+	var wet_save := wet if WEATHER.is_wet_tyre(compound) else 0.0
+	gain *= lerpf(1.0, WEATHER.DRY_HEAT, dry_abuse)
 	var w: Vector2 = WINDOW[compound]
 	var touched := false
 	var states := car.tire_state
@@ -257,15 +296,32 @@ func _physics_process(step: float) -> void:
 		var heat := pow(power, HEAT_EXP)
 		power_sum[i] += heat * delta
 		var cool := cooling * (1.0 + OVER_COOL * maxf(temp[i] - w.y, 0.0))
-		var t := temp[i] + (heat * gain * HEAT - (temp[i] - AMBIENT) * cool) / mass * delta
-		temp[i] = clampf(t, TEMP_MIN, TEMP_MAX)
-		# Acima da janela o pneu se desmancha mais depressa
+		var net := heat * gain * HEAT - (temp[i] - ambient) * cool
+		# Corrida curta: abaixo da janela o pneu esquenta na proporção em que se gasta
+		if net > 0.0 and temp[i] < w.x and warmup_rate > 1.0:
+			net *= lerpf(warmup_rate, 1.0, smoothstep(w.x - WARMUP_BLEND, w.x, temp[i]))
+		# Volta de aquecimento: é para isso que ela serve. O reforço some dentro da janela e o
+		# pneu não passa do topo dela (patinar contra o limite de velocidade não o superaquece)
+		if car.formation:
+			net = maxf(net, 0.0) * FORMATION_HEAT * (1.0 - smoothstep(w.x, w.y, temp[i]))
+			if temp[i] < w.x:
+				net += FORMATION_ROLL * minf(speed / 22.2, 1.0)
+		var t := temp[i] + net / mass * delta
+		temp[i] = clampf(t, minf(TEMP_MIN, ambient), TEMP_MAX)
+		# Acima da janela o pneu se desmancha mais depressa (e o de chuva no asfalto seco, sempre)
 		var d := wear[i] - _prev_wear[i]
-		if d > 0.0 and temp[i] > w.y:
-			wear[i] = minf(wear[i] + d * HOT_WEAR * clampf((temp[i] - w.y) / HOT_SPAN, 0.0, 1.0), 1.0)
-			touched = true
+		if d > 0.0:
+			var extra := 0.0
+			if temp[i] > w.y:
+				extra += HOT_WEAR * clampf((temp[i] - w.y) / HOT_SPAN, 0.0, 1.0)
+			extra += (WEATHER.DRY_WEAR - 1.0) * dry_abuse
+			# (e na pista molhada o pneu de chuva dura mais: a água poupa a borracha)
+			extra += (WEATHER.WET_TRACK_WEAR - 1.0) * wet_save
+			if not is_zero_approx(extra):
+				wear[i] = clampf(wear[i] + d * extra, _prev_wear[i], 1.0)
+				touched = true
 		_prev_wear[i] = wear[i]
-		grip[i] = damage_grip[i] * temp_grip(temp[i], compound)
+		grip[i] = damage_grip[i] * temp_grip(temp[i], compound) * surface
 	cooling_sum += cooling * delta
 	stats_time += delta
 	car.tire_temp = temp
@@ -292,8 +348,8 @@ func stats_reset() -> void:
 	stats_time = 0.0
 
 
-## tyre_wear_rate do carro: pela duração da corrida (do RaceManager ao lado do carro; sem corrida
-## vale 1, e F1Car.tyre_wear_scale posto à mão manda).
+## tyre_wear_rate do carro e o ritmo do aquecimento abaixo da janela: pela duração da corrida (do RaceManager ao
+## lado do carro; sem corrida vale 1, e F1Car.tyre_wear_scale posto à mão manda).
 func _update_wear_rate() -> void:
 	var scale := car.tyre_wear_scale
 	if scale <= 0.0:
@@ -301,5 +357,7 @@ func _update_wear_rate() -> void:
 		var rm := car.get_parent().get_node_or_null("RaceManager") if car.get_parent() else null
 		if rm:
 			scale = race_scale(int(rm.get("laps")))
-	car.tyre_wear_rate = BASE_WEAR * scale
+	# (na volta de aquecimento o pneu não se gasta)
+	car.tyre_wear_rate = 0.0 if car.formation else BASE_WEAR * scale
+	warmup_rate = maxf(scale, 1.0)
 	car.worn_grip_loss = WORN_GRIP_LOSS

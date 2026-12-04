@@ -96,7 +96,9 @@ func _look_checks() -> void:
 	var tones: Variant = road_mat.get_shader_parameter("neon_tones") if road_mat else null
 	_check(road_mat != null and road_mat.shader.resource_path.ends_with("track_surface_neon.gdshader")
 		and tones is PackedVector3Array and (tones as PackedVector3Array).size() == 8
-		and float(road_mat.get_shader_parameter("day_roughness")) < 0.9, "asfalto com reflexo (brilho de dia, luzes à noite)")
+		and float(road_mat.get_shader_parameter("day_roughness")) >= 0.85 and float(road_mat.get_shader_parameter("day_specular")) <= 0.25,
+		"asfalto fosco no seco de dia; o reflexo fica para a noite (pela metade) e para a chuva, no mesmo shader")
+	_check(ProjectSettings.has_setting("shader_globals/rain_wet"), "o chão molhado da chuva vem do uniform global rain_wet")
 	var pines := gen.get_node_or_null("Pines")
 	var total := int(pines.get_meta("count", 0)) if pines else 0
 	var per_level := {}

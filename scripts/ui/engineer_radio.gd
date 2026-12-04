@@ -1,7 +1,13 @@
 extends Control
 ## Painel do rádio do engenheiro (lado direito da tela, embaixo dos avisos da corrida): enquanto
 ## ele fala, entra a transcrição da fala (legenda em português) à esquerda e, à direita dela, o
-## retrato na expressão da fala, visto num monitor antigo (shaders/ui/crt_portrait.gdshader).
+## monitor antigo do box (shaders/ui/crt_portrait.gdshader) com o engenheiro SAINDO dele: o retrato
+## na expressão da fala é desenhado com o dobro do tamanho da tela (FIGURE_SCALE), centrado nela e
+## por cima da moldura — a cabeça e os ombros passam do topo do monitor e os braços dos lados —,
+## some na borda de baixo da tela (como quem sai de dentro dela) e projeta uma sombra no painel
+## atrás (shaders/ui/engineer_popout.gdshader). O monitor e o painel continuam do mesmo tamanho; a
+## coluna da legenda ficou mais estreita para não passar por baixo dele. Ao entrar, a figura sobe
+## de dentro do monitor.
 ##
 ## Cara de rádio: cabeçalho "RÁDIO DA EQUIPE" com a luz de transmissão piscando e o medidor de
 ## sinal, o texto em caixa alta sendo "digitado" enquanto a fala toca (com o cursor no fim), linhas
@@ -11,9 +17,31 @@ extends Control
 ## Sem class_name: quem usa carrega com preload (RaceEngineer).
 
 const CRT := preload("res://shaders/ui/crt_portrait.gdshader")
-const WIDTH := 486.0
-const HEIGHT := 178.0
-const PORTRAIT := Vector2(132.0, 164.0)
+const POPOUT := preload("res://shaders/ui/engineer_popout.gdshader")
+const WIDTH := 514.0
+const HEIGHT := 212.0
+## Tela do monitor (a moldura): 20% maior que a primeira (132×164).
+const PORTRAIT := Vector2(158.0, 197.0)
+## A figura do engenheiro em relação à tela (2 = o dobro: sai do monitor) e quantos pixels dela
+## ficam escondidos abaixo da borda de baixo da tela (ele sai de dentro, a cintura não aparece).
+const FIGURE_SCALE := 2.0
+const FIGURE_HIDDEN := 100.0
+## Ao entrar, a figura sobe isto (px) de dentro do monitor.
+const FIGURE_RISE := 46.0
+## Sombra projetada atrás dele, no painel: deslocamento (px) e opacidade.
+const SHADOW_OFFSET := Vector2(-24.0, 14.0)
+const SHADOW_ALPHA := 0.8
+## Cor da tela do monitor atrás dele: acesa o bastante para a sombra aparecer nela.
+const SCREEN_GLOW := Color(0.1, 0.26, 0.3)
+## Margem de cima do painel a partir do meio da tela (desceu para a cabeça dele não cobrir os
+## avisos da corrida, que ficam logo acima).
+const TOP := 60.0
+## Coluna da legenda (largura, px) e até onde vai o cabeçalho: à esquerda da figura.
+const TEXT_WIDTH := 258.0
+const HEADER_END := 322.0
+## Força do efeito de monitor antigo no retrato (0 = imagem limpa, 1 = o efeito inteiro, como era
+## até a 0.18.0): pela metade, o rosto fica nítido e ainda parece um monitor de box.
+const CRT_STRENGTH := 0.45
 ## Letras por segundo da transcrição.
 const TYPE_SPEED := 42.0
 
@@ -28,6 +56,10 @@ var _shown := 0.0
 var _label: Label
 var _screen: TextureRect
 var _material: ShaderMaterial
+var _figure: TextureRect
+var _shadow: TextureRect
+var _figure_material: ShaderMaterial
+var _shadow_material: ShaderMaterial
 var _t := 0.0
 var _text := ""
 
@@ -42,15 +74,15 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	offset_left = -WIDTH - 22.0
 	offset_right = -22.0
-	offset_top = 6.0
-	offset_bottom = 6.0 + HEIGHT
+	offset_top = TOP
+	offset_bottom = TOP + HEIGHT
 	visible = false
 	# Transcrição (à esquerda): caixa alta, letra técnica com espaçamento, "digitada" aos poucos
 	_label = Label.new()
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.position = Vector2(16.0, 42.0)
-	_label.size = Vector2(WIDTH - PORTRAIT.x - 44.0, HEIGHT - 62.0)
+	_label.size = Vector2(TEXT_WIDTH, HEIGHT - 62.0)
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var font := FontVariation.new()
 	font.base_font = Retro.CHAKRA[600]
@@ -61,19 +93,53 @@ func _ready() -> void:
 	_label.add_theme_constant_override("outline_size", 6)
 	_label.clip_text = false
 	add_child(_label)
-	# Retrato (à direita) no monitor antigo
+	# Monitor antigo (à direita): a tela vazia, acesa; o engenheiro é desenhado por cima, saindo dela
 	_screen = TextureRect.new()
 	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_screen.stretch_mode = TextureRect.STRETCH_SCALE
 	_screen.position = Vector2(WIDTH - PORTRAIT.x - 10.0, 7.0)
 	_screen.size = PORTRAIT
+	var blank := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	blank.fill(Color(0, 0, 0, 0))
+	_screen.texture = ImageTexture.create_from_image(blank)
 	_material = ShaderMaterial.new()
 	_material.shader = CRT
+	_material.set_shader_parameter("strength", CRT_STRENGTH)
+	_material.set_shader_parameter("screen_bg", SCREEN_GLOW)
 	_screen.material = _material
 	add_child(_screen)
+	# A sombra projetada no painel e, por cima de tudo, a figura (as duas com a mesma textura)
+	_shadow = _figure_rect(true)
+	_figure = _figure_rect(false)
+	_shadow_material = _shadow.material
+	_figure_material = _figure.material
 	_restyle()
 	Retro.events.changed.connect(_restyle)
+
+
+## Um retângulo da figura (ou da sombra dela): o retrato inteiro, com o dobro do tamanho da tela.
+func _figure_rect(as_shadow: bool) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_SCALE
+	rect.size = PORTRAIT * FIGURE_SCALE
+	var mat := ShaderMaterial.new()
+	mat.shader = POPOUT
+	mat.set_shader_parameter("shadow", as_shadow)
+	mat.set_shader_parameter("shadow_alpha", SHADOW_ALPHA)
+	mat.set_shader_parameter("strength", CRT_STRENGTH)
+	rect.material = mat
+	add_child(rect)
+	return rect
+
+
+## Canto de cima à esquerda da figura dentro do painel, com `rise` px ainda dentro do monitor:
+## centrada na tela, com FIGURE_HIDDEN px abaixo da borda de baixo dela.
+func figure_origin(rise := 0.0) -> Vector2:
+	var size := PORTRAIT * FIGURE_SCALE
+	return Vector2(WIDTH - PORTRAIT.x - 10.0 + (PORTRAIT.x - size.x) * 0.5, 7.0 + PORTRAIT.y + FIGURE_HIDDEN - size.y + rise)
 
 
 func _accent() -> Color:
@@ -122,14 +188,11 @@ func show_line(expression: String, text: String, seconds: float, with_audio := t
 	_label.text = text.to_upper()
 	_label.visible_characters = 0
 	# Legenda longa: letra um pouco menor para caber
-	_label.add_theme_font_size_override("font_size", 16 if text.length() < 90 else (14 if text.length() < 150 else 12))
+	_label.add_theme_font_size_override("font_size", 16 if text.length() < 70 else (14 if text.length() < 120 else 12))
 	visible = true
 	var tex := _texture(expression)
-	_screen.texture = tex
-	if tex:
-		# O alto do retrato (rosto e ombros), na proporção da moldura
-		var ts := tex.get_size()
-		_material.set_shader_parameter("region", Vector4(0.0, 0.0, 1.0, minf(ts.x * PORTRAIT.y / PORTRAIT.x, ts.y) / ts.y))
+	_figure.texture = tex
+	_shadow.texture = tex
 	queue_redraw()
 
 
@@ -162,7 +225,11 @@ func _process(delta: float) -> void:
 	if visible:
 		_label.modulate.a = _shown
 		_screen.modulate.a = _shown
-		_material.set_shader_parameter("level", _voice_level())
+		_figure.modulate.a = _shown
+		_shadow.modulate.a = _shown
+		var level := _voice_level()
+		_material.set_shader_parameter("level", level)
+		_figure_material.set_shader_parameter("level", level)
 		queue_redraw()
 
 
@@ -173,11 +240,23 @@ func _draw() -> void:
 	var r := Rect2(slide, 0.0, WIDTH, HEIGHT)
 	_label.position.x = 16.0 + slide
 	_screen.position.x = WIDTH - PORTRAIT.x - 10.0 + slide
+	# A figura: sobe de dentro do monitor ao entrar e some na borda de baixo dele; a sombra, atrás,
+	# só sobre o painel
+	var size := PORTRAIT * FIGURE_SCALE
+	var origin := figure_origin((1.0 - ease(_shown, 0.4)) * FIGURE_RISE) + Vector2(slide, 0.0)
+	var screen_bottom := 7.0 + PORTRAIT.y
+	_figure.position = origin
+	_shadow.position = origin + SHADOW_OFFSET
+	_figure_material.set_shader_parameter("clip_v", (screen_bottom - origin.y) / size.y)
+	_figure_material.set_shader_parameter("screen_v", (7.0 - origin.y) / size.y)
+	_shadow_material.set_shader_parameter("clip_v", (HEIGHT - _shadow.position.y) / size.y)
+	_shadow_material.set_shader_parameter("shadow_top_v", (0.0 - _shadow.position.y) / size.y)
+	_shadow_material.set_shader_parameter("shadow_right_u", (r.end.x - _shadow.position.x) / size.x)
 	var accent := _accent()
 	var level := _voice_level()
 	Retro.draw_panel(self, r, 0.9 * _shown, false)
 	draw_rect(Rect2(r.position, Vector2(4.0, HEIGHT)), Color(accent, _shown))
-	var text_end := r.end.x - PORTRAIT.x - 22.0
+	var text_end := r.position.x + HEADER_END
 	# Cabeçalho: luz de transmissão piscando, RÁDIO DA EQUIPE, o nome e o medidor de sinal
 	var f := Retro.display(800)
 	var x := r.position.x + 16.0

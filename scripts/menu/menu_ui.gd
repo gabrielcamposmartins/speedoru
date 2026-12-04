@@ -2,6 +2,8 @@ class_name MenuUI
 extends CanvasLayer
 ## Interface do menu principal (visual retrofuturista): logo, saldo de créditos, botões grandes à
 ## esquerda e as telas Jogar solo (configurar a corrida) e Garagem (Estúdio, Galeria, Loja).
+## Nas telas de criação de partida (Jogar solo, tela dividida e a sala online) o logo e o saldo
+## saem e o painel sobe até o topo da tela (set_tall).
 ## No Estúdio o painel é compacto e fica à direita (o carro vem para o centro-esquerda); Galeria e
 ## Loja usam o painel largo à esquerda. Esc volta ao início.
 ## Multiplayer (MultiplayerPanel): salas, amigos, grupo, ranking e perfil; convites e avisos do
@@ -10,6 +12,13 @@ extends CanvasLayer
 const LEFT := 56.0
 const PAD := preload("res://scripts/ui/pad_hints.gd")
 const MANUAL_PANEL := preload("res://scripts/menu/manual_panel.gd")
+const WEATHER := preload("res://scripts/race/weather.gd")
+const PAGED_BOX := preload("res://scripts/ui/paged_box.gd")
+## Topo do painel principal (px): o normal (abaixo do logo), o largo (sem o logo) e o das telas de
+## criação de partida (sem o logo nem o saldo de créditos).
+const PANEL_TOP := 196.0
+const PANEL_TOP_WIDE := 124.0
+const PANEL_TOP_TALL := 48.0
 
 var menu: Node3D
 var screen := "home"
@@ -37,6 +46,13 @@ var _trigger_down := {}
 ## Painel grande da tela atual (o criado por _panel) e a etiqueta dele: set_wide() os alarga.
 var _main_panel: PanelContainer
 var _main_tag: Control
+## Início: o botão MULTIPLAYER e a seção que ele abre ao lado (LOCAL e ONLINE).
+var _mp_button: BigButton
+var _mp_menu: VBoxContainer
+## Garagem: o paginador da aba aberta (L2/R2 passam as páginas) — o da Loja, ou o do painel
+## (Estúdio, Galeria, Piloto: `pager`, que o Piloto recria a cada escolha).
+var _garage_pager: PAGED_BOX
+var _garage_owner: Node
 
 
 func _ready() -> void:
@@ -153,6 +169,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			(pad_actions[code] as Callable).call()
 		return
+	if screen == "home" and event.is_action_pressed("ui_cancel") and multiplayer_menu_open():
+		# Início: B fecha a seção do multiplayer
+		_set_multiplayer_menu(false)
+		get_viewport().set_input_as_handled()
+		return
 	if (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")) and screen != "home":
 		show_screen("home")
 		get_viewport().set_input_as_handled()
@@ -245,8 +266,14 @@ func show_screen(name: String) -> void:
 	pad_actions = {}
 	_main_panel = null
 	_main_tag = null
+	_garage_pager = null
+	_garage_owner = null
+	_mp_button = null
+	_mp_menu = null
 	if _logo_node:
 		_logo_node.visible = true
+	if _wallet_node:
+		_wallet_node.visible = true
 	# Saindo da Galeria: o carro volta para o que está equipado e a câmera para a órbita normal
 	if menu and menu.has_method("clear_preview"):
 		menu.clear_preview()
@@ -284,7 +311,8 @@ func show_screen(name: String) -> void:
 			set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Pista"],
 				[JOY_BUTTON_START, "Correr"]])
 		"garage":
-			set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Trocar de aba"]])
+			set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Trocar de aba"],
+				[[PAD.LT, PAD.RT], "Página"]])
 		"manual":
 			set_hints([[JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Capítulo"], [[PAD.LT, PAD.RT], "Rolar o texto"]])
 	_focus_screen.call_deferred()
@@ -296,19 +324,47 @@ func set_hints(items: Array) -> void:
 		_hints.call("set_items", items)
 
 
-## Painel principal mais largo (a sala de multiplayer): ocupa a tela quase toda e sobe até perto do
-## topo (o logo sai). Com `on` falso volta ao tamanho normal.
-func set_wide(on: bool, normal_ratio := 0.62) -> void:
+## Painel principal mais largo (a sala de multiplayer, o manual): ocupa a tela quase toda e sobe
+## até perto do topo (o logo sai). Com `on` falso volta ao tamanho normal. `tall` (a sala, que é
+## uma tela de criação de partida): largo e até o topo, sem o saldo de créditos (como set_tall).
+func set_wide(on: bool, normal_ratio := 0.62, tall := false) -> void:
 	if _main_panel == null or not is_instance_valid(_main_panel):
 		return
 	_main_panel.anchor_right = 1.0 if on else normal_ratio
 	_main_panel.offset_right = -LEFT if on else 0.0
-	_main_panel.offset_top = 124.0 if on else 196.0
-	if _main_tag and is_instance_valid(_main_tag):
-		_main_tag.position.y = 112.0 if on else 184.0
-	if _logo_node:
-		_logo_node.visible = not on
 	_shade.anchor_right = 1.0 if on else 0.62
+	_set_panel_top(PANEL_TOP_TALL if on and tall else (PANEL_TOP_WIDE if on else PANEL_TOP), not on, not (on and tall))
+
+
+## Telas de criação de partida (Jogar solo, tela dividida e a sala online): o painel ocupa a altura
+## da tela quase toda — o logo e o contador de créditos saem — e mais opções cabem sem rolar.
+func set_tall() -> void:
+	_set_panel_top(PANEL_TOP_TALL, false, false)
+
+
+func _set_panel_top(top: float, logo: bool, wallet: bool) -> void:
+	if _main_panel and is_instance_valid(_main_panel):
+		_main_panel.offset_top = top
+	if _main_tag and is_instance_valid(_main_tag):
+		_main_tag.position.y = top - 12.0
+	if _logo_node:
+		_logo_node.visible = logo
+	if _wallet_node:
+		_wallet_node.visible = wallet
+
+
+## Controle nas telas de criação de partida: os quatro lados levam ao item que está daquele lado
+## na tela (MultiplayerPanel.link_spatial), assim que os contêineres arrumarem as posições.
+## `groups`: os contêineres da tela, de cima para baixo (as opções que rolam, os botões fixos).
+func _link_spatial(groups: Array) -> void:
+	for i in 2:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	for g: Variant in groups:
+		if not is_instance_valid(g) or (g as Node).is_queued_for_deletion() or not (g as Node).is_inside_tree():
+			return
+	MultiplayerPanel.link_spatial(groups)
 
 
 ## Controle no carrossel de pistas: L1/R1 giram (com o desenho dos botões nas pontas).
@@ -339,27 +395,54 @@ func _build_home() -> void:
 	box.add_theme_constant_override("separation", 14)
 	_body.add_child(box)
 	var entries := [
-		["JOGAR SOLO", "Corrida contra bots em pistas reais, no céu ou no fundo do mar · pit obrigatório", func() -> void: show_screen("solo"), false],
-		["TELA DIVIDIDA", "Dois jogadores neste computador", func() -> void: show_screen("split"), false],
-		["MULTIPLAYER", _multiplayer_subtitle(), func() -> void: show_screen("multiplayer"), false],
-		["GARAGEM", "Estúdio, galeria e loja", func() -> void: show_screen("garage"), false],
-		["CONFIGURAÇÕES", "Controles, tela, gráficos, desempenho e áudio", func() -> void: menu.open_settings(), false],
-		["SAIR", "Fechar o jogo", func() -> void: get_tree().quit(), false],
+		["JOGAR SOLO", "Corrida contra bots em pistas reais, no céu ou no fundo do mar · pit obrigatório", func() -> void: show_screen("solo")],
+		["MULTIPLAYER", "Local (tela dividida) ou online", _toggle_multiplayer_menu],
+		["GARAGEM", "Estúdio, galeria e loja", func() -> void: show_screen("garage")],
+		["CONFIGURAÇÕES", "Controles, tela, gráficos, desempenho e áudio", func() -> void: menu.open_settings()],
 	]
+	var buttons: Array[BigButton] = []
 	for k in entries.size():
 		var e: Array = entries[k]
 		var b := BigButton.new()
 		b.title = e[0]
 		b.subtitle = e[1]
-		b.soon = e[3]
 		b.primary = k == 0
 		b.pressed.connect(e[2])
 		box.add_child(b)
-		# Entrada escalonada
-		b.modulate.a = 0.0
+		buttons.append(b)
+		if e[0] == "MULTIPLAYER":
+			_mp_button = b
+	# Sair: metade do tamanho dos outros, em vermelho escuro
+	var quit := BigButton.new()
+	quit.name = "QuitButton"
+	quit.title = "SAIR"
+	quit.tooltip_text = "Fechar o jogo"
+	quit.compact = true
+	quit.danger = true
+	quit.pressed.connect(func() -> void: get_tree().quit())
+	box.add_child(quit)
+	buttons.append(quit)
+	# Entrada escalonada
+	for k in buttons.size():
+		buttons[k].modulate.a = 0.0
 		var tw := create_tween()
 		tw.tween_interval(0.05 * k)
-		tw.tween_property(b, "modulate:a", 1.0, 0.25)
+		tw.tween_property(buttons[k], "modulate:a", 1.0, 0.25)
+	# Multiplayer: a seção de botões que abre ao lado dele — LOCAL (tela dividida) e ONLINE
+	_mp_menu = VBoxContainer.new()
+	_mp_menu.name = "MultiplayerMenu"
+	_mp_menu.position = Vector2(LEFT + 488, 210 + 82 + 14)
+	_mp_menu.add_theme_constant_override("separation", 14)
+	_mp_menu.visible = false
+	_body.add_child(_mp_menu)
+	for e: Array in [["LOCAL", "Tela dividida: dois jogadores neste computador", "split"],
+			["ONLINE", _multiplayer_subtitle(), "multiplayer"]]:
+		var b := BigButton.new()
+		b.title = e[0]
+		b.subtitle = e[1]
+		b.width = 440.0
+		b.pressed.connect(show_screen.bind(e[2]))
+		_mp_menu.add_child(b)
 	if _net and _net.online:
 		_build_missions_card()
 		_refresh_missions()
@@ -372,6 +455,48 @@ func _build_home() -> void:
 	help.pressed.connect(show_screen.bind("manual"))
 	_body.add_child(help)
 	_pad_primary(help, JOY_BUTTON_Y)
+
+
+## A seção do multiplayer (LOCAL e ONLINE) está aberta no início?
+func multiplayer_menu_open() -> bool:
+	return is_instance_valid(_mp_menu) and _mp_menu.visible
+
+
+func _toggle_multiplayer_menu() -> void:
+	_set_multiplayer_menu(not multiplayer_menu_open())
+
+
+## Abre ou fecha a seção ao lado do botão MULTIPLAYER. Aberta, → do botão entra nela e ← volta;
+## com controle o foco já vai para LOCAL; B fecha e devolve o foco ao botão.
+func _set_multiplayer_menu(open: bool) -> void:
+	if not is_instance_valid(_mp_menu) or not is_instance_valid(_mp_button) or _mp_menu.visible == open:
+		return
+	var owner := get_viewport().gui_get_focus_owner()
+	var inside := owner != null and _mp_menu.is_ancestor_of(owner)
+	_mp_menu.visible = open
+	_mp_button.open = open
+	if open:
+		var items := _mp_menu.get_children()
+		for k in items.size():
+			var b := items[k] as Control
+			b.focus_neighbor_left = b.get_path_to(_mp_button)
+			if k == 0:
+				b.focus_neighbor_top = b.get_path_to(b)
+			if k == items.size() - 1:
+				b.focus_neighbor_bottom = b.get_path_to(b)
+			b.modulate.a = 0.0
+			var tw := create_tween()
+			tw.tween_interval(0.05 * k)
+			tw.tween_property(b, "modulate:a", 1.0, 0.18)
+		_mp_button.focus_neighbor_right = _mp_button.get_path_to(items[0])
+		if Retro.using_pad:
+			(items[0] as Control).grab_focus()
+		set_hints([[PAD.DPAD, "Navegar"], [JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Fechar"]])
+	else:
+		_mp_button.focus_neighbor_right = NodePath("")
+		if inside or Retro.using_pad:
+			_mp_button.grab_focus()
+		set_hints([[PAD.DPAD, "Navegar"], [JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_Y, "Manual"]])
 
 
 ## Manual do jogo (botão "?" da página inicial): capítulos à esquerda, texto à direita.
@@ -663,6 +788,7 @@ func _panel(kicker: String, width_ratio: float) -> VBoxContainer:
 func _build_split() -> void:
 	const LocalInput := preload("res://scripts/race/local_input.gd")
 	var box := _panel("TELA DIVIDIDA", 0.64)
+	set_tall()
 	RaceSettings.mode = RaceSettings.Mode.RACE
 	var schemes := Array(LocalInput.SCHEMES)
 	var help := Label.new()
@@ -692,8 +818,13 @@ func _build_split() -> void:
 		["Jogador 2 (metade de baixo)", schemes, RaceSettings.local_devices[1], func(i: int) -> void:
 			RaceSettings.local_devices[1] = i
 			refresh_help.call()],
+		# Volta de aquecimento: a fila anda devagar até o grid para aquecer os pneus (formation_lap.gd)
+		["Volta de aquecimento", ["Não", "Sim"], int(RaceSettings.formation_lap), func(i: int) -> void: RaceSettings.formation_lap = i == 1],
 		["Horário", Array(DaylightPresets.TIME_NAMES), RaceSettings.time_of_day, func(i: int) -> void: RaceSettings.time_of_day = i],
 		["Ambiente", Array(DaylightPresets.BIOME_NAMES), RaceSettings.biome, func(i: int) -> void: RaceSettings.biome = i],
+		# Clima: no padrão qualquer corrida tem 10% de chance de chuva (pistas debaixo d'água ou
+		# acima das nuvens nunca têm)
+		["Clima", Array(WEATHER.NAMES), RaceSettings.weather, func(i: int) -> void: RaceSettings.weather = i],
 	]
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
@@ -748,6 +879,7 @@ func _build_split() -> void:
 	back.custom_minimum_size = Vector2(150, 52)
 	back.pressed.connect(show_screen.bind("home"))
 	buttons.add_child(back)
+	_link_spatial([inner, buttons])
 
 
 func _build_solo() -> void:
@@ -756,6 +888,7 @@ func _build_solo() -> void:
 	if not RaceSettings.opponents in [3, 5, 9, 13]:
 		RaceSettings.opponents = 9
 	var box := _panel("JOGAR SOLO", 0.64)
+	set_tall()
 	var race_rows := [
 		["Modo", ["Corrida (pit obrigatório)", "Treino livre"], RaceSettings.mode, func(i: int) -> void: RaceSettings.mode = i as RaceSettings.Mode],
 		["Voltas", ["3", "5", "10", "15", "20"], [3, 5, 10, 15, 20].find(RaceSettings.laps), func(i: int) -> void: RaceSettings.laps = [3, 5, 10, 15, 20][i]],
@@ -772,8 +905,13 @@ func _build_solo() -> void:
 		["Tempo da classificatória", RaceSettings.QUALI_TIME_NAMES, RaceSettings.quali_time,
 			func(i: int) -> void: RaceSettings.quali_time = i,
 			["Infração anula a volta", RaceSettings.quali_strict, func(on: bool) -> void: RaceSettings.quali_strict = on]],
+		# Volta de aquecimento: a fila anda devagar até o grid para aquecer os pneus (formation_lap.gd)
+		["Volta de aquecimento", ["Não", "Sim"], int(RaceSettings.formation_lap), func(i: int) -> void: RaceSettings.formation_lap = i == 1],
 		["Horário", Array(DaylightPresets.TIME_NAMES), RaceSettings.time_of_day, func(i: int) -> void: RaceSettings.time_of_day = i],
 		["Ambiente", Array(DaylightPresets.BIOME_NAMES), RaceSettings.biome, func(i: int) -> void: RaceSettings.biome = i],
+		# Clima: no padrão qualquer corrida tem 10% de chance de chuva (pistas debaixo d'água ou
+		# acima das nuvens nunca têm)
+		["Clima", Array(WEATHER.NAMES), RaceSettings.weather, func(i: int) -> void: RaceSettings.weather = i],
 	]
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
@@ -830,6 +968,7 @@ func _build_solo() -> void:
 	back.custom_minimum_size = Vector2(150, 52)
 	back.pressed.connect(show_screen.bind("home"))
 	buttons.add_child(back)
+	_link_spatial([inner, buttons])
 
 
 func _solo_column(parent: Container, heading: String) -> VBoxContainer:
@@ -925,21 +1064,46 @@ func _garage_tabs(box: Container, compact: bool) -> void:
 	head.add_child(back)
 
 
+## Paginador da garagem (no lugar da rolagem): L2/R2 no controle, as setas ou a roda no mouse.
+func _garage_pager_box() -> PAGED_BOX:
+	var pager := PAGED_BOX.new()
+	pager.name = "Pager"
+	pager.prev_button = PAD.LT
+	pager.next_button = PAD.RT
+	pager.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return pager
+
+
 func _build_garage() -> void:
 	if garage_tab in [0, 1, 3]:
 		_build_side_panel()
 	else:
 		var box := _panel("GARAGEM", 0.6)
 		_garage_tabs(box, false)
-		var scroll := ScrollContainer.new()
-		scroll.follow_focus = true
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		box.add_child(scroll)
+		var pager := _garage_pager_box()
+		box.add_child(pager)
 		var shop := ShopPanel.new()
 		shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		scroll.add_child(shop)
+		pager.set_content(shop)
 		shop.setup()
+		_garage_pager = pager
+	# Controle: L2/R2 passam as páginas da aba aberta
+	for step: int in [-1, 1]:
+		pad_actions[PAD.LT if step < 0 else PAD.RT] = func() -> void:
+			var pager := garage_pager()
+			if pager:
+				pager.flip(step)
+
+
+## Paginador da aba aberta da garagem (null fora dela).
+func garage_pager() -> PAGED_BOX:
+	if is_instance_valid(_garage_pager):
+		return _garage_pager
+	if is_instance_valid(_garage_owner):
+		var pager: Variant = _garage_owner.get("pager")
+		if pager is PAGED_BOX and is_instance_valid(pager):
+			return pager
+	return null
 
 
 ## Estúdio e Galeria: painel compacto à direita (abas de ícones + 2 colunas), fundo mais
@@ -969,15 +1133,13 @@ func _build_side_panel() -> void:
 	spacer.custom_minimum_size = Vector2(0, 4)
 	box.add_child(spacer)
 	_garage_tabs(box, true)
-	var scroll := ScrollContainer.new()
-	scroll.follow_focus = true
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
 	if garage_tab == 0:
 		var studio := StudioPanel.new()
-		scroll.add_child(studio)
+		studio.paged = true
+		studio.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.add_child(studio)
 		studio.setup(menu.car)
+		_garage_owner = studio
 		if studio.category in StudioPanel.LIGHT_PREVIEW:
 			menu.set_light_preview(studio.category)
 			menu.focus_on("mirrors" if studio.category == "signal" else studio.category)
@@ -991,15 +1153,21 @@ func _build_side_panel() -> void:
 				menu.focus_on("mirrors" if key == "signal" else key))
 	elif garage_tab == 3:
 		var pilot: VBoxContainer = PILOT_PANEL.new()
-		scroll.add_child(pilot)
+		pilot.set("paged", true)
+		pilot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.add_child(pilot)
 		pilot.setup(menu)
+		_garage_owner = pilot
 	else:
 		var gallery := GalleryPanel.new()
 		gallery.on_go_shop = func(_roulette: String) -> void:
 			garage_tab = 2
 			show_screen("garage")
-		scroll.add_child(gallery)
+		gallery.paged = true
+		gallery.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.add_child(gallery)
 		gallery.setup(menu)
+		_garage_owner = gallery
 
 
 # ---------------------------------------------------------------------------
@@ -1083,21 +1251,37 @@ class BigButton extends Button:
 	var subtitle := ""
 	var soon := false
 	var primary := false
+	## Meio tamanho (largura e altura), só com o título: o SAIR do início.
+	var compact := false
+	## Vermelho escuro (sair do jogo). Só no botão compacto.
+	var danger := false
+	## Aceso enquanto a seção que ele abre está à mostra (o MULTIPLAYER do início).
+	var open := false:
+		set(value):
+			open = value
+			queue_redraw()
+	## Largura (px) do botão inteiro.
+	var width := 500.0
 	var _hover := 0.0
 
 	func _ready() -> void:
-		custom_minimum_size = Vector2(500, 82)
+		custom_minimum_size = Vector2(width * 0.5, 41) if compact else Vector2(width, 82)
+		if compact:
+			size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		flat = true
 		mouse_entered.connect(queue_redraw)
 		mouse_exited.connect(queue_redraw)
 
 	func _process(delta: float) -> void:
-		var target := 1.0 if is_hovered() or has_focus() else 0.0
+		var target := 1.0 if is_hovered() or has_focus() or open else 0.0
 		if not is_equal_approx(_hover, target):
 			_hover = move_toward(_hover, target, delta * 6.0)
 			queue_redraw()
 
 	func _draw() -> void:
+		if compact:
+			_draw_compact()
+			return
 		if Retro.is_pop():
 			_draw_pop()
 			return
@@ -1134,6 +1318,33 @@ class BigButton extends Button:
 			draw_rect(chip, Color(Retro.c("warn"), 0.18))
 			draw_rect(chip, Retro.c("warn"), false, 1.0)
 			draw_string(f, chip.position + Vector2(8, 15), "EM BREVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Retro.c("warn"))
+
+	## Botão de meio tamanho: paralelogramo só com o título. `danger`: vermelho escuro, que
+	## clareia com o mouse ou o foco.
+	func _draw_compact() -> void:
+		var x := _hover * 7.0
+		var w := size.x - 20.0
+		var h := size.y
+		var lean := 10.0
+		var pts := PackedVector2Array([Vector2(x + lean, 0), Vector2(x + w, 0), Vector2(x + w - lean, h), Vector2(x, h)])
+		var base := Color(0.33, 0.035, 0.06) if danger else Retro.c("surface_2")
+		var lit := Color(0.6, 0.06, 0.1) if danger else Retro.c("accent")
+		var edge := Color(0.86, 0.26, 0.3) if danger else Retro.c("accent_2")
+		var fill := Color(base, 0.94).lerp(lit, _hover)
+		if Retro.is_pop():
+			var shadow := PackedVector2Array()
+			for v in pts:
+				shadow.append(v + Vector2(4, 4))
+			draw_colored_polygon(shadow, Color(Retro.c("ink"), 0.6))
+		draw_polygon(pts, PackedColorArray([fill, fill, fill.darkened(0.3), fill.darkened(0.3)]))
+		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color(edge, 0.55 + 0.45 * _hover), 1.5)
+		draw_colored_polygon(PackedVector2Array([pts[0], pts[0] + Vector2(4, 0), pts[3] + Vector2(4, 0), pts[3]]),
+			edge.lerp(Color.WHITE, _hover))
+		var font := Retro.display(900)
+		var at := Vector2(x + lean + 14.0, h * 0.5 + 6.0)
+		if Retro.is_pop():
+			draw_string_outline(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(Retro.c("ink"), 0.85))
+		draw_string(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.9, 0.9) if danger else Retro.c("text"))
 
 	## Speedoru: paralelogramo com sombra dura; aceso (principal ou hover) fica magenta chapado
 	## com sombra ciano (amarela no hover) e "///" no fim.

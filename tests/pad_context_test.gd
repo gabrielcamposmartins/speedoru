@@ -13,6 +13,8 @@ func _initialize() -> void:
 	RaceSettings.laps = 5
 	RaceSettings.opponents = 2
 	RaceSettings.skip_menu = true
+	# Tempo seco: sem isto a corrida tem 10% de chance de chuva e o teste muda de uma rodada para outra
+	RaceSettings.force_rain = 0
 	scene = (load("res://scenes/tracks/monza.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
 	manager = scene.get_node("RaceManager")

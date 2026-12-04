@@ -57,9 +57,11 @@ const UNDER := [
 		"rays": 0.22, "ray_color": Color(1.0, 0.8, 0.6), "snow": 0.55, "bubbles": 0.8,
 	},
 	{
-		"fog_color": Color(0.014, 0.066, 0.14), "fog_density": 0.0045, "sun_scatter": 0.0, "aerial": 0.0,
-		"deep_start": 30.0, "deep_density": 0.04,
-		"ambient_color": Color(0.18, 0.34, 0.54), "ambient_energy": 0.62,
+		# (noite um pouco mais visível, 2026-12-04: névoa 0.0045 → 0.0039, fundo 0.04 → 0.035 e luz
+		# ambiente 0.62 → 0.74)
+		"fog_color": Color(0.016, 0.074, 0.155), "fog_density": 0.0039, "sun_scatter": 0.0, "aerial": 0.0,
+		"deep_start": 30.0, "deep_density": 0.035,
+		"ambient_color": Color(0.2, 0.37, 0.57), "ambient_energy": 0.74,
 		"sky_top": Color(0.06, 0.14, 0.26), "sky_horizon": Color(0.01, 0.05, 0.1), "sky_ground": Color(0.0, 0.02, 0.05),
 		"glow": 0.6, "sun_color": Color(0.55, 0.75, 1.0), "sun_energy": 0.8,
 		"window": Color(0.12, 0.22, 0.38), "deep": Color(0.008, 0.035, 0.08), "mirror": Color(0.07, 0.13, 0.24), "ceiling": 1.0,

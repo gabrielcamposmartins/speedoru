@@ -190,8 +190,49 @@ func _run() -> void:
 	_check(str(ENGINEER.pick().get("id", "")) == str(entry["id"]), "só um ligado: é ele o da corrida")
 	settings.set_value("engineer", "volume", 0.0, false)
 	ENGINEER.ensure_bus()
-	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Radio")), "volume do rádio em zero: canal mudo")
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Radio")), "volume da voz em zero: canal da voz mudo")
+	var fx_bus := AudioServer.get_bus_index("RadioFx")
+	_check(fx_bus >= 0 and not AudioServer.is_bus_mute(fx_bus), "os efeitos do rádio têm canal próprio e continuam com a voz em zero")
+	_check(AudioServer.get_bus_effect_count(fx_bus) == AudioServer.get_bus_effect_count(AudioServer.get_bus_index("Radio")),
+		"o canal dos efeitos passa pela mesma voz de rádio")
 	settings.set_value("engineer", "volume", 1.0, false)
+	settings.set_value("engineer", "fx_volume", 0.5, false)
+	ENGINEER.ensure_bus()
+	var voice_db := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Radio"))
+	var fx_db := AudioServer.get_bus_volume_db(fx_bus)
+	_check(is_equal_approx(voice_db - fx_db, -linear_to_db(0.5)), "efeitos a 50%%: %.1f dB abaixo da voz, que não muda" % (voice_db - fx_db))
+	settings.set_value("engineer", "fx_volume", 0.0, false)
+	ENGINEER.ensure_bus()
+	_check(AudioServer.is_bus_mute(fx_bus) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("Radio")), "efeitos em zero: só o canal deles fica mudo")
+	settings.set_value("engineer", "fx_volume", 1.0, false)
+	ENGINEER.ensure_bus()
+	if is_instance_valid(only_photo):
+		_check(only_photo._voice.bus == &"Radio" and only_photo._fx.bus == &"RadioFx" and only_photo._hiss.bus == &"RadioFx" and only_photo._roger.bus == &"RadioFx",
+			"a voz toca no canal Radio; clique, chiado e bipe no RadioFx")
+	# Arquivo de configurações de antes do volume separado: o volume único vale para os dois
+	var had := FileAccess.file_exists(GameSettings.PATH)
+	var backup := FileAccess.get_file_as_bytes(GameSettings.PATH) if had else PackedByteArray()
+	var old_cfg := ConfigFile.new()
+	old_cfg.set_value("engineer", "volume", 0.4)
+	old_cfg.save(GameSettings.PATH)
+	settings.load_settings()
+	_check(is_equal_approx(float(settings.get_value("engineer", "volume")), 0.4) and is_equal_approx(float(settings.get_value("engineer", "fx_volume")), 0.4),
+		"configuração antiga (só \"volume\"): voz e efeitos ficam no valor salvo")
+	old_cfg.set_value("engineer", "fx_volume", 0.9)
+	old_cfg.save(GameSettings.PATH)
+	settings.load_settings()
+	_check(is_equal_approx(float(settings.get_value("engineer", "volume")), 0.4) and is_equal_approx(float(settings.get_value("engineer", "fx_volume")), 0.9),
+		"configuração nova: cada volume com o seu valor")
+	if had:
+		var f := FileAccess.open(GameSettings.PATH, FileAccess.WRITE)
+		f.store_buffer(backup)
+		f.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
+	settings.load_settings()
+	for item: Dictionary in list:
+		ENGINEER.set_mode(str(item["id"]), ENGINEER.Mode.OFF, false)
+	ENGINEER.set_mode(str(entry["id"]), ENGINEER.Mode.BOTH, false)
 	for c in holder.get_children():
 		c.queue_free()
 
@@ -200,6 +241,8 @@ func _run() -> void:
 	RaceSettings.opponents = 3
 	RaceSettings.laps = 3
 	RaceSettings.skip_menu = true
+	# Tempo seco: sem isto a corrida tem 10% de chance de chuva e o teste muda de uma rodada para outra
+	RaceSettings.force_rain = 0
 	RaceSettings.track = "monza"
 	var scene := (load("res://scenes/tracks/monza.tscn") as PackedScene).instantiate()
 	root.add_child(scene)

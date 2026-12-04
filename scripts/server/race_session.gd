@@ -122,6 +122,8 @@ var _resume_at := -1.0
 ## Classificação final de todos os carros (torneio): [{key, name, bot, pos, scored, fastest}], a
 ## chave é o id da conta ou "bot:SIGLA". Preenchida no fim, antes do sinal finished.
 var final_rows: Array = []
+## Torneio: os pneus que sobraram a cada jogador ({conta: [macios, médios, duros]}), no fim da corrida.
+var tyres_left := {}
 ## Bots desta corrida ([nome, sigla, nível]), para o torneio repetir nas próximas pistas.
 var bots: Array = []
 
@@ -153,11 +155,14 @@ func start(p_server: GameServer, p_room: String, p_settings: Dictionary, p_playe
 		list.append({"id": p["id"], "name": p["name"], "title": p.get("title", ""), "profile": p["profile"],
 			"behavior": p.get("behavior", 80)})
 	manager.net_setup = {"laps": settings.get("laps", 5), "difficulty": settings.get("difficulty", 1), "drs": settings.get("drs", 0),
-		"pit_collisions": settings.get("pit_collisions", true),
+		"pit_collisions": settings.get("pit_collisions", false), "formation": settings.get("formation", false),
+		"formation_key": settings.get("formation_key", ""), "formation_restore": settings.get("formation_restore", false),
 		"bots": settings.get("bots", true), "cars": settings.get("cars", NetProtocol.MAX_ROOM_PLAYERS),
 		"quali_laps": settings.get("quali_laps", 0), "quali_collisions": settings.get("quali_collisions", true),
 		"quali_time": settings.get("quali_time", 0), "quali_strict": settings.get("quali_strict", true), "players": list,
-		"bot_roster": settings.get("bot_roster", [])}
+		"bot_roster": settings.get("bot_roster", []),
+		# Clima sorteado pelo servidor e, no torneio, os pneus que restam a cada conta
+		"rain": bool(settings.get("rain", false)), "tyres": settings.get("tyres", {})}
 	manager.net_grid_ready.connect(_on_grid_ready)
 	manager.net_event.connect(_broadcast_event)
 	manager.infraction.connect(_on_infraction)
@@ -201,10 +206,17 @@ func _on_grid_ready() -> void:
 ## Largada para um cliente: o grid e os ajustes; `me` vazio = observador (assiste, sem carro).
 func _race_start_data(me: String) -> Dictionary:
 	var race_settings := {"track": settings.get("track", "monza"), "laps": manager.laps, "drs": settings.get("drs", 0), "time_of_day": settings.get("time_of_day", 0),
-		"biome": settings.get("biome", 0), "difficulty": settings.get("difficulty", 1), "pit_collisions": settings.get("pit_collisions", true)}
-	# Torneio: qual corrida é esta ({round, total})
+		"biome": settings.get("biome", 0), "difficulty": settings.get("difficulty", 1), "pit_collisions": settings.get("pit_collisions", false),
+		"formation": settings.get("formation", false), "line_guide": settings.get("line_guide", true)}
+	# Clima: o que foi escolhido e o que o servidor sorteou (igual para todos)
+	race_settings["weather"] = int(settings.get("weather", 0))
+	race_settings["rain"] = manager.rain
+	# Torneio: qual corrida é esta ({round, total}) e os pneus que restam a este piloto
 	if settings.get("tour") is Dictionary:
 		race_settings["tour"] = settings["tour"]
+	var mine: RaceEntry = manager.humans.get(me) if me != "" else null
+	if mine and not mine.tyre_stock.is_empty():
+		race_settings["tyres"] = mine.tyre_stock
 	return {"room": room_id, "me": me, "spectator": me == "", "roster": manager.net_roster(), "settings": race_settings}
 
 
@@ -282,8 +294,13 @@ func command(acc_id: String, cmd: String, data: Dictionary) -> void:
 			if e and manager.control:
 				manager.control.return_to_pit(e)
 		"pit_compound":
-			if e:
-				e.pit_compound = clampi(int(data.get("value", 2)), 0, 2) as CarConfig.TyreCompound
+			# (o RaceManager confere: composto esgotado no torneio não entra)
+			if e and (data.get("value") is int or data.get("value") is float):
+				manager.choose_pit_compound(e, int(data["value"]))
+		"start_compound":
+			# Pneu da largada, escolhido no grid até as luzes apagarem
+			if e and (data.get("value") is int or data.get("value") is float):
+				manager.choose_start_compound(e, int(data["value"]))
 		"quit":
 			player_left(acc_id)
 		"vote":
@@ -650,6 +667,7 @@ func _finish() -> void:
 		final_rows.append({"key": c.net_id if c.is_human else "bot:" + c.code, "name": c.name, "bot": not c.is_human, "pos": k + 1,
 			"scored": c.finished and not c.retired and not c.disqualified, "fastest": manager.fastest_entry == c})
 	bots = manager.net_bots()
+	tyres_left = manager.net_tyres()
 	for peer in _peers():
 		_net.race.rpc_id(peer, st)
 		_net.race.rpc_id(peer, {"event": "closed"})

@@ -36,10 +36,22 @@ static var skip_menu := false
 ## Horário (DaylightPresets.TimeOfDay) e ambiente (DaylightPresets.Biome) da corrida.
 static var time_of_day := 0
 static var biome := 0
+## Clima escolhido (scripts/race/weather.gd: 0 = padrão, 10% de chance de chuva; 1 = chuva) e o
+## resultado para a corrida que está na pista (o RaceManager sorteia ao carregar a cena; em rede
+## vem do servidor). `force_rain` fixa o resultado sem sorteio (testes e capturas: -1 = sorteia,
+## 0 = seco, 1 = chuva).
+static var weather := 0
+static var rain := false
+static var force_rain := -1
+## Jogo local: estoque de pneus do jogador ([macios, médios, duros]); vazio = sem limite, o normal
+## (os pneus limitados são do torneio online). Só os testes e as capturas mudam.
+static var tyre_stock: Array = []
 ## DRS: 0 = livre, 1 = só a até 1 s do carro da frente.
 static var drs_rule := 0
+## Volta de aquecimento antes da largada (scripts/race/formation_lap.gd).
+static var formation_lap := false
 ## Colisões no box: desligadas, nenhum carro colide com outro enquanto um dos dois está nos boxes.
-static var pit_collisions := true
+static var pit_collisions := false
 ## Classificatória antes da corrida: voltas cronometradas (índice de QUALI_LAP_NAMES: 0 = sem,
 ## 1-3 voltas, QUALI_FREE = livres até o tempo acabar), se os carros colidem nela, tempo limite
 ## (índice de QUALI_TIMES) e se infrações (sair da pista, penalidades) anulam a volta.

@@ -20,6 +20,8 @@ func _initialize() -> void:
 	RaceSettings.track = RaceSettings.valid_track(args[3]) if args.size() > 3 else "monza"
 	RaceSettings.grid = RaceSettings.Grid.MIDDLE
 	RaceSettings.skip_menu = true
+	# Tempo seco: sem isto a corrida tem 10% de chance de chuva e o teste muda de uma rodada para outra
+	RaceSettings.force_rain = 0
 	Engine.max_physics_steps_per_frame = 200
 	# Perfil de teste (não mexe nos créditos/coleção do jogador)
 	var profile := root.get_node_or_null("Profile") as PlayerProfile

@@ -13,7 +13,7 @@ const SCHEMES := ["Teclado: WASD", "Teclado: setas", "Controle 1", "Controle 2"]
 const HELP := [
 	"W acelera · S freia e dá ré · A/D direção · F DRS · Espaço boost · Q/E marchas · G câmbio · C câmera · V olhar para trás · R voltar à pista · B boxes (2×) · Z limitador · T tração",
 	"↑ acelera · ↓ freia e dá ré · ←/→ direção · O DRS · P boost · vírgula/ponto marchas · / câmbio · I câmera · U olhar para trás · J voltar à pista · Backspace boxes (2×) · ; limitador · ' tração",
-	"RT acelera · LT freia · B ré · analógico esquerdo · A DRS · → do direcional boost · LB/RB marchas · X câmbio · Y câmera · R3 olhar para trás · L3 voltar à pista · Back boxes (2×) · ← do direcional limitador · ↑/↓ balanço de freio · Start pausa",
+	"RT acelera · LT freia · B ré · analógico esquerdo · A DRS · → do direcional boost · LB/RB marchas · X câmbio · Y câmera · analógico direito ◄ ► pneu (grid e boxes) · R3 olhar para trás · L3 voltar à pista · Back boxes (2×) · ← do direcional limitador · ↑/↓ balanço de freio · Start pausa",
 ]
 ## Teclas (físicas: a posição no teclado, qualquer layout) dos dois esquemas de teclado.
 const KEYS := [
@@ -47,6 +47,8 @@ var camera: RaceCamera
 var _was := {}
 var _reversing := false
 var _pit_asked := -10.0
+## Lado em que o analógico direito está (-1, 0, +1): um pneu por movimento no seletor de pneus.
+var _tyre_stick := 0
 
 
 func setup(p_car: F1Car, p_scheme: int, p_entry: RaceEntry = null, p_manager: RaceManager = null) -> void:
@@ -153,6 +155,15 @@ func _physics_process(_delta: float) -> void:
 		camera.look_back_held = _down("look_back")
 		if _tapped("camera"):
 			camera.cycle_mode()
+	# Com o seletor de pneus aberto (grid ou box), o analógico direito do controle para a direita
+	# passa para o próximo pneu e para a esquerda volta ao anterior (quem está no teclado tem as
+	# teclas dos cartões)
+	if is_pad() and manager and entry:
+		var side := RaceManager.stick_side(Input.get_joy_axis(pad_device(), JOY_AXIS_RIGHT_X), _tyre_stick)
+		if side != _tyre_stick:
+			_tyre_stick = side
+			if side != 0 and manager.tyre_select_mode(entry) != "":
+				manager.cycle_compound(entry, side)
 
 
 ## Voltar aos boxes: o primeiro toque avisa, o segundo (em até PIT_CONFIRM s) leva o carro.

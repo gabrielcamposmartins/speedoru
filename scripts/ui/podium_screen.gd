@@ -10,6 +10,8 @@ extends CanvasLayer
 ## tudo.
 
 signal closed
+## "ASSISTIR": o pódio fecha e o HUD mostra os carros que ainda não terminaram.
+signal watch
 
 const CAR_SCENE := preload("res://scenes/car/f1_car.tscn")
 const DRIVER_LOOK := preload("res://scripts/car/driver_look.gd")
@@ -34,6 +36,8 @@ const MUTED_BUSES := [&"Car", &"Rivals", &"Crowd"]
 ## Os três primeiros (até 3).
 var entries: Array[RaceEntry] = []
 var manager: RaceManager
+## Mostra o botão ASSISTIR (ainda há carros correndo e o modo espectador pode abrir).
+var can_watch := false
 var _root3d: Node3D
 var _camera: Camera3D
 var _prev_camera: Camera3D
@@ -275,16 +279,29 @@ func _build_overlay() -> void:
 	root.add_child(head)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	center.position = Vector2(-150, -80)
-	center.size = Vector2(300, 50)
+	center.position = Vector2(-300, -80)
+	center.size = Vector2(600, 50)
 	root.add_child(center)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	center.add_child(row)
 	var b := Button.new()
 	b.text = "VER RESULTADO"
 	b.theme_type_variation = "PrimaryButton"
 	b.custom_minimum_size = Vector2(260, 46)
 	b.pressed.connect(_close)
-	center.add_child(b)
+	row.add_child(b)
 	b.grab_focus.call_deferred()
+	if can_watch:
+		var w := Button.new()
+		w.name = "Watch"
+		w.text = "ASSISTIR"
+		w.custom_minimum_size = Vector2(180, 46)
+		w.pressed.connect(func() -> void:
+			_restore()
+			watch.emit()
+			queue_free())
+		row.add_child(w)
 	var confetti := Confetti.new()
 	confetti.colors.append_array([SLOTS[0][2], SLOTS[1][2], SLOTS[2][2], Retro.c("accent")])
 	add_child(confetti)

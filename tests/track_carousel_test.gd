@@ -65,6 +65,13 @@ func _run() -> void:
 	if carousel:
 		carousel.grab_focus()
 		await process_frame
+		# Em foco, os lados só movem o foco; a pista só muda depois do Enter/A (focus_hint.gd)
+		await _key(KEY_RIGHT)
+		_check(RaceSettings.track == "monza", "em foco, → não troca a pista (%s)" % RaceSettings.track)
+		carousel.grab_focus()
+		await process_frame
+		await _key(KEY_ENTER)
+		_check(root.get_node("Settings/FocusHint").call("editing") == carousel, "Enter entra na troca de pista")
 		await _key(KEY_RIGHT)
 		_check(RaceSettings.track == RaceSettings.TRACKS[1]["id"], "→ escolhe a próxima pista (%s)" % RaceSettings.track)
 		_check(root.get_viewport().gui_get_focus_owner() == carousel, "o foco fica no carrossel")
@@ -84,6 +91,10 @@ func _run() -> void:
 			_check(carousel.category == "fantasy" and RaceSettings.category_of(RaceSettings.track) == "fantasy"
 				and carousel.count() == RaceSettings.tracks_in("fantasy").size(), "aba Fantasia: %s (%d pista)" % [RaceSettings.track, carousel.count()])
 			_check((tabs.get_node("Tab_fantasy") as Button).theme_type_variation == "PrimaryButton", "aba ativa em destaque")
+			carousel.grab_focus()
+			await process_frame
+			if root.get_node("Settings/FocusHint").call("editing") != carousel:
+				await _key(KEY_ENTER)
 			await _key(KEY_RIGHT)
 			_check(RaceSettings.category_of(RaceSettings.track) == "fantasy", "→ fica nas pistas fantasia")
 			(tabs.get_node("Tab_real") as Button).pressed.emit()

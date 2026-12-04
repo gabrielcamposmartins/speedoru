@@ -39,7 +39,10 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(custom_minimum_size.x, maxf(custom_minimum_size.y, 200.0))
 	focus_mode = Control.FOCUS_ALL if editable else Control.FOCUS_NONE
 	mouse_filter = Control.MOUSE_FILTER_STOP if editable else Control.MOUSE_FILTER_PASS
-	tooltip_text = "Pista: ← → ou clique nas setas" if editable else ""
+	tooltip_text = "Pista: clique nas setas (no teclado ou no controle: Enter/A e depois ← →)" if editable else ""
+	# Em foco, os lados passam pelo carrossel; só trocam a pista depois do A (scripts/ui/focus_hint.gd)
+	if editable:
+		set_meta("side_edit", "trocar a pista")
 	if category != "" and not members().has(selected):
 		category = RaceSettings.category_of(RaceSettings.TRACKS[selected]["id"])
 	pos = float(_slot(selected))
@@ -166,6 +169,7 @@ func _spin_to(index: int) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if not editable:
 		return
+	# (os lados só chegam aqui com o carrossel em edição: fora dela a dica de seleção move o foco)
 	if event.is_action_pressed("ui_left", true):
 		step(-1)
 		accept_event()

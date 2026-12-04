@@ -40,15 +40,25 @@ signal may_leave
 signal reward_received(data: Dictionary)
 ## Tela dividida: os carros, as entradas e os controles dos jogadores locais estão prontos.
 signal local_ready
+## Pneu escolhido no seletor (grid ou box): `accepted` falso = composto esgotado (HUD: animação e som).
+signal tyre_choice(entry: RaceEntry, compound: int, accepted: bool)
 
 enum Net { OFF, SERVER, CLIENT }
 
-enum State { MENU, PRACTICE, GRID, RACING, FINISHED, QUALIFYING }
+## (FORMATION: a volta de aquecimento antes do grid, scripts/race/formation_lap.gd)
+enum State { MENU, PRACTICE, GRID, RACING, FINISHED, QUALIFYING, FORMATION }
 
 const CHECKPOINT := 25.0
-## Duração sorteada de cada pit stop (s), sem contar conserto.
+## Duração sorteada de cada pit stop (s): o tempo normal. A parada só passa disto quando falta
+## alguma peça no carro (arrancada numa batida): aí soma PART_SWAP_TIME para recolocá-la (ou o
+## tempo que o RaceControl manda, quando o carro foi levado ao box depois de uma batida).
 const PIT_STOP_MIN := 2.0
 const PIT_STOP_MAX := 4.0
+const PART_SWAP_TIME := 5.0
+## Seletor de pneus no controle: o analógico direito para o lado passa de um pneu a outro. Vale um
+## toque quando passa de TYRE_STICK_PRESS e só vale outro depois de voltar abaixo de TYRE_STICK_RELEASE.
+const TYRE_STICK_PRESS := 0.6
+const TYRE_STICK_RELEASE := 0.3
 const PIT_LIMIT := 80.0 / 3.6
 const DRIVERS := [
 	["Hikari Sato", "SAT"], ["Ren Kuroda", "KUR"], ["Mio Takahashi", "TAK"], ["Luna Rossi", "ROS"],
@@ -61,6 +71,9 @@ const DRIVERS := [
 @export var car_scene: PackedScene = preload("res://scenes/car/f1_car.tscn")
 const LocalInput := preload("res://scripts/race/local_input.gd")
 const Behavior := preload("res://scripts/net/behavior.gd")
+const Weather := preload("res://scripts/race/weather.gd")
+const RainFx := preload("res://scripts/world/rain_fx.gd")
+const TyreStock := preload("res://scripts/net/tyre_stock.gd")
 
 var state := State.MENU
 var track: RaceTrack
@@ -75,6 +88,10 @@ var local_entries: Array[RaceEntry] = []
 var line: RacingLine
 var race_time := 0.0
 var laps := 10
+## Chove nesta corrida? Sorteado ao carregar a cena pelo clima escolhido (Weather); em rede vem do
+## servidor. Vale para a física de todos os carros (F1Car.track_wet), o céu e o chão (Daylight.rain)
+## e o efeito de chuva (RainFx).
+var rain := false
 var fastest_lap := 0.0
 var fastest_entry: RaceEntry
 var leader_finished := false
@@ -90,11 +107,17 @@ var hud: RaceModeHud
 var _profiles := {}
 var _grid_positions := {}
 const PIT_CREW := preload("res://scripts/race/pit_crew.gd")
+const FORMATION_LAP := preload("res://scripts/race/formation_lap.gd")
 var _crew_cars := {}
 var _box_marker: MeshInstance3D
+## Lado em que o analógico direito está agora (-1, 0, +1), para valer um toque por movimento.
+var _tyre_stick := 0
 var _loading_base := -1.0
 ## Linha ideal (setas no chão) do jogador.
 var line_guide: RacingLineGuide
+## A sala permite a guia de linha ideal? (opção do anfitrião na sala online; fora do online, sim).
+## Desligada, a guia nem é criada: não aparece para nenhum jogador, e a tecla dela não faz nada.
+var line_guide_allowed := true
 ## Bandeira amarela, safety car e regras sob amarela.
 var control: RaceControl
 ## Pista no céu: quedas da plataforma (volta pelos boxes). Nulo nas outras pistas.
@@ -117,6 +140,15 @@ var net := Net.OFF
 var drs_rule := 0
 ## Classificatória em andamento (ou a última que rodou).
 var quali: Qualifying
+## Volta de aquecimento em andamento (offline e no servidor; null fora dela).
+var formation: Node
+## Pneus de cada carro no fim da volta de aquecimento, guardados para a corrida que recomeça
+## (Reiniciar / Correr de novo; online, a votação de recomeçar): ela larga direto do grid com eles,
+## sem repetir a volta. {chave da corrida: {track, rain, cars: {chave do carro: {c: composto, t:
+## [temperaturas]}}}}; a chave da corrida é a sala no servidor e "local" fora dele.
+static var formation_saved := {}
+## Offline: a próxima corrida a carregar é um reinício (armado por restart(true)).
+static var formation_restore := false
 ## Rede (cliente): race_time em que o tempo da classificatória acaba (0 = sem limite).
 var quali_end := 0.0
 ## Rede (cliente): votação aberta ({kind, yes, needed, until, voters}; vazio = nenhuma) e o meu voto.
@@ -166,10 +198,13 @@ func _ready() -> void:
 			pit_collisions = RaceSettings.pit_collisions
 		Net.SERVER:
 			drs_rule = int(net_setup.get("drs", 0))
-			pit_collisions = bool(net_setup.get("pit_collisions", true))
+			pit_collisions = bool(net_setup.get("pit_collisions", false))
 		Net.CLIENT:
 			drs_rule = int((net_setup.get("settings", {}) as Dictionary).get("drs", 0))
-			pit_collisions = bool((net_setup.get("settings", {}) as Dictionary).get("pit_collisions", true))
+			pit_collisions = bool((net_setup.get("settings", {}) as Dictionary).get("pit_collisions", false))
+	# Clima (com o menu da própria pista aberto, só ao iniciar: o jogador ainda pode trocar)
+	if net != Net.OFF or RaceSettings.skip_menu:
+		_draw_weather()
 	# O carro do jogador corre com o que está equipado na garagem (na rede, com o que o servidor manda)
 	var profile := get_node_or_null("/root/Profile") as PlayerProfile
 	if profile and player.config and net == Net.OFF:
@@ -212,10 +247,72 @@ func _exit_tree() -> void:
 		online_race = false
 
 
+## Decide o clima desta corrida, uma vez: no jogo local sorteia pelo clima escolhido (o padrão tem
+## 10% de chance de chuva; "Chuva" força; RaceSettings.force_rain fixa); em rede usa o que o
+## servidor sorteou. Aplica em tudo: física dos carros, céu e chão, efeito de chuva.
+func _draw_weather() -> void:
+	if _weather_done:
+		return
+	_weather_done = true
+	var wet := false
+	match net:
+		Net.OFF:
+			wet = RaceSettings.force_rain == 1 if RaceSettings.force_rain >= 0 else Weather.draw(RaceSettings.weather, "")
+		Net.SERVER:
+			wet = bool(net_setup.get("rain", false))
+		Net.CLIENT:
+			wet = bool((net_setup.get("settings", {}) as Dictionary).get("rain", false))
+	set_rain(wet and rain_allowed())
+
+
+var _weather_done := false
+
+
+## Liga ou desliga a chuva nesta corrida (também usado pelos testes e capturas).
+func set_rain(on: bool) -> void:
+	rain = on
+	if net != Net.SERVER:
+		RaceSettings.rain = rain
+	var wet := 1.0 if rain else 0.0
+	if player:
+		player.track_wet = wet
+	for e in roster:
+		if e.car:
+			e.car.track_wet = wet
+	if net == Net.SERVER or not is_inside_tree():
+		return
+	var daylight := get_tree().get_first_node_in_group("daylight") as Daylight
+	if daylight and daylight.rain != rain:
+		daylight.rain = rain
+	var scene := get_parent()
+	var fx := scene.get_node_or_null("RainFx")
+	if rain and fx == null and DisplayServer.get_name() != "headless":
+		fx = RainFx.new()
+		fx.name = "RainFx"
+		scene.add_child.call_deferred(fx)
+	elif not rain and fx:
+		fx.queue_free()
+
+
+## Esta pista pode ter chuva? As de fantasia que ficam debaixo d'água, acima das nuvens ou em cima
+## delas não (as mesmas de Weather.NO_RAIN, vistas pela própria pista).
+func rain_allowed() -> bool:
+	var layout := track.layout if track else null
+	return layout == null or not (layout.sky or layout.undersea or layout.clouds)
+
+
 ## Chamado pelo menu (ou direto ao recomeçar).
 func _start() -> void:
 	get_tree().paused = false
 	laps = RaceSettings.laps
+	# Horário, ambiente e clima escolhidos no menu da própria pista
+	var daylight := get_tree().get_first_node_in_group("daylight") as Daylight
+	if daylight:
+		if int(daylight.time_of_day) != RaceSettings.time_of_day:
+			daylight.time_of_day = RaceSettings.time_of_day as DaylightPresets.TimeOfDay
+		if int(daylight.biome) != RaceSettings.biome:
+			daylight.biome = RaceSettings.biome as DaylightPresets.Biome
+	_draw_weather()
 	if RaceSettings.mode == RaceSettings.Mode.RACE:
 		# Montar o grid (linha ideal, 9 carros) leva um tempo: mostra a tela de carregamento
 		# (ou continua a da cena, se ainda estiver aberta), com a árvore pausada até o fim
@@ -232,6 +329,28 @@ func _start() -> void:
 
 
 const MAIN_MENU := "res://scenes/menu/main_menu.tscn"
+## Nenhuma volta leva menos que isto (s): um cruzamento da linha tão cedo, dentro dos boxes, é o
+## mesmo carro passando de novo pela linha ao sair da vaga (_on_line_crossed).
+const MIN_LAP_TIME := 20.0
+
+
+## Corrida de torneio (online)? {round, total} desta corrida; vazio fora de torneio.
+func tournament_info() -> Dictionary:
+	if net != Net.CLIENT:
+		return {}
+	var settings: Variant = net_setup.get("settings")
+	var tour: Variant = (settings as Dictionary).get("tour") if settings is Dictionary else null
+	return tour if tour is Dictionary else {}
+
+
+## Há carros que ainda não terminaram a corrida (nem abandonaram)?
+func others_racing() -> bool:
+	if state != State.RACING and state != State.FINISHED:
+		return false
+	for e in entries:
+		if e != player_entry and not e.finished and not e.retired and not e.disqualified:
+			return true
+	return false
 
 
 ## skip_menu = true: corre de novo com as mesmas opções; false: volta ao menu principal (garagem).
@@ -245,6 +364,8 @@ func restart(skip_menu: bool) -> void:
 		skip_menu = false
 		RaceSettings.return_to = "multiplayer"
 	RaceSettings.skip_menu = skip_menu
+	# Reinício: se houve volta de aquecimento, a corrida nova larga do grid com os pneus dela
+	RaceManager.formation_restore = skip_menu and net == Net.OFF
 	get_tree().paused = false
 	var path := get_tree().current_scene.scene_file_path if skip_menu else MAIN_MENU
 	var loading := get_node_or_null("/root/Loading") as LoadingScreen
@@ -273,7 +394,10 @@ func _loading_step(fraction: float, text: String) -> void:
 # ---------------------------------------------------------------------------
 ## Setas da linha ideal à frente do jogador (perfil de velocidade do bot difícil).
 func _make_line_guide() -> void:
-	if line_guide or line == null:
+	if net == Net.CLIENT:
+		var room_settings: Variant = net_setup.get("settings")
+		line_guide_allowed = bool((room_settings as Dictionary).get("line_guide", true)) if room_settings is Dictionary else true
+	if line_guide or line == null or not line_guide_allowed:
 		return
 	line_guide = RacingLineGuide.new()
 	line_guide.name = "RacingLineGuide"
@@ -299,9 +423,12 @@ func _start_practice() -> void:
 	player.reset_physics_interpolation()
 	player_entry.crossings = 0
 	_init_position(player_entry)
+	_local_stock()
+	_grid_tyres()
 	if track.start_lights:
 		track.start_lights.run_sequence()
 	state_changed.emit(state)
+	_announce_rain()
 
 
 func _start_race() -> void:
@@ -374,6 +501,8 @@ func _start_race() -> void:
 				continue
 			a.car.add_collision_exception_with(b.car)
 			_add_ghost_pair(a, b)
+	_local_stock()
+	_grid_tyres()
 	if RaceSettings.quali_laps > 0 and not split:
 		if LoadingScreen.is_loading():
 			await _loading_step(1.0, "Pronto")
@@ -381,6 +510,15 @@ func _start_race() -> void:
 			LoadingScreen.done()
 		await _run_qualifying(RaceSettings.quali_lap_count(RaceSettings.quali_laps), RaceSettings.quali_collisions,
 			RaceSettings.quali_seconds(RaceSettings.quali_laps, RaceSettings.quali_time), RaceSettings.quali_strict)
+	# Volta de aquecimento; num reinício ela não se repete: os pneus guardados voltam no grid
+	var warm_restart := RaceSettings.formation_lap and RaceManager.formation_restore and _formation_saved_ok()
+	RaceManager.formation_restore = false
+	if RaceSettings.formation_lap and not warm_restart:
+		if LoadingScreen.is_loading():
+			await _loading_step(1.0, "Pronto")
+			get_tree().paused = false
+			LoadingScreen.done()
+		await _run_formation()
 	for entry in entries:
 		entry.car.global_transform = track.get_grid_transform(entry.grid_slot)
 		entry.car.linear_velocity = Vector3.ZERO
@@ -388,11 +526,16 @@ func _start_race() -> void:
 		entry.car.reset_physics_interpolation()
 		entry.car.hold = not entry.is_player
 		_init_position(entry)
+	if RaceSettings.quali_laps > 0 and not split:
+		_grid_tyres()
+	if warm_restart:
+		_restore_formation_tyres()
 	if LoadingScreen.is_loading():
 		await _loading_step(1.0, "Pronto")
 		get_tree().paused = false
 		LoadingScreen.done()
 	state_changed.emit(state)
+	_announce_rain()
 	# Apresentação dos carros e órbita no seu (o carro fica parado até ela acabar)
 	if IntroDirector.enabled(get_tree()) and not split:
 		player_entry.car.hold = true
@@ -482,6 +625,7 @@ func _make_entry(car: F1Car, is_player: bool, slot: int, garage: int) -> RaceEnt
 	e.is_player = is_player
 	e.grid_slot = slot
 	e.garage = garage
+	car.track_wet = 1.0 if rain else 0.0
 	if is_player:
 		e.name = "Você"
 		# Conectado ao servidor: o título equipado da conta
@@ -528,6 +672,8 @@ func _spawn_bot(index: int, driver: Array, level: int) -> F1Car:
 	cfg.rim_color = Color(0.12, 0.12, 0.15)
 	cfg.car_name = driver[0]
 	cfg.tyre_compound = CarConfig.TyreCompound.MEDIUM if randf() < 0.7 else CarConfig.TyreCompound.SOFT
+	if rain:
+		cfg.tyre_compound = CarConfig.TyreCompound.WET
 	car.config = cfg
 	get_parent().add_child(car)
 	var audio := car.get_node_or_null("Audio") as CarAudio
@@ -558,6 +704,10 @@ func _plan_bot_pit(bot: BotDriver, car: F1Car) -> void:
 		bot.pit_compound = CarConfig.TyreCompound.HARD
 	else:
 		bot.pit_compound = CarConfig.TyreCompound.SOFT
+	# Chuva: o pneu de chuva dura a corrida quase toda; a parada (obrigatória) é perto da metade
+	if rain:
+		bot.pit_lap = clampi(roundi(laps * randf_range(0.4, 0.6)), 1, maxi(laps - 3, 1)) + 1
+		bot.pit_compound = CarConfig.TyreCompound.WET
 
 
 ## Ritmo dos bots pelos pneus: o perfil de velocidade de cada bot acompanha a aderência que os
@@ -584,7 +734,9 @@ func _update_bot_tyres(delta: float) -> void:
 		var level := int(e.bot.difficulty)
 		if not BotDriver.PRESETS.has(level):
 			continue
-		var step := clampi(roundi(F1Car.TYRES.car_grip(e.car) / TYRE_STEP), roundi(0.55 / TYRE_STEP), roundi(1.1 / TYRE_STEP))
+		# (na chuva, com uma folga: Weather.BOT_PACE)
+		var pace_grip: float = F1Car.TYRES.car_grip(e.car) * (Weather.BOT_PACE if rain else 1.0)
+		var step := clampi(roundi(pace_grip / TYRE_STEP), roundi(0.5 / TYRE_STEP), roundi(1.1 / TYRE_STEP))
 		if int(_tyre_step_of.get(e, roundi(1.0 / TYRE_STEP))) == step:
 			continue
 		_tyre_step_of[e] = step
@@ -626,6 +778,7 @@ func _on_lights_out() -> void:
 			_release_bot.call_deferred(entry, entry.bot.reaction_time() + entry.grid_slot * 0.04)
 		elif entry.car.global_position.distance_to(_grid_positions.get(entry, entry.car.global_position)) > 0.8:
 			_penalize(entry, 10.0, "LARGADA QUEIMADA", "Se moveu antes de as luzes apagarem")
+	_start_sets()
 	state_changed.emit(state)
 
 
@@ -681,6 +834,12 @@ func _on_line_crossed(e: RaceEntry) -> void:
 		e.lap_restart = false
 		e.lap_start = race_time
 		e.lap_invalid = false
+		return
+	# Box em cima da linha de chegada: o carro cruza a linha entrando, é alinhado na vaga (um pouco
+	# antes dela) e cruza de novo ao sair do pit stop. O segundo cruzamento não é uma volta (contava
+	# uma volta a mais e uma "melhor volta" de poucos segundos).
+	if e.in_pit and e.crossings >= 2 and race_time - e.lap_start < MIN_LAP_TIME:
+		e.crossings -= 1
 		return
 	if e.crossings >= 2 and not e.finished:
 		var lap := race_time - e.lap_start
@@ -873,15 +1032,17 @@ func _begin_player_pit(e: RaceEntry) -> void:
 	begin_player_pit(e, 0.0)
 
 
-## Pit stop do jogador; [param repair_time] > 0 força o conserto com esse tempo (levado ao box).
+## Pit stop do jogador. A parada dura o tempo normal (sorteado entre PIT_STOP_MIN e PIT_STOP_MAX)
+## e só passa disso quando falta alguma peça no carro (CarDamage.missing_parts): aí soma o tempo
+## de recolocá-la — [param repair_time], quando o carro foi levado ao box depois de uma batida
+## (RaceControl), senão PART_SWAP_TIME. Peça só amassada é consertada dentro do tempo normal.
 func begin_player_pit(e: RaceEntry, repair_time: float) -> void:
 	e.in_pit_stop = true
 	e.car.hold = true
 	# O limitador fica como o jogador deixou (só ele desliga)
 	var damage := e.car.get_node_or_null("Damage") as CarDamage
 	var repair := repair_time > 0.0 or (damage != null and damage.get_overall() < 0.97)
-	# Parada sorteada entre 2 e 4 s (o conserto soma o tempo dele)
-	e.pit_timer = randf_range(PIT_STOP_MIN, PIT_STOP_MAX) + (maxf(repair_time, 5.0) if repair else 0.0)
+	e.pit_timer = randf_range(PIT_STOP_MIN, PIT_STOP_MAX) + (maxf(repair_time, PART_SWAP_TIME) if _missing_parts(e) else 0.0)
 	e.pit_stop_start = race_time
 	player_pit_timer = e.pit_timer
 	_show_crew(e, true)
@@ -920,11 +1081,14 @@ func _end_player_pit(e: RaceEntry) -> void:
 	var damage := e.car.get_node_or_null("Damage") as CarDamage
 	if (damage != null and damage.get_overall() < 0.97) or (control and control.is_involved(e)):
 		_repair(e)
-	e.car.change_tyres(e.pit_compound)
+	# (no torneio, o composto pode ter acabado entre a escolha e a parada: entra o melhor que resta)
+	var fitted := TyreStock.pick(e.tyre_stock, e.pit_compound, rain)
+	e.car.change_tyres(fitted)
+	_spend_set(e, fitted)
 	e.car.hold = false
 	e.in_pit_stop = false
 	e.pit_count += 1
-	e.compounds_used.append(e.pit_compound)
+	e.compounds_used.append(fitted)
 	_pit_time_notice(e)
 	_show_crew(e, false)
 	if control:
@@ -1010,10 +1174,22 @@ func _park(e: RaceEntry) -> void:
 		e.car.freeze = true
 
 
+## Falta alguma peça neste carro (arrancada numa batida)? É o que faz o pit stop demorar mais.
+func _missing_parts(e: RaceEntry) -> bool:
+	var damage := e.car.get_node_or_null("Damage") as CarDamage if is_instance_valid(e.car) else null
+	return damage != null and damage.missing_parts() > 0
+
+
 ## Chamados pelo BotDriver.
 func begin_pit_stop(e: RaceEntry) -> void:
 	e.in_pit_stop = true
 	e.pit_stop_start = race_time
+	# Falta peça no carro do bot: a parada dele também soma o tempo de recolocá-la (a que vem de uma
+	# batida, RaceControl.send_to_pit, já chega com esse tempo somado)
+	if e.bot != null and _missing_parts(e):
+		var planned := float(e.bot.get("_stop_timer"))
+		if planned <= PIT_STOP_MAX + 0.01:
+			e.bot.set("_stop_timer", planned + PART_SWAP_TIME)
 	_show_crew(e, true)
 
 
@@ -1221,6 +1397,32 @@ func final_classification() -> Array[RaceEntry]:
 	return out
 
 
+## Controle: com o seletor de pneus aberto (grid ou box), o analógico direito para a direita passa
+## para o próximo pneu e para a esquerda volta ao anterior — um pneu por movimento (o analógico
+## precisa voltar ao centro para valer de novo). O botão da câmera continua trocando a câmera.
+## (Na tela dividida cada jogador faz isto pelo seu LocalInput, que lê o controle dele.)
+func _input(event: InputEvent) -> void:
+	if split or not (event is InputEventJoypadMotion) or (event as InputEventJoypadMotion).axis != JOY_AXIS_RIGHT_X:
+		return
+	var side := stick_side((event as InputEventJoypadMotion).axis_value, _tyre_stick)
+	if side == _tyre_stick:
+		return
+	_tyre_stick = side
+	if side != 0 and player_entry and tyre_select_mode(player_entry) != "" and not get_tree().paused:
+		cycle_compound(player_entry, side)
+		get_viewport().set_input_as_handled()
+
+
+## Lado do analógico (-1 esquerda, 0 centro, +1 direita) com folga: passa a valer acima de
+## TYRE_STICK_PRESS e só solta abaixo de TYRE_STICK_RELEASE (entre os dois fica como estava).
+static func stick_side(value: float, before: int) -> int:
+	if absf(value) > TYRE_STICK_PRESS:
+		return 1 if value > 0.0 else -1
+	if absf(value) < TYRE_STICK_RELEASE:
+		return 0
+	return before
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if net == Net.SERVER:
 		return
@@ -1244,18 +1446,176 @@ func _unhandled_input(event: InputEvent) -> void:
 		chosen = CarConfig.TyreCompound.MEDIUM
 	elif event.is_action_pressed("pit_hard"):
 		chosen = CarConfig.TyreCompound.HARD
-	# Tela dividida: o segundo jogador escolhe o pneu do pit stop nas teclas 8 / 9 / 0
+	elif event.is_action_pressed("pit_wet"):
+		chosen = CarConfig.TyreCompound.WET
+	# Tela dividida: o segundo jogador escolhe o pneu nas teclas 8 / 9 / 0 / - (macio, médio, duro,
+	# chuva); quem está no controle troca com o analógico direito para os lados (LocalInput)
 	if split and local_entries.size() > 1 and event is InputEventKey and event.pressed and not event.echo:
-		var k2 := [KEY_8, KEY_9, KEY_0].find((event as InputEventKey).physical_keycode)
+		var k2 := [KEY_8, KEY_9, KEY_0, KEY_MINUS].find((event as InputEventKey).physical_keycode)
 		if k2 >= 0:
-			local_entries[1].pit_compound = k2 as CarConfig.TyreCompound
-			_notify(local_entries[1], "PNEU DO PIT STOP", CarConfig.COMPOUND_NAMES[k2], false)
-	if chosen >= 0:
-		pit_compound = chosen as CarConfig.TyreCompound
-		if player_entry:
-			player_entry.pit_compound = pit_compound
-		if net == Net.CLIENT:
-			_net_cmd({"cmd": "pit_compound", "value": chosen})
+			var c2: int = TyreStock.CHOICES[k2]
+			if choose_compound(local_entries[1], c2) and tyre_select_mode(local_entries[1]) == "":
+				_notify(local_entries[1], "PNEU DO PIT STOP", CarConfig.COMPOUND_NAMES[c2], false)
+	if chosen >= 0 and player_entry:
+		choose_compound(player_entry, chosen)
+
+
+# ---------------------------------------------------------------------------
+# Pneus: escolha na largada e no box, e o estoque do torneio (TyreStock)
+# ---------------------------------------------------------------------------
+## Jogo local: estoque de pneus dos jogadores (RaceSettings.tyre_stock; normalmente sem limite: o
+## torneio é online. Os testes e as capturas usam para ver o seletor com compostos esgotados).
+func _local_stock() -> void:
+	for e in entries:
+		if e.is_player:
+			e.tyre_stock = TyreStock.clean(RaceSettings.tyre_stock)
+
+
+## Seletor de pneus aberto para este piloto: "grid" (até as luzes apagarem: o pneu da largada),
+## "pit" (nos boxes: o do pit stop) ou "" (fechado).
+func tyre_select_mode(e: RaceEntry) -> String:
+	if e == null or e.car == null or e.retired or e.finished or observer:
+		return ""
+	if state == State.GRID or state == State.FORMATION:
+		return "grid"
+	if e.in_pit and state != State.MENU:
+		return "pit"
+	return ""
+
+
+## O composto marcado no seletor deste piloto.
+func selected_compound(e: RaceEntry) -> int:
+	if tyre_select_mode(e) == "grid":
+		if e.start_compound >= 0:
+			return e.start_compound
+		return e.car.config.tyre_compound if e.car.config else CarConfig.TyreCompound.MEDIUM
+	return e.pit_compound
+
+
+## Escolhe um composto no seletor aberto (fora do grid e do box vale para o próximo pit stop).
+## Devolve falso se o composto não pode ser usado (esgotado no torneio).
+func choose_compound(e: RaceEntry, compound: int) -> bool:
+	var ok := choose_start_compound(e, compound) if tyre_select_mode(e) == "grid" else choose_pit_compound(e, compound)
+	tyre_choice.emit(e, compound, ok)
+	return ok
+
+
+## Passa para o próximo composto que o piloto pode usar (analógico direito do controle para a
+## direita) ou, com `direction` negativo, para o anterior (para a esquerda).
+func cycle_compound(e: RaceEntry, direction := 1) -> void:
+	var choices: Array = TyreStock.CHOICES
+	var at := choices.find(selected_compound(e))
+	var dir := -1 if direction < 0 else 1
+	for step in range(1, choices.size() + 1):
+		var c: int = choices[posmod(at + step * dir, choices.size())]
+		if TyreStock.can_use(e.tyre_stock, c):
+			choose_compound(e, c)
+			return
+
+
+## Pneu da largada: vale até as luzes apagarem (em rede, quem troca o pneu do carro é o servidor).
+func choose_start_compound(e: RaceEntry, compound: int) -> bool:
+	if (state != State.GRID and state != State.FORMATION) or not TyreStock.can_use(e.tyre_stock, compound):
+		return false
+	e.start_compound = compound
+	if net == Net.CLIENT:
+		_net_cmd({"cmd": "start_compound", "value": compound})
+	elif e.car.config == null or e.car.config.tyre_compound != compound:
+		e.car.change_tyres(compound)
+	return true
+
+
+## Pneu do próximo pit stop.
+func choose_pit_compound(e: RaceEntry, compound: int) -> bool:
+	if not TyreStock.can_use(e.tyre_stock, compound):
+		return false
+	_set_pit_compound(e, compound)
+	if net == Net.CLIENT:
+		_net_cmd({"cmd": "pit_compound", "value": compound})
+	return true
+
+
+func _set_pit_compound(e: RaceEntry, compound: int) -> void:
+	e.pit_compound = compound as CarConfig.TyreCompound
+	if e == player_entry or (player_entry == null and e.car == player):
+		pit_compound = e.pit_compound
+
+
+## O pneu de pit stop com que o piloto começa: o de chuva se chove; no seco, o duro (ou o melhor
+## que ele ainda tem no torneio).
+func _default_pit_compound(e: RaceEntry) -> int:
+	if rain:
+		return CarConfig.TyreCompound.WET
+	var wanted: int = CarConfig.TyreCompound.HARD if Weather.is_wet_tyre(e.pit_compound) else e.pit_compound
+	return TyreStock.pick(e.tyre_stock, wanted, false)
+
+
+## Pneus de todos os carros ao formar o grid (e antes da classificatória e do treino): jogo novo
+## para todos. Os jogadores começam com o composto do carro deles; na chuva, com o de chuva; sem
+## jogos daquele composto no torneio, com o melhor que resta. No grid cada um troca à vontade até
+## as luzes apagarem (choose_start_compound).
+func _grid_tyres() -> void:
+	for e in entries:
+		var compound: int = e.car.config.tyre_compound if e.car.config else CarConfig.TyreCompound.MEDIUM
+		if e.is_player:
+			if rain:
+				compound = CarConfig.TyreCompound.WET
+			elif Weather.is_wet_tyre(compound):
+				compound = CarConfig.TyreCompound.MEDIUM
+			compound = TyreStock.pick(e.tyre_stock, compound, rain)
+			e.start_compound = -1
+			_set_pit_compound(e, _default_pit_compound(e))
+		e.car.change_tyres(compound)
+
+
+## Chove: avisa cada jogador no grid (ou ao sair para o treino), antes de ele escolher o pneu.
+func _announce_rain() -> void:
+	if not rain:
+		return
+	for e in entries:
+		if e.is_player:
+			_notify(e, "CHUVA", "Pista molhada: o carro está com pneus de chuva", false)
+
+
+## As luzes apagaram: o jogo de pneus que está em cada carro passa a valer. No torneio, gasta um
+## jogo do estoque do piloto.
+func _start_sets() -> void:
+	for e in entries:
+		var compound: int = e.car.config.tyre_compound if e.car.config else CarConfig.TyreCompound.MEDIUM
+		e.compounds_used.clear()
+		e.compounds_used.append(compound)
+		e.start_compound = -1
+		if e.is_player:
+			_spend_set(e, compound)
+
+
+## Um jogo de pneus novo entrou no carro (largada ou pit stop): desconta do estoque do torneio e
+## avisa os clientes. Sem jogos de nenhum composto de seco, entra o jogo usado (já gasto).
+func _spend_set(e: RaceEntry, compound: int) -> void:
+	# (o pneu de chuva não tem limite: nada a descontar nem a avisar)
+	if not TyreStock.limited(e.tyre_stock) or not TyreStock.is_dry(compound):
+		return
+	var wear := TyreStock.spend(e.tyre_stock, compound)
+	if wear > 0.0:
+		var worn := e.car.tire_wear
+		worn.fill(wear)
+		e.car.tire_wear = worn
+		if e.car.tyres:
+			e.car.tyres.reset_temps()
+		_notify(e, "JOGO DE PNEUS USADO", "Seus pneus de seco acabaram: médios já com %d%% de desgaste" % roundi(wear * 100.0), false)
+	if not TyreStock.can_use(e.tyre_stock, e.pit_compound):
+		_set_pit_compound(e, TyreStock.pick(e.tyre_stock, e.pit_compound, rain))
+	net_event.emit({"event": "tyres", "idx": e.index, "stock": e.tyre_stock.duplicate()})
+
+
+## Servidor: os pneus que restam a cada jogador ({conta: estoque}), para o torneio guardar.
+func net_tyres() -> Dictionary:
+	var out := {}
+	for id: String in humans:
+		var e: RaceEntry = humans[id]
+		if TyreStock.limited(e.tyre_stock):
+			out[id] = e.tyre_stock.duplicate()
+	return out
 
 
 ## Rede (cliente): vota numa votação ("restart", "pause", "resume"), ou retira o voto.
@@ -1387,6 +1747,9 @@ func _build_net_grid() -> void:
 			entry.title = str(p.get("title", ""))
 			entry.behavior = int(p.get("behavior", Behavior.START))
 			entry.code = _code_of(entry.name)
+			# Torneio: os jogos de pneus que restam a esta conta
+			var stocks: Dictionary = net_setup.get("tyres", {}) if net_setup.get("tyres") is Dictionary else {}
+			entry.tyre_stock = TyreStock.clean(stocks.get(entry.net_id))
 			humans[entry.net_id] = entry
 			continue
 		var k := slot - players.size()
@@ -1437,6 +1800,7 @@ func _build_net_grid() -> void:
 		entry.car.reset_physics_interpolation()
 		entry.car.hold = not entry.is_player
 		_init_position(entry)
+	_grid_tyres()
 	print("Servidor: grid de %d carros montado em %d ms (linha ideal %d ms)" % [entries.size(),
 		(Time.get_ticks_usec() - t0) / 1000, (t_line - t0) / 1000])
 	net_grid_ready.emit()
@@ -1458,7 +1822,22 @@ func net_go() -> void:
 			entry.car.reset_physics_interpolation()
 			entry.car.hold = not entry.is_player
 			_init_position(entry)
+		_grid_tyres()
+	if bool(net_setup.get("formation", false)) and bool(net_setup.get("formation_restore", false)) and _formation_saved_ok():
+		# Corrida recomeçada por votação: sem repetir a volta, com os pneus que ela deixou
+		_restore_formation_tyres()
+	elif bool(net_setup.get("formation", false)):
+		net_event.emit({"event": "formation", "slots": roster.map(func(e: RaceEntry) -> int: return e.grid_slot)})
+		await _run_formation()
+		for entry in entries:
+			entry.car.global_transform = track.get_grid_transform(entry.grid_slot)
+			entry.car.linear_velocity = Vector3.ZERO
+			entry.car.angular_velocity = Vector3.ZERO
+			entry.car.reset_physics_interpolation()
+			entry.car.hold = not entry.is_player
+			_init_position(entry)
 	state_changed.emit(state)
+	_announce_rain()
 	net_event.emit({"event": "grid"})
 	# Tempo da apresentação dos clientes (todos largam juntos); os humanos ficam parados
 	for id in humans:
@@ -1664,6 +2043,10 @@ func _start_net_client() -> void:
 		car.global_transform = track.get_grid_transform(entry.grid_slot)
 		car.reset_physics_interpolation()
 		_init_position(entry)
+	if player_entry:
+		# Torneio: os jogos de pneus que restam (o servidor confere e avisa a cada mudança)
+		player_entry.tyre_stock = TyreStock.clean(settings.get("tyres"))
+		_set_pit_compound(player_entry, _default_pit_compound(player_entry))
 	if player_entry == null:
 		# Sem carro próprio (observador da sala): esconde o carro da cena
 		player.visible = false
@@ -1776,6 +2159,10 @@ func apply_net_state(d: Dictionary) -> void:
 	# Quem já terminou vê a corrida como encerrada (resultado) mesmo com outros ainda correndo
 	if player_entry and player_entry.finished and new_state == State.RACING:
 		new_state = State.FINISHED
+	# (a volta de aquecimento acabou: o pneu do carro previsto volta a se gastar)
+	if player_entry and player_entry.car and player_entry.car.formation and new_state != State.FORMATION:
+		player_entry.car.formation = false
+		_mark_grid_slot(false)
 	if new_state != state:
 		if new_state == State.RACING:
 			_crowd("start")
@@ -1795,14 +2182,35 @@ func apply_net_event(d: Dictionary) -> void:
 			quali_end = float(d.get("end", 0.0))
 			state = State.QUALIFYING
 			state_changed.emit(state)
+		"formation":
+			# Volta de aquecimento: as vagas de cada carro (a classificatória pode ter mudado o grid)
+			var slots: Array = d.get("slots", []) if d.get("slots") is Array else []
+			for i in mini(slots.size(), roster.size()):
+				roster[i].grid_slot = int(slots[i])
+			state = State.FORMATION
+			state_changed.emit(state)
+			if player_entry:
+				player_entry.car.formation = true
+				_mark_grid_slot(true)
+				_notify(player_entry, "VOLTA DE AQUECIMENTO", "Aqueça os pneus: limite de 80 km/h, sem ultrapassar, e pare na sua vaga", false)
 		"grid":
 			if IntroDirector.enabled(get_tree()) and player_entry:
 				_play_intro()
+			if player_entry and not line_guide_allowed:
+				_notify(player_entry, "SEM LINHA IDEAL", "O anfitrião desligou a guia de linha ideal nesta sala", false)
 			# Torneio: qual corrida é esta
 			var tour: Variant = (net_setup.get("settings", {}) as Dictionary).get("tour")
 			if tour is Dictionary and player_entry:
 				_notify(player_entry, "TORNEIO · CORRIDA %d DE %d" % [int(tour.get("round", 1)), int(tour.get("total", 1))],
 					RaceSettings.track_name(RaceSettings.track), false)
+		"tyres":
+			# Torneio: um jogo de pneus foi gasto (largada ou pit stop)
+			var ti := int(d.get("idx", -1))
+			if ti >= 0 and ti < roster.size():
+				var te := roster[ti]
+				te.tyre_stock = TyreStock.clean(d.get("stock"))
+				if te == player_entry and not TyreStock.can_use(te.tyre_stock, te.pit_compound):
+					_set_pit_compound(te, TyreStock.pick(te.tyre_stock, te.pit_compound, rain))
 		"lights":
 			var intro := get_node_or_null("Intro") as IntroDirector
 			if intro:
@@ -1977,6 +2385,117 @@ func _run_qualifying(q_laps: int, collisions: bool, time_limit := 0.0, strict :=
 	state = State.GRID
 	race_time = 0.0
 	leader_finished = false
+
+
+## Volta de aquecimento: a fila sai de antes do grid, anda devagar e para nas vagas (os pneus
+## esquentam e não se gastam). Volta com todos nas vagas e o estado no grid.
+func _run_formation() -> void:
+	formation = FORMATION_LAP.new()
+	formation.name = "FormationLap"
+	add_child(formation)
+	formation.call("setup", self)
+	# (um reinício no meio da volta não pode usar pneus de outra corrida)
+	RaceManager.formation_saved.erase(_formation_room())
+	_mark_grid_slot(true)
+	for e in entries:
+		if e.is_player or e.is_human:
+			_notify(e, "VOLTA DE AQUECIMENTO", "Aqueça os pneus: limite de 80 km/h, sem ultrapassar, e pare na sua vaga", false)
+	await formation.call("run")
+	formation.queue_free()
+	formation = null
+	_mark_grid_slot(false)
+	_save_formation_tyres()
+	state = State.GRID
+
+
+## Chave desta corrida para os pneus guardados: a sala (servidor) ou "local".
+func _formation_room() -> String:
+	return str(net_setup.get("formation_key", "sala")) if net == Net.SERVER else "local"
+
+
+## Chave de um carro nos pneus guardados: a conta do jogador (servidor), o jogador local ou a vaga
+## do bot no grid.
+func _formation_car(e: RaceEntry) -> String:
+	if net == Net.SERVER:
+		for id: String in humans:
+			if humans[id] == e:
+				return "conta:" + id
+	elif e.is_player:
+		return "local:%d" % maxi(local_entries.find(e), 0)
+	return "bot:%d" % e.grid_slot
+
+
+## Guarda os pneus de todos os carros (composto e temperatura) no fim da volta de aquecimento.
+func _save_formation_tyres() -> void:
+	var cars := {}
+	for e in entries:
+		cars[_formation_car(e)] = {"c": int(e.car.config.tyre_compound) if e.car.config else 1, "t": Array(e.car.tire_temp)}
+	# (o servidor guarda uma entrada por sala: sem deixar a lista crescer para sempre)
+	if RaceManager.formation_saved.size() > 64:
+		RaceManager.formation_saved.clear()
+	RaceManager.formation_saved[_formation_room()] = {"track": RaceSettings.track, "rain": rain, "cars": cars}
+
+
+## Há pneus guardados que servem para esta corrida (mesma pista, mesmo clima)?
+func _formation_saved_ok() -> bool:
+	var saved: Variant = RaceManager.formation_saved.get(_formation_room())
+	return saved is Dictionary and str(saved.get("track", "")) == RaceSettings.track and bool(saved.get("rain", false)) == rain
+
+
+## Reinício depois de uma volta de aquecimento: cada carro volta ao grid com o composto e a
+## temperatura que tinha no fim dela (composto que o piloto não tem mais fica como está).
+func _restore_formation_tyres() -> void:
+	var saved: Dictionary = RaceManager.formation_saved.get(_formation_room(), {})
+	var cars: Dictionary = saved.get("cars", {})
+	for e in entries:
+		var kept: Variant = cars.get(_formation_car(e))
+		if not kept is Dictionary or e.car.config == null:
+			continue
+		var compound := int(kept.get("c", e.car.config.tyre_compound))
+		if e.car.config.tyre_compound != compound:
+			if not TyreStock.can_use(e.tyre_stock, compound):
+				continue
+			e.car.change_tyres(compound)
+			if e.is_player or e.is_human:
+				e.start_compound = compound
+		var temps: Array = kept.get("t", [])
+		if temps.size() != 4:
+			continue
+		# (o modelo dos pneus zera a temperatura quando vê um composto novo: avisa antes)
+		var tyres := e.car.get_node_or_null("Tyres")
+		if tyres:
+			tyres.call("reset_temps")
+		e.car.tire_temp = PackedFloat32Array(temps)
+		if e.is_player or e.is_human:
+			_notify(e, "PNEUS AQUECIDOS", "A corrida recomeçou: os pneus estão como no fim da volta de aquecimento", false)
+
+
+## Volta de aquecimento: a vaga do jogador no grid fica marcada no chão (a mesma moldura que marca
+## o box dele nos boxes), para ele saber onde parar.
+func _mark_grid_slot(on: bool) -> void:
+	var marker := get_parent().get_node_or_null("PlayerSlotMarker") as MeshInstance3D
+	if not on:
+		if marker:
+			marker.queue_free()
+		return
+	if marker or _box_marker == null or player_entry == null or track == null or net == Net.SERVER:
+		return
+	marker = MeshInstance3D.new()
+	marker.name = "PlayerSlotMarker"
+	marker.mesh = _box_marker.mesh
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(marker)
+	var xf := track.get_grid_transform(player_entry.grid_slot)
+	marker.global_transform = Transform3D(xf.basis, xf.origin - xf.basis.y * 0.05)
+
+
+## Volta de aquecimento: metros que faltam para a vaga deste carro (no cliente, em linha reta).
+func formation_distance(e: RaceEntry) -> float:
+	if formation:
+		return float(formation.call("distance_left", e))
+	if e == null or e.car == null or track == null:
+		return 0.0
+	return e.car.global_position.distance_to(track.get_grid_transform(e.grid_slot).origin)
 
 
 ## Segundos que faltam da classificatória (-1 = sem limite ou fora dela).

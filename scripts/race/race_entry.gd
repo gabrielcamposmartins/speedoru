@@ -23,6 +23,12 @@ var index := 0
 var net_interval := ""
 ## Composto escolhido para o próximo pit stop (humanos).
 var pit_compound := CarConfig.TyreCompound.HARD
+## Composto escolhido no grid para a largada (-1 = o que já está no carro). No cliente em rede é o
+## que o seletor mostra enquanto a resposta do servidor (o composto do carro) não chega.
+var start_compound := -1
+## Torneio: jogos de pneus que restam a este piloto ([macios, médios, duros]); vazio = sem limite
+## (scripts/net/tyre_stock.gd).
+var tyre_stock: Array = []
 ## Pit stop: quando o carro parou na vaga (tempo de corrida) e quanto durou o último.
 var pit_stop_start := 0.0
 var last_pit_time := 0.0
