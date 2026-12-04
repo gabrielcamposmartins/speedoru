@@ -1,8 +1,10 @@
 extends SceneTree
 ## Câmera de perseguição com vida (sem janela):
 ##   godot --headless --path . -s res://tests/chase_camera_test.gd
-## Acelerando a câmera se afasta, freando se aproxima; numa curva para a esquerda ela desliza
-## para fora (direita) e olha para dentro; numa batida treme.
+## Acelerando a câmera se afasta, freando se aproxima (sobe um pouco e olha para baixo); em
+## velocidade ela baixa e recua; o boost dá um tranco para trás; numa lombada ela segue a altura
+## do carro com atraso; numa curva para a esquerda desliza para fora (direita) e olha para
+## dentro; numa batida treme.
 
 var failures := 0
 var car: F1Car
@@ -58,15 +60,42 @@ func _run() -> void:
 	_setup()
 	await _frames(60)
 	var rest := cam._chase_pull
+	var rest_height := cam.global_position.y - car.global_position.y
 	car.throttle_input = 1.0
 	await _frames(70)
 	_check(cam._chase_pull > rest + 0.15, "acelerando a câmera se afasta (+%.2f m)" % cam._chase_pull)
 	while car.speed_kmh < 200.0:
 		await physics_frame
+	var fast_height := cam.global_position.y - car.global_position.y
+	_check(fast_height < rest_height - 0.04 and cam._speed_frame > 0.2,
+		"em velocidade a câmera baixa e recua (%.2f m mais baixa a 200 km/h)" % (rest_height - fast_height))
+	# Boost: tranco para trás (a câmera fica e depois alcança)
+	car.battery = 1.0
+	var before_boost := cam._chase_pull
+	car.boost_input = true
+	var kicked := before_boost
+	for i in 40:
+		await physics_frame
+		kicked = maxf(kicked, cam._chase_pull)
+	_check(car.boost_active and kicked > before_boost + 0.08, "o boost dá um tranco para trás (+%.2f m)" % (kicked - before_boost))
+	car.boost_input = false
+	# Lombada: o carro sobe de uma vez e a câmera segue a altura com atraso
+	var p0 := car.global_position
+	car.global_position = p0 + Vector3(0, 0.3, 0)
+	await physics_frame
+	await physics_frame
+	_check(cam._follow_y < car.global_position.y - 0.08, "numa lombada a câmera segue a altura do carro com atraso (%.2f m atrás)" % (car.global_position.y - cam._follow_y))
+	await _frames(40)
+	_check(absf(cam._follow_y - car.global_position.y) < 0.05, "e alcança em seguida")
+	var level_look := (-cam.global_basis.z).y
 	car.throttle_input = 0.0
 	car.brake_input = 1.0
 	await _frames(45)
 	_check(cam._chase_pull < -0.4, "freando a câmera se aproxima (%.2f m, %.1f G)" % [cam._chase_pull, cam._head_g.z])
+	_check(cam._pitch < -1.0 and (-cam.global_basis.z).y < level_look - 0.01, "e mergulha: olha mais para baixo (%.1f G)" % cam._pitch)
+	# (com o boost o carro chegou mais rápido à freada: segue freando até a velocidade do próximo passo)
+	while car.speed_kmh > 115.0:
+		await physics_frame
 	car.brake_input = 0.0
 	car.throttle_input = 0.5
 	while car.speed_kmh > 130.0:

@@ -80,7 +80,7 @@ func _run() -> void:
 	var shapes := CarPartCatalog.variants("helmet_shape")
 	var helmets := CarPartCatalog.variants("helmet_skin")
 	var suits := CarPartCatalog.variants("suit_skin")
-	var poses := ["idle", "winner", "wave", "hips"]
+	var poses := ["idle", "winner", "wave", "hips", "yes"]
 	for v: String in helmets:
 		_check(v == "standard" or LOOK.design_texture("helmet", v) != null, "máscara do capacete %s" % v)
 	for v: String in suits:

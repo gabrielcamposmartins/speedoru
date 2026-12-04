@@ -19,6 +19,11 @@ extends VBoxContainer
 const TABS := [["rooms", "SALAS"], ["friends", "AMIGOS"], ["party", "GRUPO"], ["missions", "MISSÕES"], ["ranking", "RANKING"],
 	["profile", "PERFIL"], ["server", "SERVIDOR"]]
 const DIFFICULTIES := ["Fácil", "Médio", "Difícil", "Mista"]
+const PAD := preload("res://scripts/ui/pad_hints.gd")
+const PLAYER_CARD := preload("res://scripts/ui/player_card.gd")
+const CardArt := preload("res://scripts/ui/card_art.gd")
+const Behavior := preload("res://scripts/net/behavior.gd")
+const Tournament := preload("res://scripts/net/tournament.gd")
 
 static var tab := "rooms"
 
@@ -28,9 +33,13 @@ var _header: VBoxContainer
 var _tabs: HBoxContainer
 var _content: VBoxContainer
 var _scroll: ScrollContainer
+## Rodapé fixo (fora da rolagem): as ações da sala (pronto, assistir, largar, sair).
+var _footer: HBoxContainer
 var _missions_asked := false
 var _friends := {}
 var _rank_tab := "geral"
+## Pista mostrada na aba "Volta mais rápida" do ranking.
+var _rank_track := "monza"
 var _ranking := {}
 var _profile_view := {}
 var _confirm_remove := ""
@@ -39,6 +48,8 @@ var _rebuild_queued := false
 var _room_id := ""
 ## Carrossel de pistas da sala (o novo, ao refazer a tela, continua o giro deste).
 var _carousel: TrackCarousel
+## Torneio: a pista que o carrossel mostra agora (a que o botão ADICIONAR põe na lista).
+var _tour_pick := ""
 var _host_box: VBoxContainer
 var _host_log: Label
 var _host_uptime: Label
@@ -65,6 +76,10 @@ func setup(p_ui: MenuUI) -> void:
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 8)
 	_scroll.add_child(_content)
+	_footer = HBoxContainer.new()
+	_footer.add_theme_constant_override("separation", 10)
+	_footer.visible = false
+	add_child(_footer)
 	if net:
 		_room_id = str((net.room as Dictionary).get("id", ""))
 		net.message.connect(_on_message)
@@ -145,9 +160,31 @@ func _rebuild() -> void:
 		c.queue_free()
 	for c in _content.get_children():
 		c.queue_free()
+	for c in _footer.get_children():
+		c.queue_free()
+	_footer.visible = false
+	# A sala ocupa a tela quase toda (cards dos pilotos ao lado dos ajustes); as outras abas, o
+	# painel normal. As dicas do controle e o que os botões fazem recomeçam a cada montagem.
+	var in_room: bool = net != null and net.online and tab == "rooms" and not (net.room as Dictionary).is_empty()
+	ui.set_wide(in_room)
+	ui.pad_actions = {}
+	ui.set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"]])
 	if net == null or not net.online:
 		_build_offline()
 		return
+	ui.set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Abas"]])
+	# Controle: L1/R1 trocam de aba (o desenho dos botões fica nas pontas da barra)
+	var lb := PAD.chip(JOY_BUTTON_LEFT_SHOULDER, 24.0)
+	lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tabs.add_child(lb)
+	var ids := TABS.map(func(t: Array) -> String: return t[0])
+	for step: int in [-1, 1]:
+		ui.pad_actions[JOY_BUTTON_LEFT_SHOULDER if step < 0 else JOY_BUTTON_RIGHT_SHOULDER] = func() -> void:
+			tab = ids[posmod(ids.find(tab) + step, ids.size())]
+			_profile_view = {}
+			_missions_asked = false
+			_rebuild()
+			ui._focus_screen.call_deferred()
 	for t in TABS:
 		var b := Button.new()
 		b.text = t[1]
@@ -169,6 +206,9 @@ func _rebuild() -> void:
 			_missions_asked = false
 			_rebuild())
 		_tabs.add_child(b)
+	var rb := PAD.chip(JOY_BUTTON_RIGHT_SHOULDER, 24.0)
+	rb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tabs.add_child(rb)
 	var back := Button.new()
 	back.text = "Voltar (Esc)"
 	back.custom_minimum_size = Vector2(0, 36)
@@ -752,8 +792,10 @@ func _build_lobby() -> void:
 		var racing: bool = room.get("state", "lobby") == "racing"
 		var members: Array = room["members"]
 		var racers := members.filter(func(m: Dictionary) -> bool: return not m.get("spectator", false)).size()
-		var info := _label("%s%s  ·  %d/%d  ·  %d voltas  ·  %s%s" % ["🔒 " if room["locked"] else "", room["name"],
-			racers, int(st["max"]), int(st["laps"]),
+		var tracks: Array = st.get("tournament", []) if st.get("tournament") is Array else []
+		var what := ("torneio de %d pistas" % tracks.size()) if not tracks.is_empty() else RaceSettings.track_name(str(st.get("track", "monza")))
+		var info := _label("%s%s  ·  %d/%d  ·  %s  ·  %d voltas  ·  %s%s" % ["🔒 " if room["locked"] else "", room["name"],
+			racers, int(st["max"]), what, int(st["laps"]),
 			("bots " + DIFFICULTIES[int(st["difficulty"])].to_lower()) if st["bots"] else "sem bots",
 			"  ·  EM CORRIDA" if racing else ""])
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -779,55 +821,112 @@ func _build_room() -> void:
 	var host: bool = room.get("host", "") == me
 	var st: Dictionary = room.get("settings", {})
 	var lobby: bool = room.get("state", "lobby") == "lobby"
-	var card := _card()
-	var top := _row(card)
+	var custom: bool = room.get("kind", "") == "custom"
+	# Ajustes: anfitrião muda (menos na fila); os outros só veem
+	var editable: bool = host and lobby and room.get("kind", "") != "queue"
+	var tour: Array = (st.get("tournament", []) as Array).duplicate() if st.get("tournament") is Array else []
+	var running: Dictionary = room.get("tour", {}) if room.get("tour") is Dictionary else {}
+	# Cabeçalho da sala
+	var head := _card()
+	var top := _row(head)
 	var kind_name: String = {"custom": "CUSTOM", "queue": "FILA", "bots": "CONTRA BOTS"}.get(room.get("kind", "custom"), "SALA")
 	var tag := Retro.tag_label(kind_name, 11)
 	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(tag)
+	if not tour.is_empty():
+		var ttag := Retro.tag_label("TORNEIO · %d PISTAS" % tour.size(), 11)
+		ttag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(ttag)
 	var title := _label(("🔒 " if room.get("locked", false) else "") + str(room.get("name", "")), "", 20)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-	top.add_child(_label("Em corrida" if not lobby else "Aguardando", "RetroMuted"))
-	# Ajustes: anfitrião muda (menos na fila); os outros só veem
-	var editable: bool = host and lobby and room.get("kind", "") != "queue"
+	var state_text := "Aguardando"
+	if not running.is_empty():
+		state_text = "Torneio em andamento · corrida %d de %d" % [mini(int(running.get("round", 0)) + 1, int(running.get("total", 1))), int(running.get("total", 1))]
+	elif not lobby:
+		state_text = "Em corrida"
+	top.add_child(_label(state_text, "RetroMuted"))
+	# Duas colunas: a corrida (pista, torneio, ajustes) | os pilotos (cards) e as ações
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 18)
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_child(cols)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.1
+	left.add_theme_constant_override("separation", 8)
+	cols.add_child(left)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
+	cols.add_child(right)
+	_build_room_race(left, room, st, tour, editable, custom)
+	_build_room_players(right, room, st, me, host, lobby, custom, tour)
+	if _friends.is_empty():
+		net.send_to_server("friends")
+
+
+## Coluna da corrida: modo (corrida única ou torneio), pista(s) e ajustes.
+func _build_room_race(box: VBoxContainer, room: Dictionary, st: Dictionary, tour: Array, editable: bool, custom: bool) -> void:
+	var track_id := str(st.get("track", "monza"))
+	# Modo: corrida única ou torneio (só sala Custom)
+	if custom:
+		var mode := _row(box, 6)
+		mode.add_child(_label("MODO", "RetroKicker"))
+		if editable:
+			var single := _button("CORRIDA ÚNICA", func() -> void: _ask("room_settings", {"tournament": []}), tour.is_empty(), 150)
+			var many := _button("TORNEIO", func() -> void:
+				if tour.is_empty():
+					# Começa com a pista da sala e a seguinte da lista (o mínimo são duas)
+					var next: String = RaceSettings.TRACKS[(RaceSettings.track_index(track_id) + 1) % RaceSettings.TRACKS.size()]["id"]
+					_ask("room_settings", {"tournament": [track_id, next]}), not tour.is_empty(), 150)
+			single.add_theme_font_size_override("font_size", 12)
+			many.add_theme_font_size_override("font_size", 12)
+			mode.add_child(single)
+			mode.add_child(many)
+		else:
+			mode.add_child(_label("Torneio" if not tour.is_empty() else "Corrida única"))
+		if not tour.is_empty():
+			box.add_child(_label("As pistas são corridas em sequência com os mesmos pilotos; entre uma e outra, o placar de pontos.", "RetroMuted", 12))
 	# Pista: carrossel (só o anfitrião gira). A sala se refaz a cada mudança: o novo continua o giro
-	# de onde o anterior estava.
+	# de onde o anterior estava. No torneio, o carrossel escolhe a pista que entra na lista.
+	var touring := not tour.is_empty()
+	var pick := _tour_pick if touring and RaceSettings.valid_track(_tour_pick) == _tour_pick and _tour_pick != "" else track_id
 	var carousel := TrackCarousel.new()
 	carousel.name = "TrackCarousel"
 	carousel.editable = editable
-	carousel.selected = RaceSettings.track_index(str(st.get("track", "monza")))
-	carousel.category = RaceSettings.category_of(str(st.get("track", "monza")))
+	carousel.selected = RaceSettings.track_index(pick)
+	carousel.category = RaceSettings.category_of(pick)
 	carousel.start_pos = _carousel.pos if is_instance_valid(_carousel) and _carousel.category == carousel.category else -1.0
-	carousel.custom_minimum_size = Vector2(0, 190)
-	carousel.track_changed.connect(func(i: int) -> void: _ask("room_settings", {"track": RaceSettings.TRACKS[i]["id"]}))
+	carousel.custom_minimum_size = Vector2(0, 150)
+	if touring:
+		carousel.track_changed.connect(func(i: int) -> void: _tour_pick = RaceSettings.TRACKS[i]["id"])
+	else:
+		carousel.track_changed.connect(func(i: int) -> void: _ask("room_settings", {"track": RaceSettings.TRACKS[i]["id"]}))
 	# Abas Reais/Fantasia (só o anfitrião troca; a categoria segue a pista da sala)
 	if editable:
-		card.add_child(TrackCarousel.category_tabs(carousel))
-	card.add_child(carousel)
+		box.add_child(TrackCarousel.category_tabs(carousel))
+	box.add_child(carousel)
 	_carousel = carousel
+	if editable:
+		# Controle: L2/R2 giram as pistas (L1/R1 são as abas do multiplayer)
+		ui._pad_carousel(carousel, PAD.LT, PAD.RT)
+	if touring:
+		_build_tour_list(box, tour, editable)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 6)
-	card.add_child(grid)
+	box.add_child(grid)
 	_setting(grid, "Voltas", NetProtocol.ROOM_LAPS.map(func(x: int) -> String: return str(x)), NetProtocol.ROOM_LAPS.find(int(st.get("laps", 5))), editable,
 		func(i: int) -> void: _ask("room_settings", {"laps": NetProtocol.ROOM_LAPS[i]}))
-	_setting(grid, "Bots", ["Com bots", "Sem bots"], 0 if st.get("bots", true) else 1, editable and room.get("kind", "") == "custom",
+	_setting(grid, "Bots", ["Com bots", "Sem bots"], 0 if st.get("bots", true) else 1, editable and custom,
 		func(i: int) -> void: _ask("room_settings", {"bots": i == 0}))
 	_setting(grid, "Corredores", NetProtocol.ROOM_CARS.map(func(x: int) -> String: return "%d no grid" % x),
-		maxi(NetProtocol.ROOM_CARS.find(int(st.get("cars", NetProtocol.MAX_ROOM_PLAYERS))), 0), editable and room.get("kind", "") == "custom",
+		maxi(NetProtocol.ROOM_CARS.find(int(st.get("cars", NetProtocol.MAX_ROOM_PLAYERS))), 0), editable and custom,
 		func(i: int) -> void: _ask("room_settings", {"cars": NetProtocol.ROOM_CARS[i]}))
 	_setting(grid, "Dificuldade", DIFFICULTIES, int(st.get("difficulty", 1)), editable,
 		func(i: int) -> void: _ask("room_settings", {"difficulty": i}))
-	_setting(grid, "Classificatória", RaceSettings.QUALI_LAP_NAMES, int(st.get("quali_laps", 0)), editable,
-		func(i: int) -> void: _ask("room_settings", {"quali_laps": i}))
-	_setting(grid, "Tempo da classif.", RaceSettings.QUALI_TIME_NAMES, int(st.get("quali_time", 0)), editable,
-		func(i: int) -> void: _ask("room_settings", {"quali_time": i}))
-	_check(grid, "Colisão na classif.", bool(st.get("quali_collisions", true)), editable,
-		func(on: bool) -> void: _ask("room_settings", {"quali_collisions": on}))
-	_check(grid, "Infração anula volta", bool(st.get("quali_strict", true)), editable,
-		func(on: bool) -> void: _ask("room_settings", {"quali_strict": on}))
 	_setting(grid, "DRS", ["Livre", "Até 1 s do carro da frente"], int(st.get("drs", 0)), editable,
 		func(i: int) -> void: _ask("room_settings", {"drs": i}))
 	_check(grid, "Colisões no box", bool(st.get("pit_collisions", true)), editable,
@@ -836,53 +935,113 @@ func _build_room() -> void:
 		func(i: int) -> void: _ask("room_settings", {"time_of_day": i}))
 	_setting(grid, "Ambiente", Array(DaylightPresets.BIOME_NAMES), int(st.get("biome", 0)), editable,
 		func(i: int) -> void: _ask("room_settings", {"biome": i}))
-	if editable and room.get("kind", "") == "custom":
-		var pw := LineEdit.new()
-		pw.placeholder_text = "nova senha (vazio = aberta)"
-		pw.secret = true
-		pw.max_length = 24
-		pw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(_label("SENHA", "RetroKicker"))
-		grid.add_child(pw)
-		grid.add_child(_button("Salvar senha", func() -> void: _ask("room_settings", {"password": pw.text})))
-	# Pilotos
+	box.add_child(_label("Largada: sem classificatória, os pilotos largam pela faixa de comportamento (as melhores na frente; sorteio dentro da faixa). Com classificatória, comportamento baixo perde posições no grid.",
+		"RetroMuted", 12))
+
+
+## Torneio: as pistas na ordem (o anfitrião tira com ✕ e põe a do carrossel com ADICIONAR).
+func _build_tour_list(box: VBoxContainer, tour: Array, editable: bool) -> void:
+	var head := _row(box, 8)
+	head.add_child(_label("PISTAS DO TORNEIO (%d/%d)" % [tour.size(), Tournament.MAX_TRACKS], "RetroKicker"))
+	_spacer(head)
+	if editable:
+		var add := _button("+ ADICIONAR A PISTA DO CARROSSEL", func() -> void:
+			var id: String = RaceSettings.TRACKS[_carousel.selected]["id"] if is_instance_valid(_carousel) else ""
+			if id != "":
+				_ask("room_settings", {"tournament": tour + [id]}), true)
+		add.add_theme_font_size_override("font_size", 12)
+		add.disabled = tour.size() >= Tournament.MAX_TRACKS
+		head.add_child(add)
+		# Controle: Triângulo/Y adiciona
+		ui._pad_primary(add, JOY_BUTTON_Y)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	box.add_child(flow)
+	for k in tour.size():
+		var chip := TrackChip.new()
+		chip.index = k + 1
+		chip.track = str(tour[k])
+		chip.removable = editable and tour.size() > Tournament.MIN_TRACKS
+		chip.disabled = not chip.removable
+		chip.tooltip_text = "Tirar do torneio" if chip.removable else ("O torneio precisa de pelo menos %d pistas" % Tournament.MIN_TRACKS if editable else "")
+		chip.pressed.connect(func() -> void:
+			var list := tour.duplicate()
+			list.remove_at(k)
+			_ask("room_settings", {"tournament": list}))
+		flow.add_child(chip)
+	box.add_child(_label("Pontos por corrida: %s · +%d pela volta mais rápida. Os bots também pontuam." % [
+		" ".join(Tournament.POINTS.map(func(p: int) -> String: return str(p))), Tournament.FASTEST_BONUS], "RetroMuted", 12))
+
+
+## Coluna dos pilotos: os cards de quem está na sala, convite e as ações.
+func _build_room_players(box: VBoxContainer, room: Dictionary, st: Dictionary, me: String, host: bool, lobby: bool, custom: bool, tour: Array) -> void:
 	var friend_ids := (_friends.get("friends", []) as Array).map(func(f: Dictionary) -> String: return f["id"])
 	var outgoing := (_friends.get("outgoing", []) as Array).map(func(f: Dictionary) -> String: return f["id"])
 	var all_members: Array = room.get("members", [])
 	var watchers := all_members.filter(func(m: Dictionary) -> bool: return m.get("spectator", false))
-	_section("PILOTOS (%d/%d)%s" % [all_members.size() - watchers.size(), int(st.get("max", NetProtocol.MAX_ROOM_PLAYERS)),
-		("  ·  %d OBSERVADOR%s" % [watchers.size(), "ES" if watchers.size() > 1 else ""]) if not watchers.is_empty() else ""])
+	box.add_child(_label("PILOTOS (%d/%d)%s" % [all_members.size() - watchers.size(), int(st.get("max", NetProtocol.MAX_ROOM_PLAYERS)),
+		("  ·  %d OBSERVADOR%s" % [watchers.size(), "ES" if watchers.size() > 1 else ""]) if not watchers.is_empty() else ""], "RetroKicker"))
+	var grid := GridContainer.new()
+	grid.name = "PlayerCards"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(grid)
 	for m: Dictionary in all_members:
-		var row := _row(_content)
-		var watcher: bool = m.get("spectator", false)
-		var ready := _label("◉" if watcher else ("✔" if m["ready"] else "…"), "", 16,
-			Retro.c("accent_2") if watcher else (Retro.c("good") if m["ready"] else Retro.c("muted")))
-		ready.custom_minimum_size = Vector2(22, 0)
-		ready.tooltip_text = "Observador: só assiste" if watcher else ""
-		ready.mouse_filter = Control.MOUSE_FILTER_PASS
-		row.add_child(ready)
-		row.add_child(_level_badge(int(m["level"])))
-		var n := _label(("★ " if m["host"] else "") + str(m["name"]) + ("  (você)" if m["id"] == me else "") + ("  · observador" if watcher else ""), "", 16)
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(n)
-		if str(m.get("title", "")) != "":
-			row.add_child(_title_label(str(m["title"]), 12))
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 4)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(cell)
+		var card := PLAYER_CARD.new()
+		var d := m.duplicate()
+		d["me"] = m["id"] == me
+		card.data = d
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.tooltip_text = "Comportamento %d (%s): decide a posição de largada." % [int(m.get("behavior", Behavior.START)),
+			Behavior.band_name(int(m.get("behavior", Behavior.START)))]
+		cell.add_child(card)
 		# Pedir amizade na mesa
 		if m["id"] != me and not m["id"] in friend_ids:
 			if m["id"] in outgoing:
-				row.add_child(_label("pedido enviado", "RetroMuted", 12))
+				var sent := _label("✉", "RetroMuted", 16)
+				sent.tooltip_text = "Pedido de amizade enviado"
+				sent.mouse_filter = Control.MOUSE_FILTER_PASS
+				cell.add_child(sent)
 			else:
-				row.add_child(_button("+ amigo", func() -> void:
+				var fb := _button("+", func() -> void:
 					var r := await _ask("friend_add_player", {"id": m["id"]})
 					if r.get("ok", false):
 						ui.toast("Vocês agora são amigos!" if r.get("friends_now", false) else "Pedido de amizade enviado")
-						net.send_to_server("friends")))
+						net.send_to_server("friends"))
+				fb.tooltip_text = "Pedir amizade"
+				fb.custom_minimum_size = Vector2(34, 34)
+				fb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				cell.add_child(fb)
+		else:
+			# (o mesmo espaço do botão, para os cards ficarem todos da mesma largura)
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(34, 0)
+			cell.add_child(gap)
+	# Lugares vagos do grid (para a sala não parecer vazia e mostrar quantos cabem)
+	var free := int(st.get("max", NetProtocol.MAX_ROOM_PLAYERS)) - (all_members.size() - watchers.size())
+	for k in mini(free, maxi(4 - all_members.size(), 0) + (all_members.size() % 2)):
+		var slot := PanelContainer.new()
+		slot.add_theme_stylebox_override("panel", Retro.panel_style(6.0, 0.25))
+		slot.custom_minimum_size = Vector2(0, 92)
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var l := _label("lugar vago", "RetroMuted", 12)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		slot.add_child(l)
+		grid.add_child(slot)
 	# Convidar amigo online (Custom)
-	if room.get("kind", "") == "custom" and lobby:
+	if custom and lobby:
 		var online_friends := (_friends.get("friends", []) as Array).filter(func(f: Dictionary) -> bool:
 			return f["online"] and not f["in_race"] and not (room.get("members", []) as Array).any(func(m: Dictionary) -> bool: return m["id"] == f["id"]))
 		if not online_friends.is_empty():
-			var inv := _row(_content)
+			var inv := _row(box)
 			inv.add_child(_label("CONVIDAR", "RetroKicker"))
 			var o := OptionButton.new()
 			o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -893,30 +1052,111 @@ func _build_room() -> void:
 				var r := await _ask("room_invite", {"id": online_friends[o.selected]["id"]})
 				if r.get("ok", false):
 					ui.toast("Convite enviado")))
-	var actions := _row(_content, 12)
+	# Classificatória e senha (ao lado dos pilotos: a coluna da corrida fica com a pista e a prova)
+	var editable: bool = host and lobby and room.get("kind", "") != "queue"
+	box.add_child(_label("CLASSIFICATÓRIA", "RetroKicker"))
+	var qgrid := GridContainer.new()
+	qgrid.columns = 4
+	qgrid.add_theme_constant_override("h_separation", 12)
+	qgrid.add_theme_constant_override("v_separation", 6)
+	box.add_child(qgrid)
+	_setting(qgrid, "Voltas", RaceSettings.QUALI_LAP_NAMES, int(st.get("quali_laps", 0)), editable,
+		func(i: int) -> void: _ask("room_settings", {"quali_laps": i}))
+	_setting(qgrid, "Tempo", RaceSettings.QUALI_TIME_NAMES, int(st.get("quali_time", 0)), editable,
+		func(i: int) -> void: _ask("room_settings", {"quali_time": i}))
+	_check(qgrid, "Colisão entre carros", bool(st.get("quali_collisions", true)), editable,
+		func(on: bool) -> void: _ask("room_settings", {"quali_collisions": on}))
+	_check(qgrid, "Infração anula volta", bool(st.get("quali_strict", true)), editable,
+		func(on: bool) -> void: _ask("room_settings", {"quali_strict": on}))
+	if editable and custom:
+		var prow := _row(box)
+		prow.add_child(_label("SENHA", "RetroKicker"))
+		var pw := LineEdit.new()
+		pw.placeholder_text = "nova senha (vazio = aberta)"
+		pw.secret = true
+		pw.max_length = 24
+		pw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prow.add_child(pw)
+		prow.add_child(_button("Salvar senha", func() -> void: _ask("room_settings", {"password": pw.text})))
+	# Ações: no rodapé do painel, sempre à vista
+	var actions := _footer
+	_footer.visible = true
 	var my_ready := false
 	var watching := false
 	for m: Dictionary in room.get("members", []):
 		if m["id"] == me:
 			my_ready = m["ready"]
 			watching = m.get("spectator", false)
+	var hints := [[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Abas"]]
 	if lobby:
+		var starter: bool = host and room.get("kind", "") != "queue"
 		if not watching:
-			var rb := _button("✔ PRONTO" if my_ready else "MARCAR PRONTO", func() -> void: _ask("room_ready", {"ready": not my_ready}), not my_ready, 180)
+			var rb := _button("✔ PRONTO" if my_ready else "MARCAR PRONTO", func() -> void: _ask("room_ready", {"ready": not my_ready}), not my_ready and not starter, 190)
 			actions.add_child(rb)
+			# Controle: quem não larga a sala marca pronto com Start; o anfitrião, com Triângulo/Y
+			if not starter:
+				ui._pad_primary(rb)
+				hints.append([JOY_BUTTON_START, "Pronto"])
+			elif not ui.pad_actions.has(JOY_BUTTON_Y):
+				ui._pad_primary(rb, JOY_BUTTON_Y)
 		if room.get("kind", "") != "queue":
 			# Observador: assiste a corrida (câmeras de TV), sem carro e sem ocupar lugar no grid
-			var wb := _button("CORRER" if watching else "SÓ ASSISTIR", func() -> void: _ask("room_spectate", {"on": not watching}), false, 150)
+			var wb := _button("CORRER" if watching else "SÓ ASSISTIR", func() -> void: _ask("room_spectate", {"on": not watching}), false, 140)
 			wb.tooltip_text = "Voltar a correr na próxima largada" if watching else "Entrar na corrida só como observador (sem carro)"
 			actions.add_child(wb)
-		if host and room.get("kind", "") != "queue":
-			actions.add_child(_button("LARGAR", func() -> void: _ask("room_start"), true, 160))
+		if starter:
+			var go := _button("LARGAR O TORNEIO" if not tour.is_empty() else "LARGAR", func() -> void: _ask("room_start"), true, 220 if not tour.is_empty() else 190)
+			go.name = "StartButton"
+			actions.add_child(go)
+			ui._pad_primary(go)
+			hints.append([JOY_BUTTON_START, "Largar"])
+			hints.append([[PAD.LT, PAD.RT], "Pista"])
 	else:
 		actions.add_child(_label("A corrida desta sala está acontecendo.", "RetroMuted"))
 	_spacer(actions)
 	actions.add_child(_button("Sair da sala", func() -> void: _ask("room_leave")))
-	if _friends.is_empty():
-		net.send_to_server("friends")
+	ui.set_hints(hints)
+
+
+## Pista do torneio na lista: número, traçado e nome; o anfitrião tira com um clique.
+class TrackChip extends Button:
+	var index := 1
+	var track := "monza"
+	var removable := false
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(196, 44)
+		focus_mode = Control.FOCUS_ALL if removable else Control.FOCUS_NONE
+		flat = true
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, Color(Retro.c("surface_2"), 0.6))
+		draw_rect(r, Retro.c("accent") if is_hovered() and removable else Retro.line(2), false, 1.0)
+		if has_focus():
+			draw_rect(r.grow(2.0), Retro.c("accent_2"), false, 2.0)
+		var f := Retro.display(800)
+		draw_string(f, Vector2(8, 28), str(index), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Retro.c("accent_2"))
+		# Traçado da pista
+		var pts := TrackCarousel.outline(track)
+		if pts.size() > 2:
+			var box := Rect2(26, 6, 34, size.y - 12)
+			var lo := pts[0]
+			var hi := pts[0]
+			for p in pts:
+				lo = lo.min(p)
+				hi = hi.max(p)
+			var span := hi - lo
+			var s := minf(box.size.x / maxf(span.x, 0.001), box.size.y / maxf(span.y, 0.001))
+			var line := PackedVector2Array()
+			for p in pts:
+				line.append(box.get_center() + (p - (lo + hi) * 0.5) * s)
+			line.append(line[0])
+			draw_polyline(line, Retro.c("text"), 1.5, true)
+		draw_string(Retro.body(600), Vector2(68, 27), RaceSettings.track_name(track), HORIZONTAL_ALIGNMENT_LEFT,
+			size.x - 68 - (22 if removable else 6), 13, Retro.c("text"))
+		if removable:
+			draw_string(f, Vector2(size.x - 18, 27), "✕", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Retro.c("bad") if is_hovered() else Retro.c("muted"))
 
 
 ## Ajuste liga/desliga da sala: caixa de marcar para o anfitrião, texto para os outros.
@@ -1103,9 +1343,24 @@ func _build_ranking() -> void:
 		if t[0] == _rank_tab:
 			b.theme_type_variation = "PrimaryButton"
 		sub.add_child(b)
-	var hint := {"geral": "Cada aba vale até 1.000 pontos: a fração do líder da aba.", "wins": "Vitórias em qualquer corrida.",
-		"earned": "Créditos ganhos desde sempre.", "best_lap": "Recorde em Monza (menor é melhor)."}
+	var hint := {"geral": "Cada aba vale até 1.000 pontos: a fração do líder da aba (na volta mais rápida vale Monza).",
+		"wins": "Vitórias em qualquer corrida.", "earned": "Créditos ganhos desde sempre.",
+		"best_lap": "Recorde de cada jogador na pista escolhida (menor é melhor)."}
 	_content.add_child(_label(hint.get(_rank_tab, ""), "RetroMuted", 12))
+	if _rank_tab == "best_lap":
+		# Uma lista por pista
+		var pick := _row(_content, 8)
+		pick.add_child(_label("PISTA", "RetroKicker"))
+		var tracks := OptionButton.new()
+		tracks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for t: Dictionary in RaceSettings.TRACKS:
+			tracks.add_item(str(t["name"]))
+			if t["id"] == _rank_track:
+				tracks.selected = tracks.item_count - 1
+		tracks.item_selected.connect(func(i: int) -> void:
+			_rank_track = str(RaceSettings.TRACKS[i]["id"])
+			_queue_rebuild())
+		pick.add_child(tracks)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 3)
 	_content.add_child(list)
@@ -1116,7 +1371,7 @@ func _build_ranking() -> void:
 		_ranking = r
 		# O servidor guarda por 15 s; pede de novo da próxima vez que abrir a aba
 		get_tree().create_timer(NetProtocol.RANKING_CACHE_S).timeout.connect(func() -> void: _ranking = {})
-	var view: Dictionary = _ranking.get("tabs", {}).get(_rank_tab, {})
+	var view: Dictionary = _ranking.get("tabs", {}).get(Ranking.lap_tab(_rank_track) if _rank_tab == "best_lap" else _rank_tab, {})
 	var rows: Array = view.get("rows", [])
 	var me: String = net.account.get("id", "")
 	if rows.is_empty():
@@ -1182,6 +1437,21 @@ func _build_profile() -> void:
 		_content.add_child(_button("← Meu perfil", func() -> void:
 			_profile_view = {}
 			_rebuild()))
+	# Card do jogador (o cartão que aparece nas salas): ícone e banner ganhos nas roletas
+	var eq: Dictionary = (get_node("/root/Profile") as PlayerProfile).equipped if own else {}
+	var pc := PLAYER_CARD.new()
+	pc.name = "PlayerCard"
+	pc.data = {"name": str(p.get("name", "")), "title": str(p.get("title", "")), "level": int(p.get("level", 1)),
+		"behavior": int(p.get("behavior", Behavior.START)), "wins": int(p.get("wins", 0)), "me": own,
+		"icon": str(eq.get("card_icon", "")) if own else str(p.get("icon", "")),
+		"banner": str(eq.get("card_banner", "")) if own else str(p.get("banner", ""))}
+	pc.custom_minimum_size = Vector2(0, 104)
+	_content.add_child(pc)
+	var score := int(p.get("behavior", Behavior.START))
+	_content.add_child(_label("Comportamento %d de %d (%s). Cai com as colisões em que %s o culpado nas corridas online; sobe a cada corrida completada sem causar nenhuma. Decide a posição de largada." % [
+		score, Behavior.MAX, Behavior.band_name(score), "você é" if own else "o piloto é"], "RetroMuted", 12))
+	if own:
+		_build_card_editor()
 	var card := _card()
 	var top := _row(card)
 	top.add_child(_level_badge(int(p.get("level", 1))))
@@ -1197,10 +1467,11 @@ func _build_profile() -> void:
 	bar.max_value = maxi(int(p.get("xp_next", 1)), 1)
 	bar.value = int(p.get("xp", 0))
 	card.add_child(bar)
-	var facts := "Melhor volta: %s" % RaceManager.format_time(float(p.get("best_lap", 0.0)))
+	# Recordes por pista (servidor antigo só manda o de Monza, em best_lap)
+	var records: Dictionary = p.get("records", {"monza": float(p.get("best_lap", 0.0))} if float(p.get("best_lap", 0.0)) > 0.0 else {})
 	if p.has("earned"):
-		facts += "  ·  Ganhos: %s %s (só você vê)" % [PlayerProfile.format_credits(int(p["earned"])), ShopCatalog.CURRENCY]
-	card.add_child(_label(facts, "RetroMuted", 13))
+		card.add_child(_label("Ganhos: %s %s (só você vê)" % [PlayerProfile.format_credits(int(p["earned"])), ShopCatalog.CURRENCY],
+			"RetroMuted", 13))
 	if own:
 		var edit_row := _row(card)
 		edit_row.add_child(_label("NOME", "RetroKicker"))
@@ -1234,6 +1505,23 @@ func _build_profile() -> void:
 		title_row.add_child(preview)
 	elif str(p.get("title", "")) != "":
 		card.add_child(_title_label(str(p["title"]), 15))
+	# Recorde (melhor volta) em cada pista
+	_section("RECORDES POR PISTA (%d/%d)" % [records.size(), RaceSettings.TRACKS.size()])
+	var rg := GridContainer.new()
+	rg.columns = 4
+	rg.add_theme_constant_override("h_separation", 14)
+	rg.add_theme_constant_override("v_separation", 2)
+	_content.add_child(rg)
+	for t: Dictionary in RaceSettings.TRACKS:
+		var best := float(records.get(t["id"], 0.0))
+		var tn := _label(str(t["name"]), "" if best > 0.0 else "RetroMuted", 13)
+		tn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rg.add_child(tn)
+		var tv := _label(RaceManager.format_time(best) if best > 0.0 else "sem tempo", "" if best > 0.0 else "RetroMuted", 13)
+		if best > 0.0:
+			tv.add_theme_font_override("font", Retro.display(700))
+		tv.custom_minimum_size = Vector2(84, 0)
+		rg.add_child(tv)
 	# Como você pilota (últimas 10 corridas; 0,5 sem histórico)
 	_section("COMO %s PILOTA" % ("VOCÊ" if own else str(p.get("name", "")).to_upper()))
 	var traits: Array = p.get("traits", [])
@@ -1261,7 +1549,8 @@ func _build_profile() -> void:
 		var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 		var when := Time.get_datetime_string_from_unix_time(int(h.get("t", 0)) + bias).replace("T", " ").substr(0, 16)
 		var result := "%dº de %d" % [int(h.get("pos", 0)), int(h.get("total", 0))] if h.get("finished", false) else "não terminou"
-		var line := "%s  ·  %s  ·  %s  ·  %d voltas  ·  melhor %s%s" % [when, "online" if h.get("kind", "") == "online" else "solo", result,
+		var where := RaceSettings.track_name(str(h["track"])) if h.has("track") else "Monza"
+		var line := "%s  ·  %s  ·  %s  ·  %s  ·  %d voltas  ·  melhor %s%s" % [when, where, "online" if h.get("kind", "") == "online" else "solo", result,
 			int(h.get("laps", 0)), RaceManager.format_time(float(h.get("best_lap", 0.0))),
 			("  ·  +%s" % PlayerProfile.format_credits(int(h["credits"]))) if own and h.has("credits") else ""]
 		_content.add_child(_label(line, "", 13))
@@ -1288,6 +1577,45 @@ func _build_profile() -> void:
 		if str(a.get("item", "")) != "":
 			prize += " e " + str(ShopCatalog.item(str(a["item"])).get("name", ""))
 		panel.tooltip_text = "%s — meta %d. Libera o título \"%s\" e paga %s." % [a["name"], int(a["goal"]), a["title"], prize]
+
+
+## Editor do card: os ícones e os banners da coleção (os que faltam aparecem apagados, com a
+## roleta onde saem).
+func _build_card_editor() -> void:
+	var profile := get_node("/root/Profile") as PlayerProfile
+	for kind: String in ["icon", "banner"]:
+		var count := profile.collection_count(kind)
+		_section("%s (%d de %d na coleção)" % ["ÍCONE DO CARD" if kind == "icon" else "BANNER DO CARD", count.x, count.y])
+		var flow := HFlowContainer.new()
+		flow.name = "CardIcons" if kind == "icon" else "CardBanners"
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
+		_content.add_child(flow)
+		var current := str(profile.equipped.get("card_" + kind, ""))
+		for id in ShopCatalog.items_of_type(kind):
+			var it := ShopCatalog.item(id)
+			var owned := profile.owns(id)
+			var free := ShopCatalog.is_free(id)
+			var t := StudioPanel.OptionTile.new()
+			t.item_id = id
+			t.title = it["name"]
+			t.art_kind = kind
+			t.selected = current == ("" if free else id)
+			t.dim = not owned
+			if free:
+				t.badge = "GRÁTIS"
+				t.badge_color = Retro.c("muted")
+			elif not owned:
+				t.badge = "FALTA"
+				t.badge_color = ShopCatalog.RARITY_COLORS[it["rarity"]]
+			t.tip_text = "Usar no seu card." if owned else "Sai na %s (%s)." % [ShopCatalog.ROULETTES[it["roulette"]]["name"], ShopCatalog.RARITY_NAMES[it["rarity"]]]
+			t.pressed.connect(func() -> void:
+				if owned:
+					profile.equip_card(kind, id)
+					_queue_rebuild()
+				else:
+					ui.toast("%s: sai na %s" % [it["name"], ShopCatalog.ROULETTES[it["roulette"]]["name"]]))
+			flow.add_child(t)
 
 
 static func _short(n: int) -> String:

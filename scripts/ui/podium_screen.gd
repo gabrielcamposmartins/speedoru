@@ -15,9 +15,11 @@ const CAR_SCENE := preload("res://scenes/car/f1_car.tscn")
 const DRIVER_LOOK := preload("res://scripts/car/driver_look.gd")
 ## O piloto de cada posição, em pé ao lado do carro (o banco fica vazio): [lado (+1 = esquerda do
 ## carro, à direita de quem olha de frente), quanto à frente do meio do carro (m), pose].
-## O 1º comemora com o punho no alto, o 2º acena e o 3º fica com as mãos na cintura; os dos lados
-## ficam do lado de fora, para ninguém ficar atrás de um carro.
-const PILOTS := [[1.0, 1.1, "winner"], [-1.0, 0.7, "wave"], [1.0, 0.7, "hips"]]
+## O 1º comemora bombeando o punho e erguendo os dois braços, o 2º acena com o braço de fora e o
+## 3º, de mãos na cintura, concorda com a cabeça e solta um "isso!" de punho fechado (as poses são
+## laços animados, veja driver_look.gd); os dos lados ficam do lado de fora, para ninguém ficar
+## atrás de um carro.
+const PILOTS := [[1.0, 1.1, "winner"], [-1.0, 0.7, "wave"], [1.0, 0.7, "yes"]]
 ## Do meio do carro ao piloto, para o lado (m).
 const PILOT_SIDE := 1.5
 ## Por posição (1º, 2º, 3º): [lateral (m; + = esquerda do carro, à direita de quem olha de frente),
@@ -77,7 +79,7 @@ func _build_world() -> void:
 		if k < entries.size() and entries[k] != null:
 			_spawn_car(entries[k], frame)
 			_spawn_pilot(entries[k], k, p.frame_at(s, lat, 0.0))
-			_name_label(entries[k].name, frame.origin + frame.basis.y * 1.9, SLOTS[k][2])
+			_name_label(entries[k].name, frame.origin + frame.basis.y * 2.4, SLOTS[k][2])
 	# Os carros da corrida, a linha ideal no chão (e o HUD) saem de cena enquanto o pódio está aberto
 	if manager.line_guide and manager.line_guide.visible:
 		manager.line_guide.visible = false
@@ -202,6 +204,9 @@ func _spawn_pilot(e: RaceEntry, k: int, ground: Transform3D) -> void:
 	# De frente para a câmera (que fica à frente do 1º, no meio), um pouco virado para o carro
 	var basis := ground.basis.rotated(ground.basis.y, deg_to_rad(-14.0) * float(spot[0]))
 	pilot.global_transform = Transform3D(basis, at)
+	# A cabeça fica voltada para a câmera (o corpo está de lado para ela)
+	var eye := pilot.global_transform.affine_inverse() * _camera_eye(0.0, 0.0)
+	DRIVER_LOOK.set_pose(pilot, spot[2], atan2(eye.x, eye.z))
 
 
 ## Silencia (ou devolve) o som dos carros, do público e do ambiente; a música continua.
@@ -235,10 +240,14 @@ func _place_camera() -> void:
 		return
 	var p := track.path
 	var first: float = SLOTS[0][1]
-	var sway := sin(_t * 0.3) * 1.6
-	var eye := p.frame_at(first + CAMERA_AHEAD, sway, CAMERA_HEIGHT + sin(_t * 0.45) * 0.15).origin
+	var eye := _camera_eye(sin(_t * 0.3) * 1.6, sin(_t * 0.45) * 0.15)
 	var look := p.frame_at(first - 2.5, 0.0, 0.6).origin
 	_camera.global_transform = Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye)
+
+
+## Onde fica a câmera: `sway` m para o lado e `lift` m acima da posição do meio.
+func _camera_eye(sway: float, lift: float) -> Vector3:
+	return _track().path.frame_at(float(SLOTS[0][1]) + CAMERA_AHEAD, sway, CAMERA_HEIGHT + lift).origin
 
 
 func _process(delta: float) -> void:

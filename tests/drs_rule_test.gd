@@ -48,6 +48,8 @@ func _run(m: RaceManager) -> void:
 	# O carro só abre a asa quando permitido
 	var car := m.player_entry.car
 	m.drs_rule = 0
+	# (dois passos: o sinal physics_frame sai antes de o gerenciador processar o passo)
+	await physics_frame
 	await physics_frame
 	_check(car.drs_allowed, "DRS livre: sempre permitido")
 	RaceSettings.drs_rule = 0

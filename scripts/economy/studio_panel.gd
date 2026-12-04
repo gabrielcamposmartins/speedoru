@@ -18,6 +18,8 @@ extends HBoxContainer
 ##   e importa a pintura (CarSkin), que vale por cima das cores e aparece também online.
 ## Cada escolha vai para o Profile (que confere e salva) e para o carro na hora.
 
+const CardArt := preload("res://scripts/ui/card_art.gd")
+
 const TILE := Vector2(148, 92)
 const CATEGORIES := [
 	["engineering", "Engenharia"],
@@ -1146,6 +1148,15 @@ class OptionTile extends Button:
 					draw_rect(Rect2(art.position.x, art.end.y - 3, art.size.x, 3), rc)
 			"title":
 				StudioPanel.draw_title_art(self, art, ShopCatalog.title_of(item_id), a_mul)
+			"icon", "banner":
+				# Card de jogador: o ícone no meio, ou o banner preenchendo a arte
+				if art_kind == "icon":
+					CardArt.icon(self, ShopCatalog.card_art(item_id, "icon"), art.grow(-4.0), a_mul)
+				else:
+					CardArt.banner(self, ShopCatalog.card_art(item_id, "banner"), art, a_mul)
+				if ShopCatalog.ITEMS.has(item_id):
+					var rc: Color = ShopCatalog.RARITY_COLORS[ShopCatalog.item(item_id)["rarity"]]
+					draw_rect(Rect2(art.position.x, art.end.y - 3, art.size.x, 3), rc)
 			"trail":
 				CarParticles.draw_icon(self, ShopCatalog.effect_of(item_id), art.grow(-4.0), a_mul)
 				if ShopCatalog.ITEMS.has(item_id):
@@ -1289,6 +1300,14 @@ class IconTab extends Button:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-14, -5), c + Vector2(14, -5), c + Vector2(11, 0), c + Vector2(14, 5),
 					c + Vector2(-14, 5), c + Vector2(-11, 0)]), Color(tint, 0.85))
 				draw_colored_polygon(CarParticles._star_points(c + Vector2(0, -9), 5.0, 2.2, 5, -PI / 2.0), ink)
+			"icon":
+				# Card de jogador: moldura com um capacete
+				draw_rect(Rect2(c + Vector2(-12, -12), Vector2(24, 24)), ink, false, 1.5)
+				CardArt.icon(self, "helmet", Rect2(c + Vector2(-9, -9), Vector2(18, 18)))
+			"banner":
+				# Card de jogador: a faixa de fundo
+				CardArt.banner(self, "grid", Rect2(c + Vector2(-14, -8), Vector2(28, 16)))
+				draw_rect(Rect2(c + Vector2(-14, -8), Vector2(28, 16)), ink, false, 1.5)
 			"neon":
 				draw_rect(Rect2(c + Vector2(-13, -6), Vector2(26, 7)), ink)
 				for g in 3:

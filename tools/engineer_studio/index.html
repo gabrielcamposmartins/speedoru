@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Speedoru · Engenheiros</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca"><span class="bandeira"></span> Speedoru <span class="fino">· engenheiros de corrida</span></div>
+    <div class="status" id="servicos"></div>
+  </header>
+
+  <main>
+    <aside class="lista" id="lista"></aside>
+    <section class="detalhe" id="detalhe"><p class="vazio">Carregando…</p></section>
+    <aside class="fila" id="fila"></aside>
+  </main>
+
+  <dialog id="dialogo">
+    <form method="dialog" id="dialogo-form">
+      <h3 id="dialogo-titulo"></h3>
+      <div id="dialogo-corpo"></div>
+      <div class="dialogo-botoes">
+        <button value="nao" class="botao">Cancelar</button>
+        <button value="sim" class="botao primario" id="dialogo-sim">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="servidores" class="largo">
+    <form method="dialog">
+      <h3>Servidores de voz <span class="fino">· onde as vozes são geradas</span></h3>
+      <div id="servidores-corpo"></div>
+      <div class="dialogo-botoes"><button value="fechar" class="botao">Fechar</button></div>
+    </form>
+  </dialog>
+
+  <div class="aviso" id="aviso" hidden></div>
+  <script src="/radio.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

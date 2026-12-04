@@ -2,9 +2,9 @@ class_name NetSnapshot
 extends RefCounted
 ## Instantâneo binário de todos os carros da corrida (servidor → clientes, 30 por segundo).
 ##
-## Cabeçalho: tempo do servidor (f64) e número de carros (u8). Por carro (68 bytes): índice,
+## Cabeçalho: tempo do servidor (f64) e número de carros (u8). Por carro (72 bytes): índice,
 ## posição, rotação, velocidade, giro, marcha, pedais, direção, bandeiras (DRS, boost, limitador,
-## parado, escondido, TC, ABS, automático), bateria, desgaste dos 4 pneus, composto, dano
+## parado, escondido, TC, ABS, automático), bateria, desgaste e temperatura (°C) dos 4 pneus, composto, dano
 ## (asa dianteira/traseira, arrasto, motor), rodas quebradas, uso dos pneus, balanço de freio e
 ## quanto cada roda está abaixo da fixação (suspensão, em mm). Depois dos carros, o servidor põe
 ## (só no instantâneo de cada jogador) o ack dos comandos dele, u32, e a folga dos comandos (i8,
@@ -66,6 +66,8 @@ static func encode(time: float, entries: Array) -> PackedByteArray:
 		b.put_u8(_u8(car.battery))
 		for k in 4:
 			b.put_u8(_u8(car.tire_wear[k]))
+		for k in 4:
+			b.put_u8(clampi(roundi(car.tire_temp[k]), 0, 255))
 		b.put_u8(car.config.tyre_compound if car.config else 1)
 		b.put_u8(_u8(car.damage_front_downforce))
 		b.put_u8(_u8(car.damage_rear_downforce))
@@ -112,6 +114,7 @@ static func decode(data: PackedByteArray) -> Dictionary:
 		c["flags"] = b.get_u8()
 		c["battery"] = b.get_u8() / 255.0
 		c["wear"] = PackedFloat32Array([b.get_u8() / 255.0, b.get_u8() / 255.0, b.get_u8() / 255.0, b.get_u8() / 255.0])
+		c["temp"] = PackedFloat32Array([b.get_u8(), b.get_u8(), b.get_u8(), b.get_u8()])
 		c["compound"] = b.get_u8()
 		c["damage"] = PackedFloat32Array([b.get_u8() / 255.0, b.get_u8() / 255.0, b.get_u8() / 255.0, b.get_u8() / 255.0])
 		c["broken"] = b.get_u8()

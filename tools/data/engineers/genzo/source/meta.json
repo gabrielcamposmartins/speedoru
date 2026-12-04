@@ -1,0 +1,63 @@
+{
+  "neutral": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 11.3,
+    "note": null,
+    "prompt": "Anime character portrait illustration, front view, facing the viewer, centered. Framing: an upper-body portrait cropped ONLY by the bottom edge of the image, at the hips. The whole head, both shoulders, both arms, both elbows and both hands are completely inside the image, with clear empty space between the figure and the left, right and top edges (leave room at the sides and above the head for arm gestures); nothing touches or is cut by the left, right or top edge. High-quality Japanese gacha game art, crisp lineart, cel shading with soft gradients, vibrant saturated colors. Original character design. The outfit is the uniform of a fictional racing team: no real brands, no logos, no letters, no numbers, no text anywhere in the image. Tasteful, suitable for all ages.\n\nCharacter: Man around thirty years old, stocky and broad-shouldered with a solid, fit build. Sharp, intelligent facial features with a clean, well-defined jawline. Thick, neatly groomed dark brown mustache, warm dark brown eyes with a keen, perceptive look and faint laugh lines at the corners, bushy dark eyebrows, a small old scar on his chin. Pencil tucked behind his right ear. Wears a worn dark olive-green team mechanic coverall, zipped halfway up, with the sleeves cut off at the shoulders, over a burnt-orange short-sleeve team shirt; orange stitching on the seams, a few faded grease smudges on the chest. Single-ear heavy-duty team radio headset in olive and orange with a thick padded earcup and a short boom microphone. No text, no logos on clothing.\n\nExpression and pose: calm and attentive, relaxed face, mouth closed with a slight confident smile, looking at the viewer, arms relaxed.",
+    "created": "2026-12-03T21:23:53",
+    "cut": [],
+    "attempts": 1,
+    "reframed": 0.8095
+  },
+  "talking": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 12.8,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: speaking over the team radio, mouth open mid-sentence, focused eyes, index finger raised as if giving an instruction.\n\nCharacter (for reference): Man around thirty years old, stocky and broad-shouldered with a solid, fit build. Sharp, intelligent facial features with a clean, well-defined jawline. Thick, neatly groomed dark brown mustache, warm dark brown eyes with a keen, perceptive look and faint laugh lines at the corners, bushy dark eyebrows, a small old scar on his chin. Pencil tucked behind his right ear. Wears a worn dark olive-green team mechanic coverall, zipped halfway up, with the sleeves cut off at the shoulders, over a burnt-orange short-sleeve team shirt; orange stitching on the seams, a few faded grease smudges on the chest. Single-ear heavy-duty team radio headset in olive and orange with a thick padded earcup and a short boom microphone. No text, no logos on clothing.",
+    "created": "2026-12-03T21:24:52",
+    "cut": [],
+    "attempts": 1
+  },
+  "happy": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 13.7,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: overjoyed and celebrating, huge open smile, eyes closed in happy arcs, one fist raised beside the head in a fist pump, the whole fist and elbow inside the frame.\n\nCharacter (for reference): Man around thirty years old, stocky and broad-shouldered with a solid, fit build. Sharp, intelligent facial features with a clean, well-defined jawline. Thick, neatly groomed dark brown mustache, warm dark brown eyes with a keen, perceptive look and faint laugh lines at the corners, bushy dark eyebrows, a small old scar on his chin. Pencil tucked behind his right ear. Wears a worn dark olive-green team mechanic coverall, zipped halfway up, with the sleeves cut off at the shoulders, over a burnt-orange short-sleeve team shirt; orange stitching on the seams, a few faded grease smudges on the chest. Single-ear heavy-duty team radio headset in olive and orange with a thick padded earcup and a short boom microphone. No text, no logos on clothing.",
+    "created": "2026-12-03T21:25:06",
+    "cut": [],
+    "attempts": 1
+  },
+  "angry": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 12.4,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: furious and scolding, shouting with the mouth wide open, eyebrows sharply drawn down, anime anger vein mark near the forehead, clenched fist raised in front of the chest.\n\nCharacter (for reference): Man around thirty years old, stocky and broad-shouldered with a solid, fit build. Sharp, intelligent facial features with a clean, well-defined jawline. Thick, neatly groomed dark brown mustache, warm dark brown eyes with a keen, perceptive look and faint laugh lines at the corners, bushy dark eyebrows, a small old scar on his chin. Pencil tucked behind his right ear. Wears a worn dark olive-green team mechanic coverall, zipped halfway up, with the sleeves cut off at the shoulders, over a burnt-orange short-sleeve team shirt; orange stitching on the seams, a few faded grease smudges on the chest. Single-ear heavy-duty team radio headset in olive and orange with a thick padded earcup and a short boom microphone. No text, no logos on clothing.",
+    "created": "2026-12-03T21:25:18",
+    "cut": [],
+    "attempts": 1
+  },
+  "worried": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 15.1,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: worried and alarmed, eyebrows raised and tilted, small open mouth, one sweat drop on the temple, one hand pressing the headset to hear better.\n\nCharacter (for reference): Man around thirty years old, stocky and broad-shouldered with a solid, fit build. Sharp, intelligent facial features with a clean, well-defined jawline. Thick, neatly groomed dark brown mustache, warm dark brown eyes with a keen, perceptive look and faint laugh lines at the corners, bushy dark eyebrows, a small old scar on his chin. Pencil tucked behind his right ear. Wears a worn dark olive-green team mechanic coverall, zipped halfway up, with the sleeves cut off at the shoulders, over a burnt-orange short-sleeve team shirt; orange stitching on the seams, a few faded grease smudges on the chest. Single-ear heavy-duty team radio headset in olive and orange with a thick padded earcup and a short boom microphone. No text, no logos on clothing.",
+    "created": "2026-12-03T21:25:33",
+    "cut": [],
+    "attempts": 1
+  },
+  "laughing": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 14.8,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: laughing out loud at a joke, eyes squeezed shut, mouth wide open, a small tear of laughter, one hand near the mouth, playful and teasing.\n\nCharacter (for reference): Man around thirty years old, stocky and broad-shouldered with a solid, fit build. Sharp, intelligent facial features with a clean, well-defined jawline. Thick, neatly groomed dark brown mustache, warm dark brown eyes with a keen, perceptive look and faint laugh lines at the corners, bushy dark eyebrows, a small old scar on his chin. Pencil tucked behind his right ear. Wears a worn dark olive-green team mechanic coverall, zipped halfway up, with the sleeves cut off at the shoulders, over a burnt-orange short-sleeve team shirt; orange stitching on the seams, a few faded grease smudges on the chest. Single-ear heavy-duty team radio headset in olive and orange with a thick padded earcup and a short boom microphone. No text, no logos on clothing.",
+    "created": "2026-12-03T21:25:48",
+    "cut": [],
+    "attempts": 1
+  }
+}

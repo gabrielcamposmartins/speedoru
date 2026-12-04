@@ -1,0 +1,10 @@
+# Cadastro dos servidores de voz desta máquina (engineer_voice_servers.py): tem caminhos e hosts
+# de outra máquina, então fica fora do git.
+voice_servers.local.json
+voice_servers.local.tmp
+# Engenheiros: o que se refaz ou é só histórico de trabalho (amostras de comparação, identidades de
+# voz trocadas, folha de contato, relatório de áudios que faltam)
+data/engineers/*/voice_compare/
+data/engineers/*/voice_identity_2*
+data/engineers/*/contact_sheet.png
+data/engineers/*/audios_faltando.json

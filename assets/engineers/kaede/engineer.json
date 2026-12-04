@@ -1,0 +1,3434 @@
+{
+  "format": 1,
+  "id": "kaede",
+  "name": "Kaede",
+  "role": "Engenheira de corrida",
+  "team": "Hoshikaze Racing",
+  "concept": "A engenheira mandona de voz doce: tsundere, objetiva, passa a noite no setup e jura que é só pelo carro.",
+  "personality": "Objetiva e exigente no rádio, orgulhosa do próprio trabalho e incapaz de elogiar sem disfarçar. Explode quando o piloto erra, mas é a primeira a se preocupar quando ele bate. Por baixo da bronca, torce mais que qualquer um na garagem.",
+  "palette": [
+    "#6b1f33",
+    "#f4f1ea",
+    "#1f2f55",
+    "#ef5a4c"
+  ],
+  "languages": [
+    "en",
+    "ja"
+  ],
+  "radio": {
+    "low_cut": 300,
+    "high_cut": 3600,
+    "body": 1,
+    "mids": 4,
+    "presence": -2,
+    "drive": 0.3,
+    "crush": 0,
+    "compress": 0.6,
+    "hiss": 0.35,
+    "crackle": 0.15,
+    "click": 0.6,
+    "beep": 0.5,
+    "gain": 0
+  },
+  "portraits": {
+    "neutral": "res://assets/engineers/kaede/portraits/neutral.png",
+    "talking": "res://assets/engineers/kaede/portraits/talking.png",
+    "happy": "res://assets/engineers/kaede/portraits/happy.png",
+    "angry": "res://assets/engineers/kaede/portraits/angry.png",
+    "worried": "res://assets/engineers/kaede/portraits/worried.png",
+    "laughing": "res://assets/engineers/kaede/portraits/laughing.png"
+  },
+  "portrait_size": [
+    640,
+    796
+  ],
+  "face_rect": [
+    135,
+    0,
+    379,
+    379
+  ],
+  "default_expression": "neutral",
+  "talk_cycle": [
+    "neutral",
+    "talking"
+  ],
+  "category_expression": {
+    "instrucao": "talking",
+    "informacao": "neutral",
+    "parabenizacao": "happy",
+    "repreensao": "angry",
+    "comico": "laughing"
+  },
+  "categories": [
+    "instrucao",
+    "informacao",
+    "parabenizacao",
+    "repreensao",
+    "comico"
+  ],
+  "lines": [
+    {
+      "id": "grid_01",
+      "category": "informacao",
+      "event": "grid",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Radio check. Loud and clear. The car is ready.",
+        "ja": "無線チェック。感度良好。マシンは準備できてる。",
+        "pt": "Teste de rádio. Alto e claro. O carro está pronto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/grid_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/grid_01.wav"
+      },
+      "duration": {
+        "en": 4.62,
+        "ja": 5.26
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "grid_02",
+      "category": "informacao",
+      "event": "grid",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "On the grid. Tyres are in the window. Brakes are good.",
+        "ja": "グリッドについた。タイヤは適温。ブレーキも問題なし。",
+        "pt": "No grid. Pneus na temperatura. Freios bons."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/grid_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/grid_02.wav"
+      },
+      "duration": {
+        "en": 3.8,
+        "ja": 5.02
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "grid_03",
+      "category": "informacao",
+      "event": "grid",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "The car is good today. The setup is right on target.",
+        "ja": "今日のマシンはいい。セットアップは狙い通りよ。",
+        "pt": "O carro está bom hoje. O acerto está no ponto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/grid_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/grid_03.wav"
+      },
+      "duration": {
+        "en": 3.18,
+        "ja": 3.82
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "grid_04",
+      "category": "informacao",
+      "event": "grid",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "All systems are green. Ready to race.",
+        "ja": "全システム正常。こっちはいつでもいける。",
+        "pt": "Todos os sistemas em ordem. Tudo pronto para correr."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/grid_04.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/grid_04.wav"
+      },
+      "duration": {
+        "en": 3.26,
+        "ja": 2.94
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "grid_pole_01",
+      "category": "informacao",
+      "event": "grid_pole",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Pole position. Clean air ahead. Control the race from the front.",
+        "ja": "ポールポジション。前はクリア。先頭からレースを支配するよ。",
+        "pt": "Pole position. Pista livre à frente. Controlar a corrida da frente."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/grid_pole_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/grid_pole_01.wav"
+      },
+      "duration": {
+        "en": 4.52,
+        "ja": 4.94
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "grid_pole_02",
+      "category": "informacao",
+      "event": "grid_pole",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Starting P1. The pace is there. Keep it clean.",
+        "ja": "一番グリッドからスタート。ペースはある。クリーンにいくよ。",
+        "pt": "Largada em P1. O ritmo está aí. Manter limpo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/grid_pole_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/grid_pole_02.wav"
+      },
+      "duration": {
+        "en": 4.46,
+        "ja": 4.7
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_monaco_01",
+      "category": "informacao",
+      "event": "track_monaco",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "This is Monaco. The walls are close. Keep the car clean.",
+        "ja": "ここはモナコ。壁が近い。マシンを無傷で運ぶよ。",
+        "pt": "Aqui é Mônaco. Os muros estão perto. Manter o carro inteiro."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/track_monaco_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/track_monaco_01.wav"
+      },
+      "duration": {
+        "en": 4.06,
+        "ja": 5.02
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_monza_01",
+      "category": "informacao",
+      "event": "track_monza",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "This is Monza. Top speed matters here. Clean exits are key.",
+        "ja": "ここはモンツァ。最高速が勝負。立ち上がりをきれいにまとめるよ。",
+        "pt": "Aqui é Monza. A velocidade final decide. Saídas limpas são a chave."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/track_monza_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/track_monza_01.wav"
+      },
+      "duration": {
+        "en": 4.7,
+        "ja": 5.18
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_suzuka_01",
+      "category": "informacao",
+      "event": "track_suzuka",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "This is Suzuka. Fast corners. Trust the car.",
+        "ja": "ここは鈴鹿。高速コーナーの連続。マシンを信じていくよ。",
+        "pt": "Aqui é Suzuka. Curvas rápidas. Confiar no carro."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/track_suzuka_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/track_suzuka_01.wav"
+      },
+      "duration": {
+        "en": 3.5,
+        "ja": 5.5
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lights_01",
+      "category": "instrucao",
+      "event": "lights_out",
+      "expression": "neutral",
+      "tone": "excited",
+      "mood": "neutral",
+      "text": {
+        "en": "Lights out. Go!.",
+        "ja": "シグナル消灯。行って、行って！",
+        "pt": "Luzes apagadas. Vai, vai, vai!"
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/lights_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/lights_01.wav"
+      },
+      "duration": {
+        "en": 1.42,
+        "ja": 2.94
+      },
+      "seed": {
+        "en": {
+          "seed": 54,
+          "manual": true
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lights_out_02",
+      "category": "instrucao",
+      "event": "lights_out",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Go, go.",
+        "ja": "ライツアウト。レース開始よ。",
+        "pt": "Luzes apagadas. Estamos correndo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/lights_out_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/lights_out_02.wav"
+      },
+      "duration": {
+        "en": 1.26,
+        "ja": 2.7
+      },
+      "seed": {
+        "en": {
+          "seed": 43,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lights_out_03",
+      "category": "instrucao",
+      "event": "lights_out",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "And we are off.",
+        "ja": "スタート。一周目はクリーンに。",
+        "pt": "Largamos. Primeira volta limpa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/lights_out_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/lights_out_03.wav"
+      },
+      "duration": {
+        "en": 1.32,
+        "ja": 2.54
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "jump_start_01",
+      "category": "repreensao",
+      "event": "jump_start",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Jump start. That is a penalty.",
+        "ja": "ジャンプスタート。ペナルティが出た。",
+        "pt": "Largada queimada. É punição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/jump_start_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/jump_start_01.wav"
+      },
+      "duration": {
+        "en": 2.46,
+        "ja": 2.22
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "jump_start_02",
+      "category": "repreensao",
+      "event": "jump_start",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "That was a jump start. Take the penalty and move on.",
+        "ja": "フライングよ。ペナルティを受けて、切り替えていく。",
+        "pt": "Foi largada queimada. Cumprir a punição e seguir."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/jump_start_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/jump_start_02.wav"
+      },
+      "duration": {
+        "en": 3.5,
+        "ja": 4.06
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "start_gain_01",
+      "category": "parabenizacao",
+      "event": "start_gain",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Good start. Positions gained.",
+        "ja": "いいスタート。ポジションを上げた。",
+        "pt": "Boa largada. Posições ganhas."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/start_gain_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/start_gain_01.wav"
+      },
+      "duration": {
+        "en": 2.3,
+        "ja": 2.14
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "start_gain_02",
+      "category": "parabenizacao",
+      "event": "start_gain",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Up from the grid slot. Good launch.",
+        "ja": "グリッドより前にいる。いい発進だった。",
+        "pt": "À frente da posição de largada. Boa saída."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/start_gain_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/start_gain_02.wav"
+      },
+      "duration": {
+        "en": 2.62,
+        "ja": 3.58
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "start_loss_01",
+      "category": "informacao",
+      "event": "start_loss",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Positions lost at the start. The pace is there to recover.",
+        "ja": "スタートで順位を落とした。ペースはある、取り戻せる。",
+        "pt": "Posições perdidas na largada. Há ritmo para recuperar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/start_loss_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/start_loss_01.wav"
+      },
+      "duration": {
+        "en": 4.22,
+        "ja": 4.94
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "start_loss_02",
+      "category": "informacao",
+      "event": "start_loss",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Poor launch. Positions lost. It is a long race.",
+        "ja": "発進が悪かった。順位を落とした。レースは長いよ。",
+        "pt": "Saída ruim. Posições perdidas. A corrida é longa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/start_loss_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/start_loss_02.wav"
+      },
+      "duration": {
+        "en": 4.46,
+        "ja": 5.1
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtake_made_01",
+      "category": "parabenizacao",
+      "event": "overtake_made",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Position taken. Good move.",
+        "ja": "ポジションを取った。いい動き。",
+        "pt": "Posição conquistada. Boa manobra."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/overtake_made_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/overtake_made_01.wav"
+      },
+      "duration": {
+        "en": 2.06,
+        "ja": 2.06
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtake_made_02",
+      "category": "parabenizacao",
+      "event": "overtake_made",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Through. The next car is the target.",
+        "ja": "前に出た。次のターゲットは前のマシン。",
+        "pt": "Passou. O próximo carro é o alvo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/overtake_made_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/overtake_made_02.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 3.1
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtake_made_03",
+      "category": "parabenizacao",
+      "event": "overtake_made",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "That is the place. Keep this pace.",
+        "ja": "順位アップ。このペースを維持。",
+        "pt": "Posição ganha. Manter este ritmo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/overtake_made_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/overtake_made_03.wav"
+      },
+      "duration": {
+        "en": 2.3,
+        "ja": 2.38
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtake_made_04",
+      "category": "parabenizacao",
+      "event": "overtake_made",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Clean move. Up one place.",
+        "ja": "クリーンなオーバーテイク。ひとつ上がった。",
+        "pt": "Manobra limpa. Uma posição a mais."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/overtake_made_04.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/overtake_made_04.wav"
+      },
+      "duration": {
+        "en": 3.42,
+        "ja": 4.14
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtaken_01",
+      "category": "repreensao",
+      "event": "overtaken",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Position lost. Stay with them.",
+        "ja": "ポジションを失った。離されずについていくよ。",
+        "pt": "Posição perdida. Ficar colado nele."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/overtaken_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/overtaken_01.wav"
+      },
+      "duration": {
+        "en": 2.54,
+        "ja": 4.06
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtaken_02",
+      "category": "repreensao",
+      "event": "overtaken",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Down one place. The pace is there to take it back.",
+        "ja": "ひとつ下がった。取り返すペースはある。",
+        "pt": "Uma posição a menos. Há ritmo para retomar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/overtaken_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/overtaken_02.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 3.34
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtaken_03",
+      "category": "repreensao",
+      "event": "overtaken",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Position lost. Reset and go again.",
+        "ja": "ポジションダウン。切り替えて、もう一度いくよ。",
+        "pt": "Posição perdida. Recomeçar e ir de novo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/overtaken_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/overtaken_03.wav"
+      },
+      "duration": {
+        "en": 3.42,
+        "ja": 3.9
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "personal_best_01",
+      "category": "parabenizacao",
+      "event": "personal_best",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Personal best. Finding time.",
+        "ja": "自己ベスト。タイムが出てきてる。",
+        "pt": "Melhor volta pessoal. O tempo está aparecendo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/personal_best_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/personal_best_01.wav"
+      },
+      "duration": {
+        "en": 2.38,
+        "ja": 2.62
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "personal_best_02",
+      "category": "parabenizacao",
+      "event": "personal_best",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "That is the best lap so far. The pace is coming.",
+        "ja": "今のがベストラップ。ペースが上がってきた。",
+        "pt": "Essa é a melhor volta até agora. O ritmo está vindo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/personal_best_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/personal_best_02.wav"
+      },
+      "duration": {
+        "en": 3.58,
+        "ja": 2.78
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "fastest_lap_01",
+      "category": "parabenizacao",
+      "event": "fastest_lap",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Fastest lap. The quickest car on track right now.",
+        "ja": "ファステストラップ。今、コース上で一番速いマシンよ。",
+        "pt": "Volta mais rápida. O carro mais rápido da pista agora."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/fastest_lap_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/fastest_lap_01.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 3.82
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "fastest_lap_02",
+      "category": "parabenizacao",
+      "event": "fastest_lap",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "That is purple. Fastest lap of the race.",
+        "ja": "全体ベスト。レースのファステストラップよ。",
+        "pt": "Volta roxa. A mais rápida da corrida."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/fastest_lap_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/fastest_lap_02.wav"
+      },
+      "duration": {
+        "en": 3.26,
+        "ja": 3.16
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lap_complete_01",
+      "category": "informacao",
+      "event": "lap_complete",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "On pace. The gaps are stable.",
+        "ja": "ペースは予定通り。ギャップは安定してる。",
+        "pt": "No ritmo. As diferenças estão estáveis."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/lap_complete_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/lap_complete_01.wav"
+      },
+      "duration": {
+        "en": 2.38,
+        "ja": 4.14
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lap_complete_02",
+      "category": "informacao",
+      "event": "lap_complete",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Lap times are consistent. The pit wall is happy with that.",
+        "ja": "ラップタイムは安定。こっちは満足してる。",
+        "pt": "Os tempos de volta estão constantes. O pit wall está satisfeito."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/lap_complete_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/lap_complete_02.wav"
+      },
+      "duration": {
+        "en": 3.8,
+        "ja": 3.74
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lap_complete_03",
+      "category": "informacao",
+      "event": "lap_complete",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Pace is good. Everything on plan.",
+        "ja": "ペースはいい。プラン通りよ。",
+        "pt": "O ritmo está bom. Tudo dentro do plano."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/lap_complete_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/lap_complete_03.wav"
+      },
+      "duration": {
+        "en": 2.62,
+        "ja": 2.7
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lap_complete_04",
+      "category": "informacao",
+      "event": "lap_complete",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Another lap done. Same rhythm.",
+        "ja": "また一周クリア。このリズムを続けるよ。",
+        "pt": "Mais uma volta. Mesmo ritmo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/lap_complete_04.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/lap_complete_04.wav"
+      },
+      "duration": {
+        "en": 2.84,
+        "ja": 3.58
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "gap_closing_01",
+      "category": "informacao",
+      "event": "gap_closing",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Catching the car ahead. The gap is under a second.",
+        "ja": "前のマシンに追いついてる。ギャップは1秒以内。",
+        "pt": "Alcançando o carro da frente. A diferença é menor que um segundo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/gap_closing_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/gap_closing_01.wav"
+      },
+      "duration": {
+        "en": 3.34,
+        "ja": 3.1
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "gap_closing_02",
+      "category": "informacao",
+      "event": "gap_closing",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "In range. More pace than the car ahead.",
+        "ja": "射程圏内。こっちの方がペースがある。",
+        "pt": "Ao alcance. Mais ritmo que o carro da frente."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/gap_closing_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/gap_closing_02.wav"
+      },
+      "duration": {
+        "en": 3.1,
+        "ja": 3.02
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "gap_closing_03",
+      "category": "informacao",
+      "event": "gap_closing",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "The car ahead is close. This is the faster car.",
+        "ja": "前が近い。速いのはこっちよ。",
+        "pt": "O carro da frente está perto. Este é o carro mais rápido."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/gap_closing_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/gap_closing_03.wav"
+      },
+      "duration": {
+        "en": 3.58,
+        "ja": 2.54
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "being_chased_01",
+      "category": "instrucao",
+      "event": "being_chased",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "We have company behind.",
+        "ja": "後ろが近い。プレッシャーを受けてる。",
+        "pt": "O carro de trás está perto. Estamos sob pressão."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/being_chased_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/being_chased_01.wav"
+      },
+      "duration": {
+        "en": 1.66,
+        "ja": 2.3
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "being_chased_02",
+      "category": "instrucao",
+      "event": "being_chased",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Stay calm and hold the place.",
+        "ja": "1秒以内に後続。ポジションを守るよ。",
+        "pt": "Temos um carro a menos de um segundo. Seguramos a posição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/being_chased_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/being_chased_02.wav"
+      },
+      "duration": {
+        "en": 2.14,
+        "ja": 3.34
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "being_chased_03",
+      "category": "instrucao",
+      "event": "being_chased",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Pressure from behind. The pace is there. Stay clean.",
+        "ja": "後ろからプレッシャー。ペースはある。クリーンにいく。",
+        "pt": "Pressão por trás. O ritmo está aí. Seguir limpo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/being_chased_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/being_chased_03.wav"
+      },
+      "duration": {
+        "en": 3.98,
+        "ja": 4.12
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "took_lead_01",
+      "category": "parabenizacao",
+      "event": "took_lead",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "P1. Leading the race.",
+        "ja": "トップに立った。レースをリードしてる。",
+        "pt": "P1. Na liderança da corrida."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/took_lead_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/took_lead_01.wav"
+      },
+      "duration": {
+        "en": 2.7,
+        "ja": 2.86
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "took_lead_02",
+      "category": "parabenizacao",
+      "event": "took_lead",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "That is the lead. Out in front. Clean air now.",
+        "ja": "首位よ。前には誰もいない。クリーンエアで走れる。",
+        "pt": "É a liderança. Na frente. Pista livre agora."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/took_lead_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/took_lead_02.wav"
+      },
+      "duration": {
+        "en": 3.74,
+        "ja": 4.7
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "final_lap_01",
+      "category": "instrucao",
+      "event": "final_lap",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Last lap. Just bring it home.",
+        "ja": "ファイナルラップ。最後まで持ち帰るよ。",
+        "pt": "Última volta. Vamos levar o carro até o fim."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/final_lap_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/final_lap_01.wav"
+      },
+      "duration": {
+        "en": 1.9,
+        "ja": 2.78
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "final_lap_02",
+      "category": "instrucao",
+      "event": "final_lap",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Final lap. Finish the job.",
+        "ja": "ラスト一周。走り切るよ。",
+        "pt": "Última volta. Vamos terminar isso."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/final_lap_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/final_lap_02.wav"
+      },
+      "duration": {
+        "en": 2.22,
+        "ja": 2.78
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_call_01",
+      "category": "instrucao",
+      "event": "pit_call",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "We are boxing this lap.",
+        "ja": "この周ピットイン。ボックス、ボックス。タイヤは限界。",
+        "pt": "Box nesta volta. Box, box. Os pneus acabaram."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_call_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_call_01.wav"
+      },
+      "duration": {
+        "en": 1.52,
+        "ja": 4.04
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": true
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_call_02",
+      "category": "instrucao",
+      "event": "pit_call",
+      "expression": "talking",
+      "tone": "excited",
+      "text": {
+        "en": "We're boxing this lap.",
+        "ja": "ピットに入るよ。ボックス、ボックス。",
+        "pt": "Vamos parar. Box, box."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_call_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_call_02.wav"
+      },
+      "duration": {
+        "en": 1.56,
+        "ja": 3.58
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_call_03",
+      "category": "instrucao",
+      "event": "pit_call",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "We need to stop. The tyres are finished, Box.",
+        "ja": "ピットが必要。タイヤが終わってる。ボックス、ボックス。",
+        "pt": "Precisamos parar. Os pneus chegaram ao fim. Box, box."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_call_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_call_03.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 6.3
+      },
+      "seed": {
+        "en": {
+          "seed": 379382784,
+          "manual": true
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_mandatory_reminder_01",
+      "category": "instrucao",
+      "event": "pit_mandatory_reminder",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "One mandatory stop still to do. Box before the end.",
+        "ja": "義務ピットがまだ残ってる。終わる前に入るよ。",
+        "pt": "Ainda falta uma parada obrigatória. Box antes do fim."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_mandatory_reminder_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_mandatory_reminder_01.wav"
+      },
+      "duration": {
+        "en": 3.66,
+        "ja": 3.34
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_mandatory_reminder_02",
+      "category": "instrucao",
+      "event": "pit_mandatory_reminder",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "Reminder. We have not stopped yet.",
+        "ja": "確認。まだピットに入ってない。必ず入るよ。",
+        "pt": "Lembrete. Ainda não paramos. Temos que ir ao box."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_mandatory_reminder_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_mandatory_reminder_02.wav"
+      },
+      "duration": {
+        "en": 2.78,
+        "ja": 4.3
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_speeding_01",
+      "category": "repreensao",
+      "event": "pit_speeding",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Speeding in the pit lane. That is a penalty.",
+        "ja": "ピットレーンで速度違反。ペナルティよ。",
+        "pt": "Excesso de velocidade no pit lane. É punição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_speeding_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_speeding_01.wav"
+      },
+      "duration": {
+        "en": 3.5,
+        "ja": 2.62
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_speeding_02",
+      "category": "repreensao",
+      "event": "pit_speeding",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Pit lane speed. Penalty confirmed.",
+        "ja": "ピットレーン速度超過。こっちにペナルティ。",
+        "pt": "Velocidade no pit lane. Punição confirmada."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_speeding_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_speeding_02.wav"
+      },
+      "duration": {
+        "en": 2.62,
+        "ja": 3.26
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_stop_fast_01",
+      "category": "parabenizacao",
+      "event": "pit_stop_fast",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Good stop. Out clean.",
+        "ja": "いいピットストップ。クリーンに出られた。",
+        "pt": "Boa parada. Saída limpa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_stop_fast_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_stop_fast_01.wav"
+      },
+      "duration": {
+        "en": 1.98,
+        "ja": 2.62
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_stop_fast_02",
+      "category": "parabenizacao",
+      "event": "pit_stop_fast",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Fast stop. The crew delivered. Back on track.",
+        "ja": "速いストップ。クルーがやってくれた。コースに戻ったよ。",
+        "pt": "Parada rápida. A equipe entregou. De volta à pista."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_stop_fast_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_stop_fast_02.wav"
+      },
+      "duration": {
+        "en": 2.86,
+        "ja": 4.46
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_stop_slow_01",
+      "category": "informacao",
+      "event": "pit_stop_slow",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Slow stop. Time lost there.",
+        "ja": "ストップが遅れた。タイムを失った。",
+        "pt": "Parada lenta. Tempo perdido ali."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_stop_slow_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_stop_slow_01.wav"
+      },
+      "duration": {
+        "en": 2.38,
+        "ja": 3.34
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_stop_slow_02",
+      "category": "informacao",
+      "event": "pit_stop_slow",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "A few seconds lost in the stop. Fresh tyres on now.",
+        "ja": "ピットで数秒ロス。でもタイヤは新品よ。",
+        "pt": "Alguns segundos perdidos na parada. Pneus novos agora."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_stop_slow_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_stop_slow_02.wav"
+      },
+      "duration": {
+        "en": 3.66,
+        "ja": 3.5
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_repair_01",
+      "category": "informacao",
+      "event": "pit_repair",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "The parts are ready. Fixing the car.",
+        "ja": "パーツは用意してある。マシンを直すよ。",
+        "pt": "As peças estão prontas. Consertando o carro."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_repair_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_repair_01.wav"
+      },
+      "duration": {
+        "en": 2.3,
+        "ja": 3.66
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_repair_02",
+      "category": "informacao",
+      "event": "pit_repair",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Damage gets repaired in this stop. The car comes back healthy.",
+        "ja": "このストップでダメージを修復。万全のマシンに戻すよ。",
+        "pt": "O dano é consertado nesta parada. O carro volta inteiro."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/pit_repair_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/pit_repair_02.wav"
+      },
+      "duration": {
+        "en": 3.98,
+        "ja": 4.46
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyre_soft_01",
+      "category": "informacao",
+      "event": "tyre_soft",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Soft tyres. They warm up fast. They will not last long.",
+        "ja": "ソフトタイヤよ。温まりは早い。長くはもたない。",
+        "pt": "Pneus macios. Aquecem rápido. Não duram muito."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/tyre_soft_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/tyre_soft_01.wav"
+      },
+      "duration": {
+        "en": 5.74,
+        "ja": 5.5
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyre_medium_01",
+      "category": "informacao",
+      "event": "tyre_medium",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Medium tyres. Good balance. Good for a long stint.",
+        "ja": "ミディアムよ。バランスがいい。ロングランできる。",
+        "pt": "Pneus médios. Bom equilíbrio. Bons para um stint longo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/tyre_medium_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/tyre_medium_01.wav"
+      },
+      "duration": {
+        "en": 4.38,
+        "ja": 4.06
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyre_hard_01",
+      "category": "informacao",
+      "event": "tyre_hard",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Hard tyres. They need time to warm up. They go to the end.",
+        "ja": "ハードよ。温まるまで時間がかかる。最後までもつ。",
+        "pt": "Pneus duros. Demoram para aquecer. Vão até o fim."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/tyre_hard_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/tyre_hard_01.wav"
+      },
+      "duration": {
+        "en": 4.44,
+        "ja": 5.26
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyres_worn_01",
+      "category": "instrucao",
+      "event": "tyres_worn",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "The tyres are wearing. Grip is dropping.",
+        "ja": "タイヤが摩耗してる。グリップが落ちてきた。",
+        "pt": "Os pneus estão gastando. A aderência está caindo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/tyres_worn_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/tyres_worn_01.wav"
+      },
+      "duration": {
+        "en": 2.38,
+        "ja": 3.72
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyres_worn_02",
+      "category": "instrucao",
+      "event": "tyres_worn",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "The wear climbing. We nurse them for now.",
+        "ja": "摩耗が大きい。ここからタイヤをマネジメントするよ。",
+        "pt": "Vemos desgaste alto. Agora poupamos os pneus."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/tyres_worn_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/tyres_worn_02.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 3.98
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyres_worn_03",
+      "category": "instrucao",
+      "event": "tyres_worn",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "Tyre life is dropping. Close to the pit window.",
+        "ja": "タイヤのライフが落ちてる。ピットウィンドウが近い。",
+        "pt": "A vida dos pneus está caindo. Perto da janela de box."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/tyres_worn_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/tyres_worn_03.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 3.66
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_limits_warning_01",
+      "category": "repreensao",
+      "event": "track_limits_warning",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Track limits. That is a warning.",
+        "ja": "トラックリミット。警告が出た。",
+        "pt": "Limites de pista. É uma advertência."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/track_limits_warning_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/track_limits_warning_01.wav"
+      },
+      "duration": {
+        "en": 2.22,
+        "ja": 2.38
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_limits_warning_02",
+      "category": "repreensao",
+      "event": "track_limits_warning",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "That is a warning for track limits. Stay inside the lines.",
+        "ja": "トラックリミットで警告。白線の内側を走るよ。",
+        "pt": "Advertência por limites de pista. Ficar dentro das linhas."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/track_limits_warning_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/track_limits_warning_02.wav"
+      },
+      "duration": {
+        "en": 3.74,
+        "ja": 3.42
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_limits_last_warning_01",
+      "category": "repreensao",
+      "event": "track_limits_last_warning",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "Track limits again. That is the last warning.",
+        "ja": "またトラックリミット。これが最後の警告よ。",
+        "pt": "Limites de pista de novo. É a última advertência."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/track_limits_last_warning_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/track_limits_last_warning_01.wav"
+      },
+      "duration": {
+        "en": 3.34,
+        "ja": 3.1
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_limits_last_warning_02",
+      "category": "repreensao",
+      "event": "track_limits_last_warning",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "One more and it is a penalty. Stay on track.",
+        "ja": "次はペナルティ。コースの中を走るよ。",
+        "pt": "Mais uma e vem punição. Ficar na pista."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/track_limits_last_warning_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/track_limits_last_warning_02.wav"
+      },
+      "duration": {
+        "en": 3.5,
+        "ja": 3.8
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_limits_penalty_01",
+      "category": "repreensao",
+      "event": "track_limits_penalty",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Penalty. Track limits.",
+        "ja": "ペナルティが出た。トラックリミット。",
+        "pt": "Punição. Limites de pista."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/track_limits_penalty_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/track_limits_penalty_01.wav"
+      },
+      "duration": {
+        "en": 1.66,
+        "ja": 2.62
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_limits_penalty_02",
+      "category": "repreensao",
+      "event": "track_limits_penalty",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "That is a penalty for track limits. Take it and go on.",
+        "ja": "トラックリミットでペナルティ。受け入れて進むよ。",
+        "pt": "Punição por limites de pista. Cumprir e seguir."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/track_limits_penalty_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/track_limits_penalty_02.wav"
+      },
+      "duration": {
+        "en": 3.9,
+        "ja": 3.42
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "cut_penalty_01",
+      "category": "repreensao",
+      "event": "cut_penalty",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Corner cut. That is a penalty.",
+        "ja": "コーナーをカットした。ペナルティよ。",
+        "pt": "Curva cortada. É punição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/cut_penalty_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/cut_penalty_01.wav"
+      },
+      "duration": {
+        "en": 2.46,
+        "ja": 2.28
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "cut_penalty_02",
+      "category": "repreensao",
+      "event": "cut_penalty",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Time gained off track. That is a penalty.",
+        "ja": "コース外でタイムを稼いだ。こっちにペナルティ。",
+        "pt": "Tempo ganho fora da pista. É punição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/cut_penalty_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/cut_penalty_02.wav"
+      },
+      "duration": {
+        "en": 3.66,
+        "ja": 3.74
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "collision_penalty_01",
+      "category": "repreensao",
+      "event": "collision_penalty",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Penalty for the contact.",
+        "ja": "接触でペナルティが出た。",
+        "pt": "Punição pelo contato."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/collision_penalty_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/collision_penalty_01.wav"
+      },
+      "duration": {
+        "en": 1.48,
+        "ja": 1.66
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "collision_penalty_02",
+      "category": "repreensao",
+      "event": "collision_penalty",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "The stewards gave a penalty. Causing a collision.",
+        "ja": "スチュワードからペナルティ。接触の原因はこっち。",
+        "pt": "Os comissários deram punição. Por causar uma colisão."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/collision_penalty_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/collision_penalty_02.wav"
+      },
+      "duration": {
+        "en": 3.18,
+        "ja": 4.3
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "collision_penalty_03",
+      "category": "repreensao",
+      "event": "collision_penalty",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Penalty for that hit. Keep it clean from here.",
+        "ja": "今の接触でペナルティ。ここからはクリーンにいくよ。",
+        "pt": "Punição por aquela batida. Daqui para frente, limpo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/collision_penalty_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/collision_penalty_03.wav"
+      },
+      "duration": {
+        "en": 2.78,
+        "ja": 4.14
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "contact_light_01",
+      "category": "informacao",
+      "event": "contact_light",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Contact. The car looks okay.",
+        "ja": "接触があった。マシンは大丈夫そう。",
+        "pt": "Contato. O carro parece bem."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/contact_light_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/contact_light_01.wav"
+      },
+      "duration": {
+        "en": 2.38,
+        "ja": 3.34
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "contact_light_02",
+      "category": "informacao",
+      "event": "contact_light",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Light touch. No damage showing.",
+        "ja": "軽い接触。ダメージは見当たらない。",
+        "pt": "Toque leve. Nenhum dano aparente."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/contact_light_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/contact_light_02.wav"
+      },
+      "duration": {
+        "en": 2.22,
+        "ja": 3.18
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "contact_light_03",
+      "category": "informacao",
+      "event": "contact_light",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Contact. Checking the data. The car is fine.",
+        "ja": "接触。データを確認中。マシンは問題なし。",
+        "pt": "Contato. Checando os dados. O carro está bem."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/contact_light_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/contact_light_03.wav"
+      },
+      "duration": {
+        "en": 3.58,
+        "ja": 5.82
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "contact_light_04",
+      "category": "informacao",
+      "event": "contact_light",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "A touch. All readings are normal.",
+        "ja": "当たった。数値は全部正常よ。",
+        "pt": "Um toque. Todas as leituras estão normais."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/contact_light_04.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/contact_light_04.wav"
+      },
+      "duration": {
+        "en": 3.26,
+        "ja": 2.86
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "crash_heavy_01",
+      "category": "repreensao",
+      "event": "crash_heavy",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "Big hit. Checking the car.",
+        "ja": "大きな衝撃。マシンを確認してる。",
+        "pt": "Batida forte. Checando o carro."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/crash_heavy_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/crash_heavy_01.wav"
+      },
+      "duration": {
+        "en": 1.9,
+        "ja": 3.26
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "crash_heavy_02",
+      "category": "repreensao",
+      "event": "crash_heavy",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "That was heavy. There is damage.",
+        "ja": "かなり強く当たった。ダメージがある。",
+        "pt": "Foi forte. Há dano."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/crash_heavy_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/crash_heavy_02.wav"
+      },
+      "duration": {
+        "en": 3.48,
+        "ja": 3.18
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "crash_heavy_03",
+      "category": "repreensao",
+      "event": "crash_heavy",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "Heavy contact. Looking at the data.",
+        "ja": "激しい接触。データを見てる。",
+        "pt": "Contato pesado. Olhando os dados."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/crash_heavy_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/crash_heavy_03.wav"
+      },
+      "duration": {
+        "en": 2.38,
+        "ja": 2.54
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "crash_heavy_04",
+      "category": "repreensao",
+      "event": "crash_heavy",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "That was a big one. Checking everything.",
+        "ja": "大きいのをもらった。全部チェックするよ。",
+        "pt": "Essa foi forte. Checando tudo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/crash_heavy_04.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/crash_heavy_04.wav"
+      },
+      "duration": {
+        "en": 2.46,
+        "ja": 3.1
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "part_lost_01",
+      "category": "informacao",
+      "event": "part_lost",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "A part is lost. There is damage.",
+        "ja": "パーツが取れた。ダメージがある。",
+        "pt": "Uma peça se perdeu. Há dano."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/part_lost_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/part_lost_01.wav"
+      },
+      "duration": {
+        "en": 2.78,
+        "ja": 3.02
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "part_lost_02",
+      "category": "informacao",
+      "event": "part_lost",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Bodywork is missing. Downforce is dropping.",
+        "ja": "ボディワークが欠けてる。ダウンフォースを失ってる。",
+        "pt": "Falta carenagem. A pressão aerodinâmica está caindo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/part_lost_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/part_lost_02.wav"
+      },
+      "duration": {
+        "en": 3.1,
+        "ja": 4.36
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "part_lost_03",
+      "category": "informacao",
+      "event": "part_lost",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "A part is gone. The car will be harder to drive.",
+        "ja": "パーツがなくなった。マシンは扱いにくくなるよ。",
+        "pt": "Uma peça se foi. O carro vai ficar mais difícil de guiar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/part_lost_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/part_lost_03.wav"
+      },
+      "duration": {
+        "en": 3.58,
+        "ja": 4.46
+      },
+      "seed": {
+        "en": {
+          "seed": 542,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "part_lost_front_wing_01",
+      "category": "informacao",
+      "event": "part_lost_front_wing",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "Front wing is gone. No front grip. Box this lap.",
+        "ja": "フロントウイングがない。フロントのグリップがゼロ。ピットに入るよ。",
+        "pt": "A asa dianteira se foi. Sem aderência na frente. Box nesta volta."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/part_lost_front_wing_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/part_lost_front_wing_01.wav"
+      },
+      "duration": {
+        "en": 3.58,
+        "ja": 4.54
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "part_lost_front_wing_02",
+      "category": "informacao",
+      "event": "part_lost_front_wing",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "The front wing is lost. Box for a new nose.",
+        "ja": "フロントウイングを失った。ノーズ交換でピットインよ。",
+        "pt": "A asa dianteira se perdeu. Box para trocar o bico."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/part_lost_front_wing_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/part_lost_front_wing_02.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 3.58
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "spin_01",
+      "category": "repreensao",
+      "event": "spin",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "A spin. The car is okay. Continue.",
+        "ja": "スピンした。マシンは大丈夫。続行よ。",
+        "pt": "Rodada. O carro está bem. Seguir."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/spin_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/spin_01.wav"
+      },
+      "duration": {
+        "en": 3.1,
+        "ja": 5.18
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "spin_02",
+      "category": "repreensao",
+      "event": "spin",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "The rear stepped out. No damage. Go again.",
+        "ja": "リアが流れた。ダメージなし。もう一度いくよ。",
+        "pt": "A traseira escapou. Sem dano. De novo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/spin_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/spin_02.wav"
+      },
+      "duration": {
+        "en": 3.42,
+        "ja": 3.42
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "yellow_flag_ignored_01",
+      "category": "repreensao",
+      "event": "yellow_flag_ignored",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Overtake under yellow. Give the position back.",
+        "ja": "イエロー中に追い抜いた。ポジションを返すよ。",
+        "pt": "Ultrapassagem em bandeira amarela. Devolver a posição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/yellow_flag_ignored_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/yellow_flag_ignored_01.wav"
+      },
+      "duration": {
+        "en": 3.32,
+        "ja": 3.34
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "safety_car_out_01",
+      "category": "informacao",
+      "event": "safety_car_out",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Safety car. Hold position.",
+        "ja": "セーフティカー。ポジションキープよ。",
+        "pt": "Safety car. Manter a posição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/safety_car_out_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/safety_car_out_01.wav"
+      },
+      "duration": {
+        "en": 2.22,
+        "ja": 3.18
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "safety_car_out_02",
+      "category": "informacao",
+      "event": "safety_car_out",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Safety car is out. No overtaking. Keep the tyres warm.",
+        "ja": "セーフティカーが入った。追い越し禁止。タイヤの温度を保つよ。",
+        "pt": "Safety car na pista. Sem ultrapassagens. Manter os pneus quentes."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/safety_car_out_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/safety_car_out_02.wav"
+      },
+      "duration": {
+        "en": 4.46,
+        "ja": 5.26
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "safety_car_in_01",
+      "category": "instrucao",
+      "event": "safety_car_in",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Safety car coming in.",
+        "ja": "セーフティカーが戻った。レース再開よ。",
+        "pt": "O safety car saiu. Estamos correndo de novo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/safety_car_in_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/safety_car_in_01.wav"
+      },
+      "duration": {
+        "en": 1.58,
+        "ja": 2.94
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "safety_car_in_02",
+      "category": "instrucao",
+      "event": "safety_car_in",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Track is green. Back to race pace.",
+        "ja": "グリーンフラッグ。レースペースに戻すよ。",
+        "pt": "Pista verde. De volta ao ritmo de corrida."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/safety_car_in_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/safety_car_in_02.wav"
+      },
+      "duration": {
+        "en": 2.54,
+        "ja": 2.7
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "retired_01",
+      "category": "informacao",
+      "event": "retired",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Out of the race. The car is finished. Sorry.",
+        "ja": "リタイアよ。マシンはもう走れない。ごめん。",
+        "pt": "Fora da corrida. O carro não aguenta mais. Sinto muito."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/retired_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/retired_01.wav"
+      },
+      "duration": {
+        "en": 3.18,
+        "ja": 4.22
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "retired_02",
+      "category": "informacao",
+      "event": "retired",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "That is the end of the race. The car is retired.",
+        "ja": "レースはここまで。マシンをリタイアさせる。",
+        "pt": "É o fim da corrida. Carro recolhido."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/retired_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/retired_02.wav"
+      },
+      "duration": {
+        "en": 3.34,
+        "ja": 3.82
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "disqualified_01",
+      "category": "repreensao",
+      "event": "disqualified",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Disqualified. The race is over.",
+        "ja": "失格よ。レースは終わり。",
+        "pt": "Desclassificação. A corrida acabou."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/disqualified_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/disqualified_01.wav"
+      },
+      "duration": {
+        "en": 2.62,
+        "ja": 2.3
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_win_01",
+      "category": "parabenizacao",
+      "event": "finish_win",
+      "expression": "happy",
+      "tone": "excited",
+      "text": {
+        "en": "P1! Race win! Great drive.",
+        "ja": "P1！優勝よ！最高の走りだった。",
+        "pt": "P1! Vitória! Grande pilotagem."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/finish_win_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/finish_win_01.wav"
+      },
+      "duration": {
+        "en": 2.54,
+        "ja": 4.28
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_win_02",
+      "category": "parabenizacao",
+      "event": "finish_win",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "That is the win. Mission complete. Great job.",
+        "ja": "勝った。やり遂げたね。いい仕事よ。",
+        "pt": "É a vitória. Missão cumprida. Belo trabalho."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/finish_win_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/finish_win_02.wav"
+      },
+      "duration": {
+        "en": 3.9,
+        "ja": 4.52
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_win_03",
+      "category": "parabenizacao",
+      "event": "finish_win",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Chequered flag. P1. Victory.",
+        "ja": "チェッカーフラッグ。P1。優勝よ。",
+        "pt": "Bandeirada. P1. Vitória."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/finish_win_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/finish_win_03.wav"
+      },
+      "duration": {
+        "en": 3.02,
+        "ja": 2.86
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_podium_01",
+      "category": "parabenizacao",
+      "event": "finish_podium",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "On the podium. Great result for the team.",
+        "ja": "表彰台よ。チームにとって最高の結果。",
+        "pt": "No pódio. Grande resultado para a equipe."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/finish_podium_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/finish_podium_01.wav"
+      },
+      "duration": {
+        "en": 3.02,
+        "ja": 3.16
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_podium_02",
+      "category": "parabenizacao",
+      "event": "finish_podium",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Chequered flag. That is a podium. A trophy to take home.",
+        "ja": "チェッカーフラッグ。表彰台獲得。トロフィーを持って帰るよ。",
+        "pt": "Bandeirada. É pódio. Um troféu para levar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/finish_podium_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/finish_podium_02.wav"
+      },
+      "duration": {
+        "en": 3.9,
+        "ja": 4.52
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_mid_01",
+      "category": "informacao",
+      "event": "finish_mid",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Chequered flag. The car is home. Solid race.",
+        "ja": "チェッカーフラッグ。マシンは無事に戻った。堅実なレースだった。",
+        "pt": "Bandeirada. O carro chegou. Corrida sólida."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/finish_mid_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/finish_mid_01.wav"
+      },
+      "duration": {
+        "en": 3.34,
+        "ja": 5.16
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_mid_02",
+      "category": "informacao",
+      "event": "finish_mid",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "That is the flag. More was possible. Time to review the data.",
+        "ja": "チェッカーよ。もっと上を狙ってた。データを見直すよ。",
+        "pt": "Bandeirada. Dava para mais. Hora de rever os dados."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/finish_mid_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/finish_mid_02.wav"
+      },
+      "duration": {
+        "en": 4.22,
+        "ja": 4.94
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_last_01",
+      "category": "repreensao",
+      "event": "finish_last",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Chequered flag. A finish at the back. Everything gets reviewed.",
+        "ja": "チェッカーフラッグ。最後尾でフィニッシュ。全部見直すよ。",
+        "pt": "Bandeirada. Chegada no fundo. Tudo será revisto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/finish_last_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/finish_last_01.wav"
+      },
+      "duration": {
+        "en": 4.38,
+        "ja": 4.94
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_last_02",
+      "category": "repreensao",
+      "event": "finish_last",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "That is the flag. Not the day for it. Come back stronger.",
+        "ja": "チェッカーよ。今日はツキがなかった。次は強くなって戻る。",
+        "pt": "Bandeirada. Não era o dia. Voltar mais forte."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/finish_last_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/finish_last_02.wav"
+      },
+      "duration": {
+        "en": 4.14,
+        "ja": 4.54
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "quali_start_01",
+      "category": "instrucao",
+      "event": "quali_start",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Qualifying. The track is clear. One clean lap needed.",
+        "ja": "予選開始。コースはクリア。クリーンな一周が必要よ。",
+        "pt": "Classificação. A pista está livre. É preciso uma volta limpa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/quali_start_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/quali_start_01.wav"
+      },
+      "duration": {
+        "en": 4.22,
+        "ja": 3.9
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "quali_pole_01",
+      "category": "parabenizacao",
+      "event": "quali_pole",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "That is pole. Starting from the front.",
+        "ja": "ポール獲得。先頭からスタートよ。",
+        "pt": "É pole. Largada na frente."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/quali_pole_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/quali_pole_01.wav"
+      },
+      "duration": {
+        "en": 3.02,
+        "ja": 2.3
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "quali_bad_01",
+      "category": "informacao",
+      "event": "quali_bad",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Back of the grid. There is work to do in the race.",
+        "ja": "グリッドは後方。レースで取り返すよ。",
+        "pt": "Fundo do grid. Há trabalho a fazer na corrida."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/quali_bad_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/quali_bad_01.wav"
+      },
+      "duration": {
+        "en": 3.42,
+        "ja": 3.02
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "practice_start_01",
+      "category": "instrucao",
+      "event": "practice_start",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Free practice. Take your time and learn the track.",
+        "ja": "フリー走行。プレッシャーなし。コースを覚えるよ。",
+        "pt": "Treino livre. Sem pressão. Vamos aprender a pista."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/practice_start_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/practice_start_01.wav"
+      },
+      "duration": {
+        "en": 3.26,
+        "ja": 4.14
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "idle_01",
+      "category": "instrucao",
+      "event": "idle",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Status check. Everything on plan. Nothing to report.",
+        "ja": "状況確認。プラン通り。報告事項なし。",
+        "pt": "Checagem. Tudo dentro do plano. Nada a relatar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/idle_01.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/idle_01.wav"
+      },
+      "duration": {
+        "en": 3.9,
+        "ja": 4.84
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "idle_02",
+      "category": "instrucao",
+      "event": "idle",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "We are looking good. Keep this rhythm.",
+        "ja": "いいリズムで走れてる。クリーンに続けるよ。",
+        "pt": "Estamos num bom ritmo. Seguimos limpos."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/idle_02.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/idle_02.wav"
+      },
+      "duration": {
+        "en": 3.02,
+        "ja": 3.42
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 542,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "idle_03",
+      "category": "instrucao",
+      "event": "idle",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "All quiet on the pit wall. Continue like this.",
+        "ja": "ピットウォールは静か。このまま続行よ。",
+        "pt": "Tudo calmo no pit wall. Continuar assim."
+      },
+      "audio": {
+        "en": "res://assets/engineers/kaede/voice/en/idle_03.wav",
+        "ja": "res://assets/engineers/kaede/voice/ja/idle_03.wav"
+      },
+      "duration": {
+        "en": 3.82,
+        "ja": 2.78
+      },
+      "seed": {
+        "en": {
+          "seed": 42,
+          "manual": false
+        },
+        "ja": {
+          "seed": 42,
+          "manual": false
+        }
+      }
+    }
+  ]
+}

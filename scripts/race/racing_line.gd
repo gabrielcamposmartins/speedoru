@@ -13,10 +13,33 @@ extends RefCounted
 ##   sai largo cai.
 
 const G := 9.81
-## Aderência lateral do carro: a = (A0 + C·v²)·g (medido no drive_test: 2,2 g a 120 km/h,
-## 3,3 g a 220 km/h).
-const LAT_A0 := 1.75
-const LAT_C := 0.000406
+## Aderência lateral do carro: a = (A0 + C·v²)·g. Com o carro de 880 kg valiam A0 = 1,75 e
+## C = 0,000406 (drive_test: 2,14 g a 120 km/h e 3,07 g a 220 km/h). Com 1.100 kg
+## (F1Car.MASS_SCALE = 1,25) a parte da downforce, que é por kg, cai 25%, e o pneu mais carregado
+## rende ~3% menos (sensibilidade à carga): drive_test 1,99 g a 120 km/h e 2,69 g a 220 km/h. As
+## constantes novas guardam a mesma folga das antigas sobre o medido (2,8% a 120 e 6,5% a 220).
+const LAT_A0 := 1.70
+const LAT_C := 0.000312
+## O mesmo para a frenagem ((BRAKE_A0 + BRAKE_C·v²)·g; antes 1,9 e 0,00028) e para a aceleração:
+## limite de tração (antes 1,25 g), potência por kg (760 kW; antes sobre 800 kg) e arrasto por kg
+## (antes 0,00055).
+## (freada de 330 km/h até parar: 122 m com 880 kg, 136 m com 1.100 kg; a conta dá 22% a mais
+## nos dois casos)
+const BRAKE_A0 := 1.775
+const BRAKE_C := 0.000217
+const ACCEL_GRIP := 1.2
+## Troca de lado (chicanes, esses): entre dois ápices para lados opostos a curvatura passa por
+## zero, e a conta de curva deixava o bot acelerar ali e chegar rápido demais ao segundo ápice,
+## que o carro (mais pesado, mais lento para mudar de direção) não contornava. Onde a curvatura
+## troca de sinal a menos de FLICK_REACH metros, vale a curvatura mais fechada desse trecho: a
+## velocidade do ápice se mantém durante a troca de lado, e com FLICK_GRIP da aderência (o bot
+## anda sempre um pouco acima do alvo nos trechos lentos: o controle dele só freia de verdade
+## passando de 4 km/h acima). Só conta curvatura de verdade (raio menor que FLICK_RADIUS metros).
+const FLICK_REACH := 24.0
+const FLICK_RADIUS := 90.0
+const FLICK_GRIP := 0.88
+const POWER_PER_KG := 760000.0 / (800.0 * 1.25)
+const DRAG_PER_KG := 0.00055 / 1.25
 const TOP_SPEED := 94.0
 ## Margem de cada lado entre o centro do carro e a borda da pista (m).
 const EDGE_MARGIN := 1.3
@@ -28,6 +51,7 @@ const CAUTION_REACH := 20
 var path: TrackPath
 var margin := EDGE_MARGIN
 var lateral := PackedFloat32Array()
+var _corner := PackedFloat32Array()
 var positions := PackedVector3Array()
 var curvature := PackedFloat32Array()
 ## Fator de aderência por amostra (1 = normal; CAUTION perto de borda aberta por fora da curva).
@@ -63,8 +87,9 @@ func speed_profile(grip_scale: float, brake_scale: float, accel_scale := 1.0) ->
 		grade[i] = (path.points[(i + 1) % n].y - path.points[i].y) / ds
 		var h := 4
 		vert[i] = (path.points[(i + h) % n].y - 2.0 * path.points[i].y + path.points[(i - h + n) % n].y) / (h * h * ds * ds)
+	var corner := _corner_curvature()
 	for i in n:
-		var k := absf(curvature[i])
+		var k := corner[i]
 		var grip := grip_scale * (caution[i] if caution.size() == n else 1.0)
 		var denom := k - LAT_C * G * grip
 		v[i] = TOP_SPEED if denom <= 1e-5 else minf(sqrt(LAT_A0 * G * grip / denom), TOP_SPEED)
@@ -78,14 +103,40 @@ func speed_profile(grip_scale: float, brake_scale: float, accel_scale := 1.0) ->
 		for k in range(n - 1, -1, -1):
 			var i := k
 			var j := (i + 1) % n
-			var a_brake := (1.9 + 0.00028 * v[j] * v[j]) * G * brake_scale + G * grade[i]
+			var a_brake := (BRAKE_A0 + BRAKE_C * v[j] * v[j]) * G * brake_scale + G * grade[i]
 			v[i] = minf(v[i], sqrt(v[j] * v[j] + 2.0 * maxf(a_brake, 1.0) * ds))
 	for pass_i in 2:
 		for i in n:
 			var j := (i + 1) % n
-			var a_acc := minf(1.25 * G, 760000.0 * accel_scale / (800.0 * maxf(v[i], 5.0))) - 0.00055 * v[i] * v[i] - G * grade[i]
+			var a_acc := minf(ACCEL_GRIP * G, POWER_PER_KG * accel_scale / maxf(v[i], 5.0)) - DRAG_PER_KG * v[i] * v[i] - G * grade[i]
 			v[j] = minf(v[j], sqrt(v[i] * v[i] + 2.0 * maxf(a_acc, 0.2) * ds))
 	return v
+
+
+## Curvatura (em módulo) que vale em cada amostra para o limite de curva: a da própria amostra
+## ou, numa troca de lado (curvatura de verdade para os dois lados a até FLICK_REACH metros), a
+## mais fechada do trecho, com FLICK_GRIP da aderência. Calculada uma vez por linha.
+func _corner_curvature() -> PackedFloat32Array:
+	var n := path.size()
+	if _corner.size() == n:
+		return _corner
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var reach := maxi(roundi(FLICK_REACH / path.spacing), 1)
+	var k_min := 1.0 / FLICK_RADIUS
+	for i in n:
+		var left := 0.0
+		var right := 0.0
+		for d in range(-reach, reach + 1):
+			var c := curvature[posmod(i + d, n)]
+			if c >= k_min:
+				left = maxf(left, c)
+			elif c <= -k_min:
+				right = maxf(right, -c)
+		var k := absf(curvature[i])
+		out[i] = maxf(k, maxf(left, right)) / FLICK_GRIP if left > 0.0 and right > 0.0 else k
+	_corner = out
+	return out
 
 
 ## Cautela nas curvas com borda aberta por fora (lado oposto à curvatura), estendida CAUTION_REACH

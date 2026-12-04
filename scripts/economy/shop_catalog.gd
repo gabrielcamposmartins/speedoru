@@ -5,8 +5,10 @@ extends RefCounted
 ## * Moeda única: créditos, ganhos correndo (conta nova começa com 10.000).
 ## * Ticket = um giro numa roleta (2.500 créditos). Sem estoque, sem pacote, sem giro de 10, sem
 ##   desconto: cada giro é uma cobrança. Duas roletas temáticas, cada peça mora numa só.
-## * As roletas sorteiam PEÇAS de desempenho, DECALQUES, as cores de luz (BRILHO DO BOOST e NEON) e
-##   RASTROS DE PARTÍCULAS (o carro solta bolhas, estrelas, fogo no chão, raios…: CarParticles).
+## * As roletas sorteiam PEÇAS de desempenho, DECALQUES, as cores de luz (BRILHO DO BOOST e NEON),
+##   RASTROS DE PARTÍCULAS (o carro solta bolhas, estrelas, fogo no chão, raios…: CarParticles) e
+##   os ÍCONES e BANNERS do card de jogador (o cartão que aparece nas salas online; arte desenhada
+##   em código: CardArt).
 ##   As outras cores (carro, capacete, macacão, rodas) são livres no Estúdio; as pinturas prontas
 ##   (PAINTS) são atalhos grátis.
 ## * Cada giro sorteia um DEGRAU de raridade com fatia fixa (RARITIES) e, dentro dele, uma peça
@@ -43,6 +45,8 @@ const TYPES := [
 	["trail", "Aura", 1.3],
 	["signal", "Luz de ultrapassagem", 1.2],
 	["title", "Títulos", 1.5],
+	["icon", "Ícones do card", 0.8],
+	["banner", "Banners do card", 0.9],
 ]
 ## Campos de cor que só aceitam cores ganhas (itens desses tipos); os outros são livres.
 const GACHA_COLORS := ["boost", "neon"]
@@ -126,7 +130,12 @@ const FREE := {
 	"boost_akane": {"type": "boost", "name": "Ciano", "color": "38f2ff"},
 	"decal_estrela": {"type": "decal", "name": "Estrela", "decal": "estrela"},
 	"decal_alvo": {"type": "decal", "name": "Disco de número", "decal": "alvo"},
+	"icon_helmet": {"type": "icon", "name": "Capacete", "art": "helmet"},
+	"banner_grid": {"type": "banner", "name": "Grade neon", "art": "grid"},
 }
+## Ícone e banner do card de quem não escolheu nenhum.
+const DEFAULT_ICON := "icon_helmet"
+const DEFAULT_BANNER := "banner_grid"
 
 ## Itens das roletas: id -> {type, name, rarity, roulette, (slot+variant | decal | color)}.
 ## Peças de desempenho trocam uma coisa por outra (nunca são melhores em tudo).
@@ -178,6 +187,20 @@ const ITEMS := {
 	"trail_bubbles": {"type": "trail", "name": "Bolhas de sabão", "rarity": 1, "roulette": "neon", "effect": "bubbles"},
 	"trail_snow": {"type": "trail", "name": "Flocos de neve", "rarity": 0, "roulette": "neon", "effect": "snow"},
 	"trail_rainbow": {"type": "trail", "name": "Arco-íris", "rarity": 3, "roulette": "neon", "effect": "rainbow"},
+	"icon_star": {"type": "icon", "name": "Estrela", "rarity": 0, "roulette": "neon", "art": "star"},
+	"icon_bolt": {"type": "icon", "name": "Raio", "rarity": 0, "roulette": "neon", "art": "bolt"},
+	"icon_moon": {"type": "icon", "name": "Lua", "rarity": 1, "roulette": "neon", "art": "moon"},
+	"icon_cat": {"type": "icon", "name": "Gatinho", "rarity": 1, "roulette": "neon", "art": "cat"},
+	"icon_sakura": {"type": "icon", "name": "Flor de cerejeira", "rarity": 2, "roulette": "neon", "art": "sakura"},
+	"icon_comet": {"type": "icon", "name": "Cometa", "rarity": 2, "roulette": "neon", "art": "comet"},
+	"icon_ghost": {"type": "icon", "name": "Fantasminha", "rarity": 3, "roulette": "neon", "art": "ghost"},
+	"icon_gem": {"type": "icon", "name": "Diamante", "rarity": 4, "roulette": "neon", "art": "gem"},
+	"banner_stripes": {"type": "banner", "name": "Listras neon", "rarity": 0, "roulette": "neon", "art": "stripes"},
+	"banner_waves": {"type": "banner", "name": "Ondas", "rarity": 1, "roulette": "neon", "art": "waves"},
+	"banner_city": {"type": "banner", "name": "Cidade neon", "rarity": 2, "roulette": "neon", "art": "city"},
+	"banner_stars": {"type": "banner", "name": "Céu estrelado", "rarity": 2, "roulette": "neon", "art": "stars"},
+	"banner_sakura": {"type": "banner", "name": "Chuva de pétalas", "rarity": 3, "roulette": "neon", "art": "sakura"},
+	"banner_aurora": {"type": "banner", "name": "Aurora", "rarity": 4, "roulette": "neon", "art": "aurora"},
 	# --- Roleta Dragão (id "inferno", o nome antigo, que fica nos perfis e no servidor) --------
 	"part_rear_wing_lowdf": {"type": "part", "name": "Asa traseira de baixa carga", "rarity": 3, "roulette": "inferno", "slot": "rear_wing", "variant": "lowdf"},
 	"part_rear_wing_highdf": {"type": "part", "name": "Asa traseira de alta carga", "rarity": 3, "roulette": "inferno", "slot": "rear_wing", "variant": "highdf"},
@@ -223,6 +246,21 @@ const ITEMS := {
 	"trail_embers": {"type": "trail", "name": "Brasas", "rarity": 3, "roulette": "inferno", "effect": "embers"},
 	"trail_coins": {"type": "trail", "name": "Chuva de moedas", "rarity": 2, "roulette": "inferno", "effect": "coins"},
 	"trail_smoke": {"type": "trail", "name": "Fumaça colorida", "rarity": 1, "roulette": "inferno", "effect": "smoke"},
+	"icon_tyre": {"type": "icon", "name": "Pneu", "rarity": 0, "roulette": "inferno", "art": "tyre"},
+	"icon_flag": {"type": "icon", "name": "Bandeira quadriculada", "rarity": 0, "roulette": "inferno", "art": "flag"},
+	"icon_wrench": {"type": "icon", "name": "Chave inglesa", "rarity": 1, "roulette": "inferno", "art": "wrench"},
+	"icon_flame": {"type": "icon", "name": "Chama", "rarity": 1, "roulette": "inferno", "art": "flame"},
+	"icon_trophy": {"type": "icon", "name": "Troféu", "rarity": 2, "roulette": "inferno", "art": "trophy"},
+	"icon_skull": {"type": "icon", "name": "Caveira", "rarity": 2, "roulette": "inferno", "art": "skull"},
+	"icon_crown": {"type": "icon", "name": "Coroa", "rarity": 3, "roulette": "inferno", "art": "crown"},
+	"icon_dragon_eye": {"type": "icon", "name": "Olho de dragão", "rarity": 4, "roulette": "inferno", "art": "dragon_eye"},
+	"banner_checker": {"type": "banner", "name": "Quadriculado", "rarity": 0, "roulette": "inferno", "art": "checker"},
+	"banner_speed": {"type": "banner", "name": "Linhas de velocidade", "rarity": 1, "roulette": "inferno", "art": "speed"},
+	"banner_carbon": {"type": "banner", "name": "Fibra de carbono", "rarity": 1, "roulette": "inferno", "art": "carbon"},
+	"banner_sunset": {"type": "banner", "name": "Pôr do sol", "rarity": 2, "roulette": "inferno", "art": "sunset"},
+	"banner_scales": {"type": "banner", "name": "Escamas de dragão", "rarity": 3, "roulette": "inferno", "art": "scales"},
+	"banner_flames": {"type": "banner", "name": "Chamas", "rarity": 3, "roulette": "inferno", "art": "flames"},
+	"banner_magma": {"type": "banner", "name": "Magma", "rarity": 4, "roulette": "inferno", "art": "magma"},
 	# --- Exclusivos (fora da loja) ------------------------------------------------
 	"signal_police": {"type": "signal", "name": "Sirene", "rarity": 4, "roulette": "exclusive", "signal": "police"},
 	"part_rear_wing_royal": {"type": "part", "name": "Asa traseira Coroa Real", "rarity": 4, "roulette": "exclusive", "slot": "rear_wing", "variant": "royal"},
@@ -266,6 +304,20 @@ static func is_exclusive(id: String) -> bool:
 ## Título de um item do tipo "title" ("" se não é).
 static func title_of(id: String) -> String:
 	return str(item(id).get("title", ""))
+
+
+## Arte (id do CardArt) de um item do tipo "icon" ou "banner"; id vazio ou de outro tipo = a arte
+## padrão daquele tipo.
+static func card_art(id: String, type: String) -> String:
+	var it := item(id)
+	if str(it.get("type", "")) != type:
+		it = item(DEFAULT_ICON if type == "icon" else DEFAULT_BANNER)
+	return str(it.get("art", ""))
+
+
+## Raridade de um item do card (-1 = o padrão, grátis).
+static func card_rarity(id: String) -> int:
+	return int(ITEMS[id]["rarity"]) if ITEMS.has(id) else -1
 
 
 ## Estilo de luz de ultrapassagem de um item do tipo "signal" ("" = âmbar padrão).

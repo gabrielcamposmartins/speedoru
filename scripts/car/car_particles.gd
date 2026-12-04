@@ -339,13 +339,15 @@ func _build(id: String) -> void:
 			ribbon.global_transform = Transform3D.IDENTITY
 			ribbon.set_meta("anchor", Vector3(0, 0.55, rear_z - 0.5))
 			_ribbons.append(ribbon)
-			var glints := _emitter(Shape.STAR, Orient.BILLBOARD, Vector2(0.3, 0.3), 90, 1.0, 0.4)
+			var glints := _emitter(Shape.STAR, Orient.BILLBOARD, Vector2(0.3, 0.3), 56, 1.0, 0.4)
 			glints.position = Vector3(0, 0.6, rear_z - 0.8)
 			var pg := _box(glints, Vector3(0.6, 0.35, 0.4), Vector3(0, 0.3, -1), 70.0, 0.5, 1.8, Vector3.ZERO)
 			_motion(glints, 0.85, 1.0, 12.0)
 			_spin(pg, 90.0)
 			_scale(pg, 0.5, 1.2, [Vector2(0, 0.0), Vector2(0.2, 1.0), Vector2(1, 0.0)])
 			pg.color_initial_ramp = _palette([Color("ffffff"), Color("fff3b0"), Color("bff6ff"), Color("ffd1f5")])
+			# (estrelinhas discretas, como a faixa: no máximo meio opacas)
+			pg.color_ramp = _alpha_ramp([[0.0, 0.0], [0.15, 0.5], [1.0, 0.0]])
 
 
 ## Rastro visto da câmera de perseguição: a partícula herda parte da velocidade do carro e um

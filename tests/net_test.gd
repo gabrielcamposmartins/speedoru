@@ -316,6 +316,29 @@ func _run() -> void:
 	r = await a.request("ranking")
 	var tabs: Dictionary = r.get("tabs", {})
 	_check(tabs.has("geral") and tabs.has("wins") and tabs.has("best_lap"), "ranking com as abas")
+	# Recordes por pista: Monza (95 s, das corridas acima) e uma volta em Mônaco
+	r = await a.request("solo_result", {"laps": 3, "laps_total": 3, "difficulty": 0, "race_time": 240.0, "best_lap": 71.5, "finished": true,
+		"pos": 2, "total": 10, "grid": 5, "lap_times": [80.0, 75.0, 71.5], "track": "monaco"})
+	_check(r.get("ok", false), "corrida solo em Mônaco aceita")
+	r = await a.request("solo_result", {"laps": 3, "laps_total": 3, "difficulty": 0, "race_time": 250.0, "best_lap": 74.0, "finished": true,
+		"pos": 2, "total": 10, "grid": 5, "lap_times": [80.0, 75.0, 74.0], "track": "monaco"})
+	r = await a.request("profile_of")
+	var recs: Dictionary = r.get("records", {})
+	_check(is_equal_approx(float(recs.get("monza", 0.0)), 95.0) and is_equal_approx(float(recs.get("monaco", 0.0)), 71.5) and recs.size() == 2,
+		"perfil com o recorde de cada pista (Monza 95,0 e Mônaco 71,5; volta pior não troca): %s" % str(recs))
+	_check(is_equal_approx(float(r.get("best_lap", 0.0)), 95.0), "best_lap continua sendo o de Monza")
+	_check(str((r.get("history", []) as Array)[0].get("track", "")) == "monaco", "histórico diz a pista de cada corrida")
+	r = await a.request("ranking")
+	tabs = r.get("tabs", {})
+	var monaco_rows: Array = tabs.get(Ranking.lap_tab("monaco"), {}).get("rows", [])
+	_check(monaco_rows.size() == 1 and monaco_rows[0]["id"] == a_id and is_equal_approx(float(monaco_rows[0]["value"]), 71.5),
+		"ranking de volta mais rápida de Mônaco (recorde novo aparece na hora)")
+	var monza_rows: Array = tabs.get("best_lap", {}).get("rows", [])
+	_check(monza_rows.size() == 1 and is_equal_approx(float(monza_rows[0]["value"]), 95.0), "ranking de Monza separado do de Mônaco")
+	var every := true
+	for t: Dictionary in RaceSettings.TRACKS:
+		every = every and tabs.has(Ranking.lap_tab(str(t["id"])))
+	_check(every, "uma lista de volta mais rápida por pista")
 	var wins_rows: Array = tabs.get("wins", {}).get("rows", [])
 	_check(wins_rows.any(func(x: Dictionary) -> bool: return x["id"] == a_id), "A aparece no ranking de vitórias")
 	r = await a.request("set_title", {"title": "Lenda das pistas"})

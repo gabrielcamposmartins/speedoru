@@ -325,6 +325,8 @@ static func apply_mood(track: RaceTrack, time_of_day: int) -> void:
 		_bubbles.set_shader_parameter("intensity", u.bubbles)
 	PoseidonGate.apply_mood(time_of_day)
 	SeaCanyon.apply_mood(time_of_day)
+	# As fontes de luz da noite (corais atrás do vidro, águas-vivas-lanterna, lâmpadas e postes)
+	SeaReef.SEA_GLOW.apply_mood(time_of_day)
 	var root := track.get_node_or_null("Generated/SeaWorld")
 	var atmosphere := root.get_node_or_null("Atmosphere") as SeaAtmosphere if root else null
 	if atmosphere:

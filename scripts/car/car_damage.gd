@@ -106,6 +106,10 @@ func _ready() -> void:
 	car = get_parent() as F1Car
 	if car == null or Engine.is_editor_hint():
 		return
+	# Os limiares do código nativo (550 e 7500 N·s) foram medidos com o carro de 880 kg: com o
+	# carro mais pesado a mesma batida dá um impulso maior
+	impulse_threshold = 550.0 * F1Car.MASS_SCALE
+	impulse_full_damage = 7500.0 * F1Car.MASS_SCALE
 	car.parts_ready.connect(_setup)
 	_create_effects()
 
@@ -515,7 +519,8 @@ func _apply_to_car() -> void:
 			continue
 		var h := float(health.get(piece_name, 1.0))
 		car.wheel_broken[p.wheel] = detached.has(piece_name)
-		car.wheel_grip[p.wheel] = 0.8 + 0.2 * h
+		# (o modelo dos pneus junta com a aderência pela temperatura e escreve em wheel_grip)
+		car.wheel_damage_grip[p.wheel] = 0.8 + 0.2 * h
 		# Braço torto: a roda aponta para um lado (o carro puxa)
 		car.wheel_toe[p.wheel] = (1.0 - h) * 0.05 * signf(p.axis.x)
 	_smoke.emitting = float(health.get("engine", 1.0)) < 0.6

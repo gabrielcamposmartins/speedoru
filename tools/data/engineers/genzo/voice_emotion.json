@@ -1,0 +1,273 @@
+{
+  "samples": {
+    "en": {
+      "firm": {
+        "line": "pit_call_01",
+        "text": "Box, box. The tyres have had enough. The crew is ready.",
+        "calm": {
+          "duration": 5.02,
+          "rms_db": -20.5,
+          "peak": 0.891,
+          "high_ratio": 0.117,
+          "centroid_hz": 1259,
+          "level_std_db": 6.0,
+          "pause_ratio": 0.4,
+          "voiced_ratio": 0.34,
+          "f0_median": 133,
+          "f0_p5": 99,
+          "f0_p95": 440,
+          "f0_range_st": 25.8,
+          "f0_std_st": 6.1,
+          "chars_per_s": 11.0
+        },
+        "tone": {
+          "duration": 5.26,
+          "rms_db": -19.0,
+          "peak": 0.93,
+          "high_ratio": 0.127,
+          "centroid_hz": 1312,
+          "level_std_db": 4.9,
+          "pause_ratio": 0.41,
+          "voiced_ratio": 0.29,
+          "f0_median": 161,
+          "f0_p5": 119,
+          "f0_p95": 378,
+          "f0_range_st": 19.9,
+          "f0_std_st": 4.8,
+          "chars_per_s": 10.5
+        },
+        "voice": "genzo@ac11b47ec4",
+        "calm_voice": "genzo@ac11b47ec4",
+        "delta": {
+          "f0_median_st": 3.3,
+          "f0_range_st": -5.9,
+          "high_ratio": 0.01,
+          "level_db": 1.5,
+          "rate_pct": -5
+        }
+      },
+      "pleased": {
+        "line": "fastest_lap_01",
+        "text": "Fastest lap of the race. Nobody has gone quicker.",
+        "calm": {
+          "duration": 3.5,
+          "rms_db": -20.2,
+          "peak": 0.891,
+          "high_ratio": 0.038,
+          "centroid_hz": 829,
+          "level_std_db": 6.4,
+          "pause_ratio": 0.34,
+          "voiced_ratio": 0.51,
+          "f0_median": 137,
+          "f0_p5": 95,
+          "f0_p95": 169,
+          "f0_range_st": 10.0,
+          "f0_std_st": 4.4,
+          "chars_per_s": 14.0
+        },
+        "tone": {
+          "duration": 2.94,
+          "rms_db": -19.0,
+          "peak": 0.656,
+          "high_ratio": 0.069,
+          "centroid_hz": 911,
+          "level_std_db": 5.7,
+          "pause_ratio": 0.2,
+          "voiced_ratio": 0.58,
+          "f0_median": 194,
+          "f0_p5": 158,
+          "f0_p95": 419,
+          "f0_range_st": 16.9,
+          "f0_std_st": 5.2,
+          "chars_per_s": 16.7
+        },
+        "voice": "genzo@ac11b47ec4",
+        "calm_voice": "genzo@efb2445b32",
+        "delta": {
+          "f0_median_st": 6.0,
+          "f0_range_st": 6.9,
+          "high_ratio": 0.031,
+          "level_db": 1.2,
+          "rate_pct": 19
+        }
+      },
+      "excited": {
+        "line": "finish_win_01",
+        "text": "That is the win! P1! What a drive!",
+        "calm": {
+          "duration": 4.14,
+          "rms_db": -20.0,
+          "peak": 0.523,
+          "high_ratio": 0.095,
+          "centroid_hz": 1106,
+          "level_std_db": 5.3,
+          "pause_ratio": 0.33,
+          "voiced_ratio": 0.62,
+          "f0_median": 381,
+          "f0_p5": 209,
+          "f0_p95": 455,
+          "f0_range_st": 13.5,
+          "f0_std_st": 4.2,
+          "chars_per_s": 8.2
+        },
+        "tone": {
+          "duration": 3.26,
+          "rms_db": -17.5,
+          "peak": 0.819,
+          "high_ratio": 0.12,
+          "centroid_hz": 1152,
+          "level_std_db": 6.1,
+          "pause_ratio": 0.24,
+          "voiced_ratio": 0.69,
+          "f0_median": 282,
+          "f0_p5": 180,
+          "f0_p95": 357,
+          "f0_range_st": 11.9,
+          "f0_std_st": 3.9,
+          "chars_per_s": 10.4
+        },
+        "voice": "genzo@ac11b47ec4",
+        "calm_voice": "genzo@ac11b47ec4",
+        "delta": {
+          "f0_median_st": -5.2,
+          "f0_range_st": -1.6,
+          "high_ratio": 0.025,
+          "level_db": 2.5,
+          "rate_pct": 27
+        }
+      },
+      "tense": {
+        "line": "crash_heavy_01",
+        "text": "That was a big one. All okay? Checking the car.",
+        "calm": {
+          "duration": 5.98,
+          "rms_db": -20.4,
+          "peak": 0.891,
+          "high_ratio": 0.047,
+          "centroid_hz": 653,
+          "level_std_db": 4.8,
+          "pause_ratio": 0.53,
+          "voiced_ratio": 0.41,
+          "f0_median": 124,
+          "f0_p5": 97,
+          "f0_p95": 177,
+          "f0_range_st": 10.4,
+          "f0_std_st": 3.5,
+          "chars_per_s": 7.9
+        },
+        "tone": {
+          "duration": 4.14,
+          "rms_db": -19.5,
+          "peak": 0.774,
+          "high_ratio": 0.096,
+          "centroid_hz": 910,
+          "level_std_db": 5.6,
+          "pause_ratio": 0.26,
+          "voiced_ratio": 0.58,
+          "f0_median": 157,
+          "f0_p5": 105,
+          "f0_p95": 393,
+          "f0_range_st": 22.9,
+          "f0_std_st": 5.7,
+          "chars_per_s": 11.4
+        },
+        "voice": "genzo@ac11b47ec4",
+        "calm_voice": "genzo@ac11b47ec4",
+        "delta": {
+          "f0_median_st": 4.1,
+          "f0_range_st": 12.5,
+          "high_ratio": 0.049,
+          "level_db": 0.9,
+          "rate_pct": 44
+        }
+      }
+    },
+    "ja": {}
+  },
+  "tones": {
+    "en": {
+      "calm": {
+        "lines": 57,
+        "f0_median": 134.0,
+        "f0_range_st": 19.6,
+        "high_ratio": 0.08,
+        "rms_db": -20.0,
+        "chars_per_s": 12.1
+      },
+      "firm": {
+        "lines": 13,
+        "f0_median": 152.0,
+        "f0_range_st": 12.2,
+        "high_ratio": 0.14,
+        "rms_db": -19.0,
+        "chars_per_s": 12.0
+      },
+      "tense": {
+        "lines": 4,
+        "f0_median": 126.0,
+        "f0_range_st": 9.35,
+        "high_ratio": 0.12,
+        "rms_db": -19.5,
+        "chars_per_s": 11.15
+      },
+      "pleased": {
+        "lines": 15,
+        "f0_median": 194.0,
+        "f0_range_st": 17.5,
+        "high_ratio": 0.11,
+        "rms_db": -19.0,
+        "chars_per_s": 11.9
+      },
+      "excited": {
+        "lines": 1,
+        "f0_median": 282.0,
+        "f0_range_st": 11.9,
+        "high_ratio": 0.12,
+        "rms_db": -17.5,
+        "chars_per_s": 10.4
+      }
+    },
+    "ja": {
+      "calm": {
+        "lines": 57,
+        "f0_median": 123.0,
+        "f0_range_st": 8.9,
+        "high_ratio": 0.07,
+        "rms_db": -20.0,
+        "chars_per_s": 4.7
+      },
+      "firm": {
+        "lines": 13,
+        "f0_median": 151.0,
+        "f0_range_st": 13.7,
+        "high_ratio": 0.17,
+        "rms_db": -19.0,
+        "chars_per_s": 5.3
+      },
+      "tense": {
+        "lines": 4,
+        "f0_median": 113.5,
+        "f0_range_st": 8.75,
+        "high_ratio": 0.06,
+        "rms_db": -19.5,
+        "chars_per_s": 4.95
+      },
+      "pleased": {
+        "lines": 15,
+        "f0_median": 161.0,
+        "f0_range_st": 10.0,
+        "high_ratio": 0.08,
+        "rms_db": -19.0,
+        "chars_per_s": 5.0
+      },
+      "excited": {
+        "lines": 1,
+        "f0_median": 270.0,
+        "f0_range_st": 11.1,
+        "high_ratio": 0.14,
+        "rms_db": -18.0,
+        "chars_per_s": 5.8
+      }
+    }
+  }
+}

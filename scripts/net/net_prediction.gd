@@ -234,6 +234,10 @@ func _apply_authority(c: Dictionary) -> void:
 	if car.config and compound != car.config.tyre_compound:
 		car.change_tyres(compound)
 	car.tire_wear = c["wear"]
+	# Temperatura: a do servidor manda (o modelo local segue dela entre um instantâneo e outro)
+	for k in 4:
+		if absf(car.tire_temp[k] - c["temp"][k]) > 1.5:
+			car.tire_temp[k] = c["temp"][k]
 	car.tire_usage = c["usage"]
 	var dmg: PackedFloat32Array = c["damage"]
 	car.damage_front_downforce = dmg[0]

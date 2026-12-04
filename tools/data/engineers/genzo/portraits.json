@@ -1,0 +1,63 @@
+{
+  "size": [
+    640,
+    798
+  ],
+  "source_size": [
+    1024,
+    1536
+  ],
+  "harmonized": true,
+  "scale": 1.0,
+  "crop_top": 260,
+  "expressions": {
+    "neutral": {
+      "shift": [
+        0,
+        0
+      ],
+      "delta_e": 0.0,
+      "cut": []
+    },
+    "talking": {
+      "shift": [
+        -4,
+        23
+      ],
+      "delta_e": 0.26,
+      "cut": []
+    },
+    "happy": {
+      "shift": [
+        0,
+        0
+      ],
+      "delta_e": 0.17,
+      "cut": []
+    },
+    "angry": {
+      "shift": [
+        0,
+        18
+      ],
+      "delta_e": 0.21,
+      "cut": []
+    },
+    "worried": {
+      "shift": [
+        0,
+        0
+      ],
+      "delta_e": 0.27,
+      "cut": []
+    },
+    "laughing": {
+      "shift": [
+        10,
+        21
+      ],
+      "delta_e": 0.23,
+      "cut": []
+    }
+  }
+}

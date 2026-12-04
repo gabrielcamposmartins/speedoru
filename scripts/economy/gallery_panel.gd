@@ -9,7 +9,8 @@ extends HBoxContainer
 ## devolve se sair repetida e o botão Equipar (se for sua) ou Ir à loja (se faltar).
 
 const TYPE_ICONS := {"part": "parts", "decal": "decals", "boost": "boost", "neon": "neon", "trail": "trail", "signal": "signal",
-	"title": "title"}
+	"title": "title", "icon": "icon", "banner": "banner"}
+const CardArt := preload("res://scripts/ui/card_art.gd")
 
 var type := "part"
 var selected_id := ""
@@ -131,7 +132,7 @@ func _tile(id: String) -> StudioPanel.OptionTile:
 			t.art_kind = "glow"
 		"trail":
 			t.art_kind = "trail"
-		"signal", "title":
+		"signal", "title", "icon", "banner":
 			t.art_kind = it["type"]
 		"part":
 			t.art_kind = "part"
@@ -261,6 +262,9 @@ func _build_details() -> void:
 	if it["type"] == "title":
 		b.text = "Escolha o título no seu perfil online" if owned else "Prêmio exclusivo"
 		b.disabled = true
+	elif it["type"] in ["icon", "banner"] and owned and str(_profile.equipped.get("card_" + str(it["type"]), "")) == ("" if free else selected_id):
+		b.text = "✓ NO SEU CARD"
+		b.disabled = true
 	elif not owned and _profile.known(selected_id):
 		b.text = "Conecte para usar" if _profile.mode == "local" else "Só vale offline"
 		b.disabled = true
@@ -300,6 +304,8 @@ func _equip(id: String) -> void:
 			_profile.equip_signal(id)
 		"title":
 			pass
+		"icon", "banner":
+			_profile.equip_card(it["type"], id)
 		"decal":
 			# Nas laterais (o lugar mais visível); o Estúdio troca de lugar, cor, posição e tamanho
 			_profile.set_decal("sidepods", ShopCatalog.decal_of(id))
@@ -403,6 +409,12 @@ class ItemCard extends Control:
 			"title":
 				StudioPanel.draw_title_art(ci, Rect2(art.position.x, art.position.y + art.size.y * 0.22, art.size.x,
 					art.size.y * 0.78), ShopCatalog.title_of(id), dim)
+			"icon":
+				CardArt.icon(ci, ShopCatalog.card_art(id, "icon"), Rect2(art.position.x, art.position.y + art.size.y * 0.2, art.size.x,
+					art.size.y * 0.8), dim)
+			"banner":
+				CardArt.banner(ci, ShopCatalog.card_art(id, "banner"), Rect2(art.position.x + 6.0, art.position.y + art.size.y * 0.32,
+					art.size.x - 12.0, art.size.y * 0.6), dim)
 			"part":
 				# Abaixo do selo de raridade
 				var box := Rect2(art.position.x + 8.0, art.position.y + art.size.y * 0.32, art.size.x - 16.0, art.size.y * 0.6)

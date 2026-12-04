@@ -1,0 +1,16 @@
+{
+  "engineers": [
+    {
+      "id": "genzo",
+      "name": "Gerald",
+      "data": "res://assets/engineers/genzo/engineer.json",
+      "portrait": "res://assets/engineers/genzo/portraits/neutral.png"
+    },
+    {
+      "id": "kaede",
+      "name": "Kaede",
+      "data": "res://assets/engineers/kaede/engineer.json",
+      "portrait": "res://assets/engineers/kaede/portraits/neutral.png"
+    }
+  ]
+}

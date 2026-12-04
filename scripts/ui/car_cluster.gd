@@ -1,7 +1,11 @@
 class_name CarCluster
 extends Control
 ## Painel do carro em corrida, minimalista e no canto inferior direito: velocidade, marcha, uma
-## barra fina de giro, uma de bateria e indicadores DRS/câmbio/TC/ABS só em texto. Fundo quase
+## barra fina de giro, uma de bateria e indicadores DRS/câmbio/TC/ABS. O DRS é uma plaqueta
+## inclinada: apagada sem permissão (regra de 1 s), contornada quando permitido, pulsando em ciano
+## com setas correndo quando dá para abrir agora (drs_ready, do HudAlerts) e cheia em verde
+## aberto; no instante em que fica disponível (drs_cue) e quando abre, sobe uma faixa por cima do
+## painel ("DRS ››› DISPONÍVEL" / "DRS ABERTO"). Fundo quase
 ## transparente (degradê para o canto), sem caixas. O status do carro (pneus e dano) fica num
 ## desenho compacto à parte (CarCluster.Status, na borda inferior esquerda).
 
@@ -11,6 +15,14 @@ const H := 128.0
 var car: F1Car
 
 var _battery_shown := 0.0
+## DRS: dá para abrir agora (HudAlerts); a faixa de aviso (tempo desde que apareceu, -1 = nenhuma;
+## tipo 0 = disponível, 1 = aberto) e o estado anterior do flap.
+var drs_ready := false
+var _drs_cue_t := -1.0
+var _drs_cue_kind := 0
+var _drs_was_open := false
+var _drs_glow := 0.0
+const DRS_CUE_TIME := 1.7
 
 
 func _ready() -> void:
@@ -28,7 +40,23 @@ func _process(delta: float) -> void:
 	if car == null:
 		return
 	_battery_shown = lerpf(_battery_shown, car.battery, 1.0 - exp(-12.0 * delta))
+	if car.drs_open and not _drs_was_open:
+		_drs_cue_kind = 1
+		_drs_cue_t = 0.0
+	_drs_was_open = car.drs_open
+	if _drs_cue_t >= 0.0:
+		_drs_cue_t += delta
+		# (a faixa de "disponível" some se o DRS deixou de estar disponível sem abrir)
+		if _drs_cue_t > DRS_CUE_TIME or (_drs_cue_kind == 0 and not drs_ready and _drs_cue_t > 0.25):
+			_drs_cue_t = -1.0
+	_drs_glow = move_toward(_drs_glow, 1.0 if drs_ready or car.drs_open else 0.0, delta * 6.0)
 	queue_redraw()
+
+
+## Aviso de "DRS disponível" (chamado pelo HudAlerts junto com o bipe).
+func drs_cue() -> void:
+	_drs_cue_kind = 0
+	_drs_cue_t = 0.0
 
 
 func _draw() -> void:
@@ -85,6 +113,8 @@ func _draw() -> void:
 	]
 	var x := 10.0
 	var f := Retro.display(700)
+	x = _draw_drs_plate(Vector2(x, H - 22.0), drs_off) + 12.0
+	flags.remove_at(0)
 	for fl in flags:
 		var lit: bool = fl[1]
 		var off: bool = fl.size() > 3 and fl[3]
@@ -98,9 +128,101 @@ func _draw() -> void:
 		x += f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 16.0
 
 
+## Plaqueta do DRS (inclinada, 50×15) no canto do painel; devolve o x onde ela termina.
+func _draw_drs_plate(at: Vector2, off: bool) -> float:
+	var w := 50.0
+	var h := 15.0
+	var skew := 5.0
+	var t := Time.get_ticks_msec() / 1000.0
+	var open := car.drs_open
+	var good := Retro.c("good")
+	var cyan := Retro.c("accent_2")
+	var quad := PackedVector2Array([at + Vector2(skew, 0), at + Vector2(w + skew, 0), at + Vector2(w, h), at + Vector2(0, h)])
+	var outline := quad.duplicate()
+	outline.append(quad[0])
+	var f := Retro.display(800)
+	var text_col: Color
+	if open:
+		# Aberto: cheia em verde, com um brilho em volta
+		draw_polyline(outline, Color(good, 0.35), 5.0)
+		draw_colored_polygon(quad, good)
+		text_col = Retro.c("bg")
+	elif drs_ready:
+		# Dá para abrir: pulsa em ciano e uma faixa de luz corre por dentro
+		var pulse := 0.5 + 0.5 * sin(t * 9.0)
+		draw_polyline(outline, Color(cyan, 0.15 + 0.3 * pulse), 5.0)
+		draw_colored_polygon(quad, Color(cyan, 0.16 + 0.2 * pulse))
+		var sweep := fposmod(t * 70.0, w + 16.0) - 8.0
+		var x0 := clampf(sweep, 0.0, w)
+		var x1 := clampf(sweep + 8.0, 0.0, w)
+		if x1 > x0:
+			draw_colored_polygon(PackedVector2Array([at + Vector2(x0 + skew, 0), at + Vector2(x1 + skew, 0), at + Vector2(x1, h), at + Vector2(x0, h)]),
+				Color(1, 1, 1, 0.35))
+		draw_polyline(outline, cyan, 1.5)
+		text_col = cyan.lerp(Color.WHITE, pulse * 0.6)
+	elif off:
+		# Sem permissão (regra de 1 s): apagada e riscada
+		draw_polyline(outline, Color(Retro.c("text_2"), 0.3), 1.0)
+		text_col = Color(Retro.c("text_2"), 0.4)
+	else:
+		draw_polyline(outline, Color(cyan if car.drs_rule_active else Retro.c("text_2"), 0.75), 1.0)
+		text_col = cyan if car.drs_rule_active else Retro.c("text_2")
+	Retro.draw_label(self, f, Vector2(at.x + skew * 0.5, at.y + h - 3.5), "DRS", HORIZONTAL_ALIGNMENT_CENTER, w, 11, text_col)
+	if off:
+		draw_line(at + Vector2(6, h * 0.5), at + Vector2(w - 1, h * 0.5), Color(Retro.c("text_2"), 0.4), 1.0)
+	_draw_drs_cue()
+	return at.x + w + skew
+
+
+## Faixa de aviso do DRS, por cima do painel: entra deslizando da direita, fica e some.
+func _draw_drs_cue() -> void:
+	if _drs_cue_t < 0.0:
+		return
+	var t := _drs_cue_t
+	var appear := ease(clampf(t / 0.16, 0.0, 1.0), 0.35)
+	var fade := 1.0 - clampf((t - (DRS_CUE_TIME - 0.35)) / 0.35, 0.0, 1.0)
+	var a := appear * fade
+	var open := _drs_cue_kind == 1
+	var main := Retro.c("good") if open else Retro.c("accent_2")
+	var w := 214.0
+	var h := 30.0
+	var skew := 9.0
+	var at := Vector2(W - w - 4.0 + (1.0 - appear) * 46.0, -h - 10.0)
+	var quad := PackedVector2Array([at + Vector2(skew, 0), at + Vector2(w + skew, 0), at + Vector2(w, h), at + Vector2(0, h)])
+	var outline := quad.duplicate()
+	outline.append(quad[0])
+	# Brilho, fundo escuro e contorno
+	draw_polyline(outline, Color(main, 0.22 * a), 8.0)
+	draw_colored_polygon(quad, Color(Retro.c("bg"), 0.78 * a))
+	draw_polyline(outline, Color(main, a), 1.5)
+	# Bloco "DRS" cheio à esquerda
+	var bw := 62.0
+	draw_colored_polygon(PackedVector2Array([at + Vector2(skew, 0), at + Vector2(bw + skew, 0), at + Vector2(bw, h), at + Vector2(0, h)]),
+		Color(main, a))
+	var disp := Retro.display(900)
+	Retro.draw_label(self, disp, Vector2(at.x + skew * 0.5, at.y + h - 8.0), "DRS", HORIZONTAL_ALIGNMENT_CENTER, bw, 18, Color(Retro.c("bg"), a))
+	# Três setas acendendo em sequência (correm mais depressa com o flap aberto)
+	var cx := at.x + bw + 14.0
+	for k in 3:
+		var phase := fposmod(t * (5.0 if open else 3.2) - k * 0.33, 1.0)
+		var ca := (0.25 + 0.75 * (1.0 - phase)) * a
+		var p := Vector2(cx + k * 11.0 + skew * 0.5, at.y + h * 0.5)
+		draw_polyline(PackedVector2Array([p + Vector2(-3, -7), p + Vector2(3, 0), p + Vector2(-5, 7)]), Color(main, ca), 2.5)
+	Retro.draw_label(self, Retro.display(800), Vector2(cx + 36.0, at.y + h - 9.5), "ABERTO" if open else "DISPONÍVEL",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(Retro.c("text"), a))
+	# Um risco de luz atravessa a faixa quando ela aparece
+	var flash := clampf(t / 0.45, 0.0, 1.0)
+	if flash < 1.0:
+		var fx := lerpf(0.0, w, flash)
+		draw_line(at + Vector2(fx + skew, 0), at + Vector2(fx, h), Color(1, 1, 1, 0.8 * (1.0 - flash) * a), 3.0)
+
+
 ## Status do carro compacto (borda inferior esquerda): o carro visto de cima; cada pneu é uma mini
 ## barra (preenchimento = quanto resta, contorno = aderência em uso, pisca patinando/travando) com o
-## % ao lado; as peças mostram o dano por cor; uma linha de texto com composto e dano.
+## % ao lado e, embaixo dele, a temperatura do pneu (°C) na cor do medidor — branco gelado, azul
+## frio, amarelo na janela ideal do composto, laranja quente, vermelho superaquecido
+## (F1Car.TYRES.temp_color) —, repetida num filete na borda de fora do pneu; as peças mostram o
+## dano por cor; uma linha de texto com composto e dano.
 class Status extends Control:
 	const DAMAGE_LAYOUT := {
 		"front_wing_L": Rect2(2, 2, 27, 10), "front_wing_R": Rect2(31, 2, 27, 10),
@@ -165,6 +287,7 @@ class Status extends Control:
 		# Pneus: preenchimento = vida restante, contorno = aderência em uso
 		var tblink := int(Time.get_ticks_msec() / 90) % 2 == 0
 		var font := Retro.display(700)
+		var compound: int = car.config.tyre_compound if car.config else 1
 		for i in mini(4, car.tire_usage.size()):
 			var tr: Rect2 = TYRES[i]
 			tr.position += origin
@@ -175,11 +298,16 @@ class Status extends Control:
 			draw_rect(Rect2(tr.position.x, tr.end.y - fill_h, tr.size.x, fill_h), Color(wear_col, 0.85))
 			draw_rect(tr.grow(1.5), _grip_color(i, tblink), false, 2.0)
 			var right_side := i % 2 == 1
-			var tx := tr.end.x + 3 if right_side else tr.position.x - 25
-			Retro.draw_label(self, font, Vector2(tx, tr.get_center().y + 4), "%d" % roundi(left * 100.0), HORIZONTAL_ALIGNMENT_RIGHT if not right_side else HORIZONTAL_ALIGNMENT_LEFT,
-				22, 9, Retro.c("text_2"))
+			var tx := tr.end.x + 6 if right_side else tr.position.x - 34
+			var align := HORIZONTAL_ALIGNMENT_LEFT if right_side else HORIZONTAL_ALIGNMENT_RIGHT
+			Retro.draw_label(self, font, Vector2(tx, tr.get_center().y - 4), "%d" % roundi(left * 100.0), align, 28, 9, Retro.c("text_2"))
+			# Temperatura: a cor diz onde ela está em relação à janela ideal do composto
+			var temp: float = car.tire_temp[i]
+			var tcol: Color = F1Car.TYRES.temp_color(temp, compound)
+			draw_rect(Rect2(tr.end.x + 2.5 if right_side else tr.position.x - 5.0, tr.position.y, 2.5, tr.size.y), tcol)
+			# (o número da temperatura é o maior dos dois: é o que o piloto acompanha para aquecer)
+			Retro.draw_label(self, Retro.display(800), Vector2(tx, tr.get_center().y + 10), "%d°" % roundi(temp), align, 28, 12, tcol)
 		# Linha de texto: composto e dano
-		var compound: int = car.config.tyre_compound if car.config else 1
 		var ccol: Color = Retro.ctx(CarConfig.COMPOUND_COLORS[compound])
 		var y := origin.y + 162
 		draw_circle(Vector2(origin.x - 18, y - 4), 5.0, ccol)

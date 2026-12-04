@@ -4,9 +4,13 @@ extends RefCounted
 ## de todas as contas salvas:
 ##
 ## * Abas: Vitórias (1º lugar em qualquer corrida), Ganhos (créditos ganhos desde sempre), Volta
-##   mais rápida (recorde em Monza, menor é melhor) e Geral.
+##   mais rápida (menor é melhor; uma lista por pista: "best_lap" é a de Monza e "lap_<pista>" as
+##   das outras, ver lap_tab) e Geral.
+##   O recorde de Monza fica em best_lap da conta e os das outras pistas nos contadores
+##   (best_lap_<pista>); records() junta tudo num dicionário {pista: tempo}.
 ## * Geral: cada aba vale até 1.000 pontos; a conta recebe a fração do líder daquela aba
-##   (round(valor / líder × 1000); na volta, round(líder / valor × 1000)).
+##   (round(valor / líder × 1000); na volta, round(líder / valor × 1000)). Na volta mais rápida
+##   vale a de Monza (as listas das outras pistas não entram no Geral).
 ## * Entra quem tem valor acima de zero; ordem pelo valor, empates pelo nome e depois pelo id;
 ##   empatados dividem a posição (1, 2, 2, 4); até 50 linhas, e quem fica de fora vê a própria
 ##   posição numa linha "você". Sem temporadas.
@@ -20,7 +24,29 @@ const TABS := [
 ]
 
 
+## Prefixo das listas de volta mais rápida das pistas que não são Monza.
+const LAP_PREFIX := "lap_"
+
+
+## Nome da lista de volta mais rápida de uma pista.
+static func lap_tab(track: String) -> String:
+	return "best_lap" if track == "monza" else LAP_PREFIX + track
+
+
+## Recordes de uma conta por pista: {id da pista: melhor volta (s)}, só as pistas com tempo.
+static func records(best_monza: float, counters: Dictionary) -> Dictionary:
+	var out := {}
+	for t: Dictionary in RaceSettings.TRACKS:
+		var id: String = t["id"]
+		var v := best_monza if id == "monza" else float(counters.get("best_lap_" + id, 0.0))
+		if v > 0.0:
+			out[id] = v
+	return out
+
+
 static func value_of(tab: String, row: Dictionary) -> float:
+	if tab.begins_with(LAP_PREFIX):
+		return float(row["counters"].get("best_" + tab, 0.0))
 	match tab:
 		"wins":
 			return float(row["counters"].get("wins", 0))
@@ -75,11 +101,33 @@ static func build(rows: Array) -> Dictionary:
 			if a["name"] != b["name"]:
 				return a["name"] < b["name"]
 			return a["id"] < b["id"])
-		# Empatados dividem a posição (1, 2, 2, 4)
-		for k in list.size():
-			list[k]["pos"] = k + 1 if k == 0 or list[k]["value"] != list[k - 1]["value"] else list[k - 1]["pos"]
+		_positions(list)
 		out[t[0]] = list
+	# Volta mais rápida das outras pistas (a de Monza é a aba "best_lap")
+	for t: Dictionary in RaceSettings.TRACKS:
+		var tab := lap_tab(str(t["id"]))
+		if out.has(tab):
+			continue
+		var list := []
+		for r in rows:
+			var v := value_of(tab, r)
+			if v > 0.0:
+				list.append({"id": r["id"], "name": r["name"], "value": v, "detail": {}})
+		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if a["value"] != b["value"]:
+				return a["value"] < b["value"]
+			if a["name"] != b["name"]:
+				return a["name"] < b["name"]
+			return a["id"] < b["id"])
+		_positions(list)
+		out[tab] = list
 	return out
+
+
+## Empatados dividem a posição (1, 2, 2, 4).
+static func _positions(list: Array) -> void:
+	for k in list.size():
+		list[k]["pos"] = k + 1 if k == 0 or list[k]["value"] != list[k - 1]["value"] else list[k - 1]["pos"]
 
 
 ## Visão de uma conta: até 50 linhas por aba + a própria linha ("you") se ficou de fora.

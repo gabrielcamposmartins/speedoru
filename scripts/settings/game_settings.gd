@@ -14,6 +14,7 @@ extends Node
 
 signal changed(section: String, key: String)
 
+const PAD_HINTS := preload("res://scripts/ui/pad_hints.gd")
 const PATH := "user://settings.cfg"
 ## Versão dos controles salvos. Arquivos mais antigos mantêm as teclas do teclado, mas recebem os
 ## botões de controle atuais (ex.: o Start, botão 6, passou de Garagem para Pausa na versão 2).
@@ -104,6 +105,10 @@ const DEFAULTS := {
 	"performance": {"overlay": 0, "corner": 2, "online": 1},
 	"gameplay": {"racing_line": 2, "auto_update": true, "race_intro": true},
 	"audio": {"master": 1.0, "car": 1.0, "music": 1.0, "ambient": 1.0, "music_on": true, "track": 0, "mute_unfocused": true},
+	# Engenheiro no rádio (scripts/race/race_engineer.gd): modo de cada engenheiro ({id: 0 desligado,
+	# 1 só a foto, 2 só o áudio, 3 foto e áudio}; quem não está na lista = 3), idioma da voz
+	# (0 inglês, 1 japonês; a legenda é sempre em português) e volume do rádio
+	"engineer": {"modes": {}, "language": 0, "volume": 1.0},
 }
 
 ## Predefinições gráficas: chaves de "graphics" aplicadas juntas (Baixo, Médio, Alto, Ultra).
@@ -168,6 +173,8 @@ func _register_extra_actions() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# Dicas de botão do controle na interface: ligam com o controle, somem com teclado e mouse
+	PAD_HINTS.note_event(event)
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion or Retro.is_nav_event(event):
 		Retro.using_pad = true
 	elif event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 4.0):
@@ -360,12 +367,8 @@ static func event_label(ev: InputEvent) -> String:
 		return {MOUSE_BUTTON_LEFT: "Mouse esq.", MOUSE_BUTTON_RIGHT: "Mouse dir.", MOUSE_BUTTON_MIDDLE: "Mouse meio"}.get(
 			ev.button_index, "Mouse %d" % ev.button_index)
 	if ev is InputEventJoypadButton:
-		var pad := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
-			JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_BACK: "Back",
-			JOY_BUTTON_START: "Start", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
-			JOY_BUTTON_DPAD_UP: "D-pad ↑", JOY_BUTTON_DPAD_DOWN: "D-pad ↓", JOY_BUTTON_DPAD_LEFT: "D-pad ←",
-			JOY_BUTTON_DPAD_RIGHT: "D-pad →", JOY_BUTTON_MISC1: "Share", JOY_BUTTON_TOUCHPAD: "Touchpad"}
-		return "Botão " + pad.get(ev.button_index, str(ev.button_index))
+		# O nome segue o controle ligado (R1 num PlayStation, RB num Xbox): PadHints
+		return "Botão " + PAD_HINTS.label(ev.button_index)
 	if ev is InputEventJoypadMotion:
 		var plus: bool = ev.axis_value > 0.0
 		match ev.axis:
@@ -378,9 +381,9 @@ static func event_label(ev: InputEvent) -> String:
 			JOY_AXIS_RIGHT_Y:
 				return "Analógico dir. " + ("↓" if plus else "↑")
 			JOY_AXIS_TRIGGER_LEFT:
-				return "LT"
+				return PAD_HINTS.label(PAD_HINTS.LT)
 			JOY_AXIS_TRIGGER_RIGHT:
-				return "RT"
+				return PAD_HINTS.label(PAD_HINTS.RT)
 		return "Eixo %d%s" % [ev.axis, "+" if plus else "−"]
 	return ev.as_text()
 

@@ -1,0 +1,2773 @@
+{
+  "format": 1,
+  "id": "genzo",
+  "name": "Gerald",
+  "role": "Chefe de mecânicos e engenheiro de corrida",
+  "team": "MecLauren",
+  "concept": "O tio bonachão da garagem, que já viu de tudo nas pistas e resolve qualquer crise com uma piada e uma chave de roda.",
+  "personality": "Veterano tranquilo que nunca perde a calma, nem quando o carro chega em pedaços. Trata o piloto como um sobrinho querido: protege, dá bronca e elogia com o mesmo carinho. Usa o humor para aliviar a tensão, mas quando fala sério, todo mundo escuta.",
+  "palette": [
+    "#8C8C88",
+    "#4F6B3A",
+    "#E87A2B",
+    "#F2E3C6"
+  ],
+  "languages": [
+    "en",
+    "ja"
+  ],
+  "radio": {
+    "low_cut": 300,
+    "high_cut": 3600,
+    "body": 1,
+    "mids": 4,
+    "presence": -2,
+    "drive": 0.3,
+    "crush": 0,
+    "compress": 0.6,
+    "hiss": 0.35,
+    "crackle": 0.15,
+    "click": 0.6,
+    "beep": 0.5,
+    "gain": 0
+  },
+  "portraits": {
+    "neutral": "res://assets/engineers/genzo/portraits/neutral.png",
+    "talking": "res://assets/engineers/genzo/portraits/talking.png",
+    "happy": "res://assets/engineers/genzo/portraits/happy.png",
+    "angry": "res://assets/engineers/genzo/portraits/angry.png",
+    "worried": "res://assets/engineers/genzo/portraits/worried.png",
+    "laughing": "res://assets/engineers/genzo/portraits/laughing.png"
+  },
+  "portrait_size": [
+    640,
+    798
+  ],
+  "face_rect": [
+    184,
+    23,
+    254,
+    254
+  ],
+  "default_expression": "neutral",
+  "talk_cycle": [
+    "neutral",
+    "talking"
+  ],
+  "category_expression": {
+    "instrucao": "talking",
+    "informacao": "neutral",
+    "parabenizacao": "happy",
+    "repreensao": "angry",
+    "comico": "laughing"
+  },
+  "categories": [
+    "instrucao",
+    "informacao",
+    "parabenizacao",
+    "repreensao",
+    "comico"
+  ],
+  "lines": [
+    {
+      "id": "grid_01",
+      "category": "informacao",
+      "event": "grid",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Radio check. Coming through fine. The car is ready.",
+        "ja": "無線チェック。よく聞こえるぞ。マシンは準備万端だ。",
+        "pt": "Teste de rádio. Som chegando bem. O carro está pronto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/grid_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/grid_01.wav"
+      },
+      "duration": {
+        "en": 4.7,
+        "ja": 4.7
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "grid_02",
+      "category": "informacao",
+      "event": "grid",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "On the grid. The engine is warm. The tyres are ready.",
+        "ja": "グリッドについた。エンジンは温まってる。タイヤもいい。",
+        "pt": "No grid. Motor quente. Pneus prontos."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/grid_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/grid_02.wav"
+      },
+      "duration": {
+        "en": 4.14,
+        "ja": 4.62
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "grid_03",
+      "category": "informacao",
+      "event": "grid",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Everything checked twice. The car is solid. Good to go.",
+        "ja": "全部二回確認した。マシンは万全だ。いつでもいける。",
+        "pt": "Tudo checado duas vezes. O carro está firme. Tudo pronto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/grid_03.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/grid_03.wav"
+      },
+      "duration": {
+        "en": 4.54,
+        "ja": 5.18
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "grid_pole_01",
+      "category": "informacao",
+      "event": "grid_pole",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Pole position. Nobody ahead. Time to run a clean race.",
+        "ja": "ポールだ。前には誰もいない。クリーンなレースをするぞ。",
+        "pt": "Pole position. Ninguém à frente. Hora de fazer uma corrida limpa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/grid_pole_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/grid_pole_01.wav"
+      },
+      "duration": {
+        "en": 3.74,
+        "ja": 4.7
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "grid_pole_02",
+      "category": "informacao",
+      "event": "grid_pole",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Starting from the front. This car can stay there.",
+        "ja": "先頭スタートだ。そこに居続けるマシンはある。",
+        "pt": "Largada na frente. Este carro consegue ficar lá."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/grid_pole_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/grid_pole_02.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 5.72
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_monaco_01",
+      "category": "informacao",
+      "event": "track_monaco",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "This is Monaco. No room for mistakes. Bring the car back in one piece.",
+        "ja": "モナコだ。ミスの余地はない。マシンを無傷で持ち帰るぞ。",
+        "pt": "Aqui é Mônaco. Não há espaço para erro. Trazer o carro inteiro."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/track_monaco_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/track_monaco_01.wav"
+      },
+      "duration": {
+        "en": 5.74,
+        "ja": 5.58
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_monza_01",
+      "category": "informacao",
+      "event": "track_monza",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "This is Monza. Long straights, hard braking. Look after the brakes.",
+        "ja": "モンツァだ。長いストレートにハードブレーキング。ブレーキをいたわっていくぞ。",
+        "pt": "Aqui é Monza. Retas longas, freadas fortes. Cuidar dos freios."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/track_monza_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/track_monza_01.wav"
+      },
+      "duration": {
+        "en": 5.34,
+        "ja": 6.7
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_suzuka_01",
+      "category": "informacao",
+      "event": "track_suzuka",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "This is Suzuka. Fast and flowing. Trust the car here.",
+        "ja": "鈴鹿だ。速くて流れるコースだ。ここはマシンを信じていくぞ。",
+        "pt": "Aqui é Suzuka. Rápida e fluida. Aqui é confiar no carro."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/track_suzuka_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/track_suzuka_01.wav"
+      },
+      "duration": {
+        "en": 5.26,
+        "ja": 7.82
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lights_out_01",
+      "category": "instrucao",
+      "event": "lights_out",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Lights out. The race is on.",
+        "ja": "ライツアウト。スタートだ。",
+        "pt": "Luzes apagadas. Corrida valendo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/lights_out_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/lights_out_01.wav"
+      },
+      "duration": {
+        "en": 2.46,
+        "ja": 3.9
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lights_out_02",
+      "category": "instrucao",
+      "event": "lights_out",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Go, go.",
+        "ja": "行け、行け。レース開始だ。",
+        "pt": "Vai, vai. Estamos correndo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/lights_out_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/lights_out_02.wav"
+      },
+      "duration": {
+        "en": 0.94,
+        "ja": 2.86
+      },
+      "seed": {
+        "en": {
+          "seed": 62,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lights_out_03",
+      "category": "instrucao",
+      "event": "lights_out",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "And we are off.",
+        "ja": "スタートした。一周目は落ち着いていくぞ。",
+        "pt": "Partimos. Calma na primeira volta."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/lights_out_03.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/lights_out_03.wav"
+      },
+      "duration": {
+        "en": 1.5,
+        "ja": 3.5
+      },
+      "seed": {
+        "en": {
+          "seed": 61,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "jump_start_01",
+      "category": "repreensao",
+      "event": "jump_start",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Moved too early. That is a penalty. No drama.",
+        "ja": "動くのが早かった。ペナルティだ。慌てるな。",
+        "pt": "Saída antes da hora. É punição. Sem drama."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/jump_start_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/jump_start_01.wav"
+      },
+      "duration": {
+        "en": 5.26,
+        "ja": 4.86
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "start_gain_01",
+      "category": "parabenizacao",
+      "event": "start_gain",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Great launch. Places gained.",
+        "ja": "いい発進だ。順位を上げたぞ。",
+        "pt": "Ótima saída. Posições ganhas."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/start_gain_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/start_gain_01.wav"
+      },
+      "duration": {
+        "en": 2.54,
+        "ja": 4.26
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "start_gain_02",
+      "category": "parabenizacao",
+      "event": "start_gain",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Already ahead of the grid slot. Good work.",
+        "ja": "スタート位置より前にいる。いい仕事だ。",
+        "pt": "Já à frente da posição de largada. Bom trabalho."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/start_gain_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/start_gain_02.wav"
+      },
+      "duration": {
+        "en": 2.86,
+        "ja": 3.18
+      },
+      "seed": {
+        "en": {
+          "seed": 61,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "start_loss_01",
+      "category": "informacao",
+      "event": "start_loss",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Places lost at the start. Plenty of race left.",
+        "ja": "スタートで順位を落とした。レースはまだ長い。",
+        "pt": "Posições perdidas na largada. Ainda tem muita corrida."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/start_loss_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/start_loss_01.wav"
+      },
+      "duration": {
+        "en": 3.5,
+        "ja": 4.38
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "start_loss_02",
+      "category": "informacao",
+      "event": "start_loss",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Slow getaway. Places lost. Get them back one by one.",
+        "ja": "出遅れた。順位が下がった。一台ずつ取り返すぞ。",
+        "pt": "Saída lenta. Posições perdidas. Recuperar uma por uma."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/start_loss_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/start_loss_02.wav"
+      },
+      "duration": {
+        "en": 5.18,
+        "ja": 5.58
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtake_made_01",
+      "category": "parabenizacao",
+      "event": "overtake_made",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Got him. The place is secured.",
+        "ja": "抜いたぞ。ポジションはこっちのものだ。",
+        "pt": "Passou. A posição está garantida."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/overtake_made_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/overtake_made_01.wav"
+      },
+      "duration": {
+        "en": 1.66,
+        "ja": 3.74
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtake_made_02",
+      "category": "parabenizacao",
+      "event": "overtake_made",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Nice and clean. Up a place.",
+        "ja": "きれいに決まった。ひとつ上がったぞ。",
+        "pt": "Bonito e limpo. Uma posição a mais."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/overtake_made_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/overtake_made_02.wav"
+      },
+      "duration": {
+        "en": 3.58,
+        "ja": 3.26
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtake_made_03",
+      "category": "parabenizacao",
+      "event": "overtake_made",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Past him. Settle down and look ahead.",
+        "ja": "前に出た。落ち着いて、次を見るぞ。",
+        "pt": "Passou. Assentar e olhar para frente."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/overtake_made_03.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/overtake_made_03.wav"
+      },
+      "duration": {
+        "en": 2.7,
+        "ja": 4.12
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtaken_01",
+      "category": "repreensao",
+      "event": "overtaken",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Place lost. Stay close.",
+        "ja": "順位を落とした。離れずについていくぞ。",
+        "pt": "Posição perdida. Ficar perto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/overtaken_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/overtaken_01.wav"
+      },
+      "duration": {
+        "en": 2.46,
+        "ja": 3.66
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "overtaken_02",
+      "category": "repreensao",
+      "event": "overtaken",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "He is through. No problem. The pace is there to answer.",
+        "ja": "抜かれた。大丈夫だ。やり返すペースはある。",
+        "pt": "Ele passou. Tudo bem. Há ritmo para responder."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/overtaken_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/overtaken_02.wav"
+      },
+      "duration": {
+        "en": 3.5,
+        "ja": 4.7
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "personal_best_01",
+      "category": "parabenizacao",
+      "event": "personal_best",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Best lap so far. Getting quicker.",
+        "ja": "今のが今日のベストだ。速くなってきてるぞ。",
+        "pt": "Melhor volta até agora. O ritmo está subindo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/personal_best_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/personal_best_01.wav"
+      },
+      "duration": {
+        "en": 2.46,
+        "ja": 4.94
+      },
+      "seed": {
+        "en": {
+          "seed": 1060,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "personal_best_02",
+      "category": "parabenizacao",
+      "event": "personal_best",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Personal best. The car is coming alive.",
+        "ja": "自己ベスト。マシンが合ってきたな。",
+        "pt": "Melhor volta pessoal. O carro está encaixando."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/personal_best_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/personal_best_02.wav"
+      },
+      "duration": {
+        "en": 2.78,
+        "ja": 3.02
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "fastest_lap_01",
+      "category": "parabenizacao",
+      "event": "fastest_lap",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Fastest lap of the race. Nobody has gone quicker.",
+        "ja": "レースのファステストラップ。誰よりも速いぞ。",
+        "pt": "Volta mais rápida da corrida. Ninguém foi mais rápido."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/fastest_lap_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/fastest_lap_01.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 6.22
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "fastest_lap_02",
+      "category": "parabenizacao",
+      "event": "fastest_lap",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Fastest car out there. Purple lap.",
+        "ja": "コース上で一番速いマシンだ。全体ベストだぞ。",
+        "pt": "O carro mais rápido da pista. Volta roxa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/fastest_lap_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/fastest_lap_02.wav"
+      },
+      "duration": {
+        "en": 2.62,
+        "ja": 4.38
+      },
+      "seed": {
+        "en": {
+          "seed": 63,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lap_complete_01",
+      "category": "informacao",
+      "event": "lap_complete",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "On target. Lap times are steady.",
+        "ja": "目標通りだ。ラップタイムは安定してる。",
+        "pt": "Na meta. Tempos de volta estáveis."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/lap_complete_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/lap_complete_01.wav"
+      },
+      "duration": {
+        "en": 2.7,
+        "ja": 5.42
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lap_complete_02",
+      "category": "informacao",
+      "event": "lap_complete",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Good lap. Right where the plan says.",
+        "ja": "いい周だ。狙い通りの位置にいる。",
+        "pt": "Boa volta. Exatamente onde o plano pede."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/lap_complete_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/lap_complete_02.wav"
+      },
+      "duration": {
+        "en": 2.46,
+        "ja": 4.06
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "lap_complete_03",
+      "category": "informacao",
+      "event": "lap_complete",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "The pace is fine. Stay on plan.",
+        "ja": "ペースは問題ない。プラン通りいくぞ。",
+        "pt": "O ritmo está bom. Seguir no plano."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/lap_complete_03.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/lap_complete_03.wav"
+      },
+      "duration": {
+        "en": 2.78,
+        "ja": 3.24
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "gap_closing_01",
+      "category": "informacao",
+      "event": "gap_closing",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Reeling in the car ahead. Under a second now.",
+        "ja": "前のマシンに迫ってる。もう1秒以内だ。",
+        "pt": "Encostando no carro da frente. Menos de um segundo agora."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/gap_closing_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/gap_closing_01.wav"
+      },
+      "duration": {
+        "en": 3.72,
+        "ja": 4.2
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "gap_closing_02",
+      "category": "informacao",
+      "event": "gap_closing",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Right behind him. This is the quicker car.",
+        "ja": "すぐ後ろにつけた。速いのはこっちだ。",
+        "pt": "Logo atrás dele. Este é o carro mais rápido."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/gap_closing_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/gap_closing_02.wav"
+      },
+      "duration": {
+        "en": 3.66,
+        "ja": 3.34
+      },
+      "seed": {
+        "en": {
+          "seed": 61,
+          "manual": false
+        },
+        "ja": {
+          "seed": 61,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "being_chased_01",
+      "category": "instrucao",
+      "event": "being_chased",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "We have company behind.",
+        "ja": "後ろに一台いる。近いぞ。",
+        "pt": "Temos companhia atrás. Ele está perto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/being_chased_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/being_chased_01.wav"
+      },
+      "duration": {
+        "en": 2.7,
+        "ja": 3.3
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "being_chased_02",
+      "category": "instrucao",
+      "event": "being_chased",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Stay calm and hold the place.",
+        "ja": "後続が1秒以内だ。落ち着いていくぞ。ポジションを守る。",
+        "pt": "O carro de trás está a menos de um segundo. Ficamos calmos. Seguramos a posição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/being_chased_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/being_chased_02.wav"
+      },
+      "duration": {
+        "en": 2.14,
+        "ja": 4.54
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "took_lead_01",
+      "category": "parabenizacao",
+      "event": "took_lead",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Leading. P1. The race is there to manage.",
+        "ja": "トップだ。P1。ここからはレースをコントロールするぞ。",
+        "pt": "Na liderança. P1. Agora é administrar a corrida."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/took_lead_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/took_lead_01.wav"
+      },
+      "duration": {
+        "en": 3.96,
+        "ja": 6.14
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "took_lead_02",
+      "category": "parabenizacao",
+      "event": "took_lead",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "That is the lead. Nobody ahead now.",
+        "ja": "首位だ。前にはもう誰もいないぞ。",
+        "pt": "É a liderança. Ninguém à frente agora."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/took_lead_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/took_lead_02.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 2.86
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "final_lap_01",
+      "category": "instrucao",
+      "event": "final_lap",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Last lap. Just bring it home.",
+        "ja": "ラストラップ。最後まで持ち帰るぞ。",
+        "pt": "Última volta. Trazemos o carro para casa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/final_lap_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/final_lap_01.wav"
+      },
+      "duration": {
+        "en": 1.98,
+        "ja": 4.3
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "final_lap_02",
+      "category": "instrucao",
+      "event": "final_lap",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Final lap. Finish the job.",
+        "ja": "ファイナルラップ。マシンはもつ。仕事をやり遂げるぞ。",
+        "pt": "Última volta. O carro está conosco. Terminamos o serviço."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/final_lap_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/final_lap_02.wav"
+      },
+      "duration": {
+        "en": 2.38,
+        "ja": 4.38
+      },
+      "seed": {
+        "en": {
+          "seed": 61,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_call_01",
+      "category": "instrucao",
+      "event": "pit_call",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Box, box. The tyres have had enough. The crew is ready.",
+        "ja": "ボックス、ボックス。タイヤは限界だ。こっちは準備できてる。",
+        "pt": "Box, box. Os pneus não aguentam mais. A equipe está pronta."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/pit_call_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/pit_call_01.wav"
+      },
+      "duration": {
+        "en": 5.26,
+        "ja": 4.46
+      },
+      "seed": {
+        "en": {
+          "seed": 61,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_call_02",
+      "category": "instrucao",
+      "event": "pit_call",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "We're boxing this lap.",
+        "ja": "この周で入るぞ。ボックス、ボックス。",
+        "pt": "Paramos nesta volta. Box, box."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/pit_call_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/pit_call_02.wav"
+      },
+      "duration": {
+        "en": 1.34,
+        "ja": 3.5
+      },
+      "seed": {
+        "en": {
+          "seed": 62,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_mandatory_reminder_01",
+      "category": "instrucao",
+      "event": "pit_mandatory_reminder",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "One pit stop still owed. It has to be done before the flag.",
+        "ja": "ピットストップがまだ残ってる。チェッカーまでに済ませるぞ。",
+        "pt": "Ainda falta uma parada. Tem que ser feita antes da bandeirada."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/pit_mandatory_reminder_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/pit_mandatory_reminder_01.wav"
+      },
+      "duration": {
+        "en": 4.38,
+        "ja": 4.54
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_speeding_01",
+      "category": "repreensao",
+      "event": "pit_speeding",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Too fast in the pit lane. That is a penalty.",
+        "ja": "ピットレーンで速すぎた。ペナルティだ。",
+        "pt": "Rápido demais no pit lane. É punição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/pit_speeding_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/pit_speeding_01.wav"
+      },
+      "duration": {
+        "en": 3.02,
+        "ja": 3.26
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_stop_fast_01",
+      "category": "parabenizacao",
+      "event": "pit_stop_fast",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Great stop. The crew nailed it. Back out.",
+        "ja": "いいストップだ。クルーが決めてくれた。出るぞ。",
+        "pt": "Ótima parada. A equipe acertou em cheio. De volta à pista."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/pit_stop_fast_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/pit_stop_fast_01.wav"
+      },
+      "duration": {
+        "en": 3.58,
+        "ja": 4.7
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_stop_fast_02",
+      "category": "parabenizacao",
+      "event": "pit_stop_fast",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Quick stop. Nothing lost there.",
+        "ja": "速いストップだ。ロスはなしだ。",
+        "pt": "Parada rápida. Nada perdido ali."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/pit_stop_fast_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/pit_stop_fast_02.wav"
+      },
+      "duration": {
+        "en": 2.14,
+        "ja": 3.1
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_stop_slow_01",
+      "category": "informacao",
+      "event": "pit_stop_slow",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Slow stop. That one is on the crew. Sorry.",
+        "ja": "ストップが遅れた。こっちのミスだ。すまん。",
+        "pt": "Parada lenta. Essa foi culpa da equipe. Desculpe."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/pit_stop_slow_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/pit_stop_slow_01.wav"
+      },
+      "duration": {
+        "en": 3.9,
+        "ja": 4.94
+      },
+      "seed": {
+        "en": {
+          "seed": 61,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_stop_slow_02",
+      "category": "informacao",
+      "event": "pit_stop_slow",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "A little time lost in the box. Fresh tyres are on.",
+        "ja": "ピットで少しロスした。タイヤは新品だ。",
+        "pt": "Um pouco de tempo perdido no box. Pneus novos no carro."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/pit_stop_slow_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/pit_stop_slow_02.wav"
+      },
+      "duration": {
+        "en": 3.74,
+        "ja": 3.64
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "pit_repair_01",
+      "category": "informacao",
+      "event": "pit_repair",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "The parts are ready. Fixing her up.",
+        "ja": "パーツは用意してある。直すぞ。",
+        "pt": "Peças prontas. Consertando tudo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/pit_repair_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/pit_repair_01.wav"
+      },
+      "duration": {
+        "en": 1.82,
+        "ja": 3.18
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyre_soft_01",
+      "category": "informacao",
+      "event": "tyre_soft",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Softs on the car. Quick to warm up. Watch the wear.",
+        "ja": "ソフトだ。温まりは早い。摩耗に気をつけていくぞ。",
+        "pt": "Macios no carro. Aquecem rápido. Olho no desgaste."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tyre_soft_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tyre_soft_01.wav"
+      },
+      "duration": {
+        "en": 4.94,
+        "ja": 5.5
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyre_medium_01",
+      "category": "informacao",
+      "event": "tyre_medium",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Mediums on the car. A steady tyre. Good for a long run.",
+        "ja": "ミディアムだ。安定したタイヤだ。長く走れる。",
+        "pt": "Médios no carro. Pneu estável. Bom para um stint longo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tyre_medium_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tyre_medium_01.wav"
+      },
+      "duration": {
+        "en": 4.94,
+        "ja": 5.42
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyre_hard_01",
+      "category": "informacao",
+      "event": "tyre_hard",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Hards on the car. Slow to warm up. They last to the end.",
+        "ja": "ハードだ。温まりは遅い。最後までもつぞ。",
+        "pt": "Duros no carro. Demoram para aquecer. Duram até o fim."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tyre_hard_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tyre_hard_01.wav"
+      },
+      "duration": {
+        "en": 5.02,
+        "ja": 5.34
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyres_worn_01",
+      "category": "instrucao",
+      "event": "tyres_worn",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "The tyres are going off. Less grip now.",
+        "ja": "タイヤがタレてきた。グリップが落ちてる。",
+        "pt": "Os pneus estão caindo. Menos aderência agora."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tyres_worn_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tyres_worn_01.wav"
+      },
+      "duration": {
+        "en": 2.94,
+        "ja": 3.26
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tyres_worn_02",
+      "category": "instrucao",
+      "event": "tyres_worn",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "The wear climbing. We nurse them for now.",
+        "ja": "摩耗が進んでる。今はいたわって走るぞ。",
+        "pt": "Vemos o desgaste subindo. Por enquanto, poupamos."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tyres_worn_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tyres_worn_02.wav"
+      },
+      "duration": {
+        "en": 2.46,
+        "ja": 4.3
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_limits_warning_01",
+      "category": "repreensao",
+      "event": "track_limits_warning",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Track limits. That is a warning. Keep it inside the lines.",
+        "ja": "トラックリミット。警告だ。白線の内側でいくぞ。",
+        "pt": "Limites de pista. É uma advertência. Ficar dentro das linhas."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/track_limits_warning_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/track_limits_warning_01.wav"
+      },
+      "duration": {
+        "en": 6.22,
+        "ja": 5.18
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_limits_last_warning_01",
+      "category": "repreensao",
+      "event": "track_limits_last_warning",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "That is the last warning. One more and it is a penalty.",
+        "ja": "これが最後の警告だ。次はペナルティだぞ。",
+        "pt": "É a última advertência. Mais uma e vem punição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/track_limits_last_warning_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/track_limits_last_warning_01.wav"
+      },
+      "duration": {
+        "en": 5.9,
+        "ja": 3.74
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "track_limits_penalty_01",
+      "category": "repreensao",
+      "event": "track_limits_penalty",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Penalty for track limits. Serve it and move on.",
+        "ja": "トラックリミットでペナルティだ。受けて、先へ進むぞ。",
+        "pt": "Punição por limites de pista. Cumprir e seguir."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/track_limits_penalty_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/track_limits_penalty_01.wav"
+      },
+      "duration": {
+        "en": 3.34,
+        "ja": 4.58
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "cut_penalty_01",
+      "category": "repreensao",
+      "event": "cut_penalty",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Corner cut. The stewards gave a penalty.",
+        "ja": "コーナーをカットした。スチュワードからペナルティだ。",
+        "pt": "Curva cortada. Os comissários deram punição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/cut_penalty_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/cut_penalty_01.wav"
+      },
+      "duration": {
+        "en": 2.62,
+        "ja": 5.34
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "collision_penalty_01",
+      "category": "repreensao",
+      "event": "collision_penalty",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Penalty for that contact. Keep it clean.",
+        "ja": "今の接触でペナルティだ。クリーンにいくぞ。",
+        "pt": "Punição por aquele contato. Manter limpo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/collision_penalty_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/collision_penalty_01.wav"
+      },
+      "duration": {
+        "en": 3.5,
+        "ja": 4.3
+      },
+      "seed": {
+        "en": {
+          "seed": 63,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "collision_penalty_02",
+      "category": "repreensao",
+      "event": "collision_penalty",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "The fault was on this side. Penalty for the collision.",
+        "ja": "今のはこっちの責任だ。接触でペナルティ。",
+        "pt": "A culpa foi deste lado. Punição pela colisão."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/collision_penalty_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/collision_penalty_02.wav"
+      },
+      "duration": {
+        "en": 4.14,
+        "ja": 4.12
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "contact_light_01",
+      "category": "informacao",
+      "event": "contact_light",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Just a touch. The car is fine.",
+        "ja": "軽く当たっただけだ。マシンは問題ない。",
+        "pt": "Só um toque. O carro está bem."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/contact_light_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/contact_light_01.wav"
+      },
+      "duration": {
+        "en": 2.82,
+        "ja": 3.8
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "contact_light_02",
+      "category": "informacao",
+      "event": "contact_light",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Contact. Nothing broken. Carry on.",
+        "ja": "接触があった。壊れたところはない。このままいくぞ。",
+        "pt": "Contato. Nada quebrado. Seguir."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/contact_light_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/contact_light_02.wav"
+      },
+      "duration": {
+        "en": 2.86,
+        "ja": 4.86
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "contact_light_03",
+      "category": "informacao",
+      "event": "contact_light",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Felt that one from here. The numbers look normal.",
+        "ja": "今のは感じた。数値は正常だ。",
+        "pt": "Deu para sentir daqui. Os números estão normais."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/contact_light_03.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/contact_light_03.wav"
+      },
+      "duration": {
+        "en": 3.1,
+        "ja": 4.3
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 61,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "crash_heavy_01",
+      "category": "repreensao",
+      "event": "crash_heavy",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "That was a big one. All okay? Checking the car.",
+        "ja": "大きいのをもらったな。大丈夫か？マシンを確認してる。",
+        "pt": "Essa foi forte. Tudo bem? Checando o carro."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/crash_heavy_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/crash_heavy_01.wav"
+      },
+      "duration": {
+        "en": 4.14,
+        "ja": 6.18
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "crash_heavy_02",
+      "category": "repreensao",
+      "event": "crash_heavy",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "Heavy hit. There is damage. Looking at it now.",
+        "ja": "強く当たった。ダメージがある。今見てる。",
+        "pt": "Batida forte. Há dano. Olhando agora."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/crash_heavy_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/crash_heavy_02.wav"
+      },
+      "duration": {
+        "en": 4.22,
+        "ja": 4.46
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "crash_heavy_03",
+      "category": "repreensao",
+      "event": "crash_heavy",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Big impact. Checking everything.",
+        "ja": "大きな衝撃だ。全部チェックする。",
+        "pt": "Impacto grande. Checando tudo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/crash_heavy_03.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/crash_heavy_03.wav"
+      },
+      "duration": {
+        "en": 1.74,
+        "ja": 4.06
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "part_lost_01",
+      "category": "informacao",
+      "event": "part_lost",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "A piece of the car is gone. There is damage.",
+        "ja": "マシンのパーツが取れた。ダメージがある。",
+        "pt": "Um pedaço do carro se foi. Há dano."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/part_lost_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/part_lost_01.wav"
+      },
+      "duration": {
+        "en": 3.18,
+        "ja": 3.26
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "part_lost_02",
+      "category": "informacao",
+      "event": "part_lost",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Bodywork is missing. Less downforce now.",
+        "ja": "ボディワークが欠けた。ダウンフォースが減ってる。",
+        "pt": "Falta carenagem. Menos pressão aerodinâmica agora."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/part_lost_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/part_lost_02.wav"
+      },
+      "duration": {
+        "en": 3.34,
+        "ja": 4.3
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "part_lost_front_wing_01",
+      "category": "informacao",
+      "event": "part_lost_front_wing",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "The front wing is gone. Box for a new one.",
+        "ja": "フロントウイングがなくなった。交換でピットに入るぞ。",
+        "pt": "A asa dianteira se foi. Box para trocar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/part_lost_front_wing_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/part_lost_front_wing_01.wav"
+      },
+      "duration": {
+        "en": 3.02,
+        "ja": 4.3
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "part_lost_front_wing_02",
+      "category": "informacao",
+      "event": "part_lost_front_wing",
+      "expression": "worried",
+      "tone": "tense",
+      "text": {
+        "en": "No front wing. The front will not grip. Time to stop.",
+        "ja": "フロントウイングがない。フロントが食わない。ピットが必要だ。",
+        "pt": "Sem asa dianteira. A frente não vai agarrar. Hora de parar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/part_lost_front_wing_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/part_lost_front_wing_02.wav"
+      },
+      "duration": {
+        "en": 5.5,
+        "ja": 5.58
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "spin_01",
+      "category": "repreensao",
+      "event": "spin",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Went around. The car is fine. Carry on.",
+        "ja": "回ったな。マシンは大丈夫だ。続けるぞ。",
+        "pt": "Rodou. O carro está bem. Seguir."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/spin_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/spin_01.wav"
+      },
+      "duration": {
+        "en": 4.3,
+        "ja": 5.18
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "spin_02",
+      "category": "repreensao",
+      "event": "spin",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "A spin. No harm done. Go again.",
+        "ja": "スピンだ。問題なし。もう一度いくぞ。",
+        "pt": "Uma rodada. Nenhum estrago. De novo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/spin_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/spin_02.wav"
+      },
+      "duration": {
+        "en": 3.42,
+        "ja": 5.02
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "yellow_flag_ignored_01",
+      "category": "repreensao",
+      "event": "yellow_flag_ignored",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "Passed under yellow. Give the place back.",
+        "ja": "イエロー中に抜いた。ポジションを返すぞ。",
+        "pt": "Ultrapassagem em bandeira amarela. Devolver a posição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/yellow_flag_ignored_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/yellow_flag_ignored_01.wav"
+      },
+      "duration": {
+        "en": 3.42,
+        "ja": 3.42
+      },
+      "seed": {
+        "en": {
+          "seed": 63,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "safety_car_out_01",
+      "category": "informacao",
+      "event": "safety_car_out",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Safety car is out. Hold position.",
+        "ja": "セーフティカーだ。ポジションキープ。",
+        "pt": "Safety car na pista. Manter a posição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/safety_car_out_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/safety_car_out_01.wav"
+      },
+      "duration": {
+        "en": 2.7,
+        "ja": 3.58
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "safety_car_out_02",
+      "category": "informacao",
+      "event": "safety_car_out",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Safety car. No passing. Keep heat in the tyres.",
+        "ja": "セーフティカー。追い越し禁止だ。タイヤの熱を保つぞ。",
+        "pt": "Safety car. Sem ultrapassar. Manter o calor nos pneus."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/safety_car_out_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/safety_car_out_02.wav"
+      },
+      "duration": {
+        "en": 4.62,
+        "ja": 6.3
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "safety_car_in_01",
+      "category": "instrucao",
+      "event": "safety_car_in",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Safety car coming in.",
+        "ja": "セーフティカーが戻る。レース再開だ。",
+        "pt": "O safety car está saindo. Estamos correndo de novo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/safety_car_in_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/safety_car_in_01.wav"
+      },
+      "duration": {
+        "en": 1.5,
+        "ja": 3.98
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "safety_car_in_02",
+      "category": "instrucao",
+      "event": "safety_car_in",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Green flag. Back on it.",
+        "ja": "グリーンフラッグ。再スタートだ。",
+        "pt": "Bandeira verde. De volta ao ataque."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/safety_car_in_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/safety_car_in_02.wav"
+      },
+      "duration": {
+        "en": 1.9,
+        "ja": 2.62
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "retired_01",
+      "category": "informacao",
+      "event": "retired",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "Done for today. The car cannot go on.",
+        "ja": "今日はここまでだ。マシンはもう走れない。",
+        "pt": "Acabou por hoje. O carro não consegue continuar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/retired_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/retired_01.wav"
+      },
+      "duration": {
+        "en": 3.46,
+        "ja": 4.22
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "retired_02",
+      "category": "informacao",
+      "event": "retired",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "The car is retired. Sorry. It will be fixed for the next one.",
+        "ja": "リタイアだ。すまん。次までに直すぞ。",
+        "pt": "Carro recolhido. Desculpe. Fica consertado para a próxima."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/retired_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/retired_02.wav"
+      },
+      "duration": {
+        "en": 3.66,
+        "ja": 4.46
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "disqualified_01",
+      "category": "repreensao",
+      "event": "disqualified",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "That is a disqualification. The race is over.",
+        "ja": "失格だ。レースは終わった。",
+        "pt": "É desclassificação. A corrida acabou."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/disqualified_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/disqualified_01.wav"
+      },
+      "duration": {
+        "en": 4.94,
+        "ja": 3.02
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_win_01",
+      "category": "parabenizacao",
+      "event": "finish_win",
+      "expression": "happy",
+      "tone": "excited",
+      "text": {
+        "en": "That is the win! P1! What a drive!",
+        "ja": "勝ったぞ！P1だ！最高の走りだった！",
+        "pt": "É a vitória! P1! Que pilotagem!"
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/finish_win_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/finish_win_01.wav"
+      },
+      "duration": {
+        "en": 3.26,
+        "ja": 3.1
+      },
+      "seed": {
+        "en": {
+          "seed": 62,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_win_02",
+      "category": "parabenizacao",
+      "event": "finish_win",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Chequered flag. Race win. The whole team is proud.",
+        "ja": "チェッカーフラッグ。優勝だ。チーム全員が誇りに思ってるぞ。",
+        "pt": "Bandeirada. Vitória na corrida. A equipe inteira está orgulhosa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/finish_win_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/finish_win_02.wav"
+      },
+      "duration": {
+        "en": 3.74,
+        "ja": 4.94
+      },
+      "seed": {
+        "en": {
+          "seed": 61,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_podium_01",
+      "category": "parabenizacao",
+      "event": "finish_podium",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "On the podium. The whole garage is smiling.",
+        "ja": "表彰台だ。ガレージ中が笑顔だぞ。",
+        "pt": "No pódio. A garagem inteira está sorrindo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/finish_podium_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/finish_podium_01.wav"
+      },
+      "duration": {
+        "en": 3.34,
+        "ja": 3.42
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_podium_02",
+      "category": "parabenizacao",
+      "event": "finish_podium",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Chequered flag. That is a podium. Great job.",
+        "ja": "チェッカーフラッグ。表彰台だ。よくやった。",
+        "pt": "Bandeirada. É pódio. Belo trabalho."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/finish_podium_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/finish_podium_02.wav"
+      },
+      "duration": {
+        "en": 4.3,
+        "ja": 3.66
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_mid_01",
+      "category": "informacao",
+      "event": "finish_mid",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Chequered flag. The car is home. Good, honest race.",
+        "ja": "チェッカーフラッグ。マシンを持ち帰った。いいレースだった。",
+        "pt": "Bandeirada. O carro chegou em casa. Corrida boa e honesta."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/finish_mid_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/finish_mid_01.wav"
+      },
+      "duration": {
+        "en": 5.34,
+        "ja": 4.38
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_mid_02",
+      "category": "informacao",
+      "event": "finish_mid",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "That is the flag. A finish in the pack. Something to build on.",
+        "ja": "チェッカーだ。中団でフィニッシュ。ここから積み上げるぞ。",
+        "pt": "Bandeirada. Chegada no pelotão. Dá para construir a partir daqui."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/finish_mid_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/finish_mid_02.wav"
+      },
+      "duration": {
+        "en": 5.02,
+        "ja": 4.7
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_last_01",
+      "category": "repreensao",
+      "event": "finish_last",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Chequered flag. A finish at the back. Made it to the end.",
+        "ja": "チェッカーフラッグ。最後尾だ。それでも走り切った。",
+        "pt": "Bandeirada. Chegada no fundo. Mas foi até o fim."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/finish_last_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/finish_last_01.wav"
+      },
+      "duration": {
+        "en": 3.82,
+        "ja": 4.7
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "finish_last_02",
+      "category": "repreensao",
+      "event": "finish_last",
+      "expression": "worried",
+      "tone": "calm",
+      "text": {
+        "en": "That is the flag. Tough day. Go again next time.",
+        "ja": "チェッカーだ。厳しい一日だった。次また挑むぞ。",
+        "pt": "Bandeirada. Dia difícil. De novo na próxima."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/finish_last_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/finish_last_02.wav"
+      },
+      "duration": {
+        "en": 4.38,
+        "ja": 4.94
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "quali_start_01",
+      "category": "instrucao",
+      "event": "quali_start",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Qualifying. The track is clear. One clean lap is all it takes.",
+        "ja": "予選だ。コースはクリア。クリーンな一周を決めるぞ。",
+        "pt": "Classificação. A pista está livre. Basta uma volta limpa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/quali_start_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/quali_start_01.wav"
+      },
+      "duration": {
+        "en": 5.34,
+        "ja": 4.62
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "quali_pole_01",
+      "category": "parabenizacao",
+      "event": "quali_pole",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Pole is in the bag. Starting at the front.",
+        "ja": "ポールを取ったぞ。先頭からスタートだ。",
+        "pt": "A pole está garantida. Largada na frente."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/quali_pole_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/quali_pole_01.wav"
+      },
+      "duration": {
+        "en": 5.02,
+        "ja": 2.86
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "quali_bad_01",
+      "category": "informacao",
+      "event": "quali_bad",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Starting near the back. A long race to fix it.",
+        "ja": "後方からのスタートだ。長いレースで取り返すぞ。",
+        "pt": "Largada perto do fundo. Uma corrida longa para consertar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/quali_bad_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/quali_bad_01.wav"
+      },
+      "duration": {
+        "en": 3.26,
+        "ja": 3.66
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "practice_start_01",
+      "category": "instrucao",
+      "event": "practice_start",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Free practice. Take your time and learn the track.",
+        "ja": "フリー走行だ。焦らずいくぞ。コースを覚える。",
+        "pt": "Treino livre. Vamos com calma. Aprendemos a pista."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/practice_start_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/practice_start_01.wav"
+      },
+      "duration": {
+        "en": 3.5,
+        "ja": 5.1
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "idle_01",
+      "category": "instrucao",
+      "event": "idle",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "All calm here. Everything on plan.",
+        "ja": "こっちは落ち着いてる。プラン通りだ。",
+        "pt": "Tudo calmo aqui. Tudo no plano."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/idle_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/idle_01.wav"
+      },
+      "duration": {
+        "en": 3.82,
+        "ja": 3.9
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "idle_02",
+      "category": "instrucao",
+      "event": "idle",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "We are looking good. Keep this rhythm.",
+        "ja": "いい感じだ。このリズムを保つぞ。",
+        "pt": "Estamos indo bem. Mantemos este ritmo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/idle_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/idle_02.wav"
+      },
+      "duration": {
+        "en": 3.26,
+        "ja": 3.74
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "neutral": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 15.6,
+    "note": null,
+    "prompt": "Anime character portrait illustration, bust shot from the waist up, front view, facing the viewer, centered, head fully inside the frame with some space above it. High-quality Japanese gacha game art, crisp lineart, cel shading with soft gradients, vibrant saturated colors. Original character design. The outfit is the uniform of a fictional racing team: no real brands, no logos, no letters, no numbers, no text anywhere in the image. Tasteful, suitable for all ages.\n\nCharacter: A woman in her early thirties with sharp, confident amber eyes and a small beauty mark under her left eye. Long dark burgundy hair tied in a high ponytail, straight bangs and two long side locks framing the face. She wears a white over-ear team radio headset with a thin boom microphone and a small teal light on the earcup. Uniform: a fitted pit-wall team jacket, white on the torso with navy blue shoulders and sleeves, coral red piping along the shoulder seams and the zipper, high collar half open, sleeves pushed up to the elbows, a plain navy shirt underneath.\n\nExpression and pose: calm and attentive, relaxed face, mouth closed with a slight confident smile, looking at the viewer, arms relaxed.",
+    "created": "2026-12-02T18:07:07",
+    "reframed": 0.8241
+  },
+  "talking": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 15.1,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: speaking over the team radio, mouth open mid-sentence, focused eyes, index finger raised as if giving an instruction.\n\nCharacter (for reference): A woman in her early thirties with sharp, confident amber eyes and a small beauty mark under her left eye. Long dark burgundy hair tied in a high ponytail, straight bangs and two long side locks framing the face. She wears a white over-ear team radio headset with a thin boom microphone and a small teal light on the earcup. Uniform: a fitted pit-wall team jacket, white on the torso with navy blue shoulders and sleeves, coral red piping along the shoulder seams and the zipper, high collar half open, sleeves pushed up to the elbows, a plain navy shirt underneath.",
+    "created": "2026-12-02T18:10:15",
+    "cut": [],
+    "attempts": 1
+  },
+  "happy": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 14.9,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: overjoyed and celebrating, huge open smile, eyes closed in happy arcs, one fist raised beside the head in a fist pump, the whole fist and elbow inside the frame.\n\nCharacter (for reference): A woman in her early thirties with sharp, confident amber eyes and a small beauty mark under her left eye. Long dark burgundy hair tied in a high ponytail, straight bangs and two long side locks framing the face. She wears a white over-ear team radio headset with a thin boom microphone and a small teal light on the earcup. Uniform: a fitted pit-wall team jacket, white on the torso with navy blue shoulders and sleeves, coral red piping along the shoulder seams and the zipper, high collar half open, sleeves pushed up to the elbows, a plain navy shirt underneath.",
+    "created": "2026-12-02T18:10:31",
+    "cut": [],
+    "attempts": 1
+  },
+  "angry": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 16.3,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: furious and scolding, shouting with the mouth wide open, eyebrows sharply drawn down, anime anger vein mark near the forehead, clenched fist raised in front of the chest.\n\nCharacter (for reference): A woman in her early thirties with sharp, confident amber eyes and a small beauty mark under her left eye. Long dark burgundy hair tied in a high ponytail, straight bangs and two long side locks framing the face. She wears a white over-ear team radio headset with a thin boom microphone and a small teal light on the earcup. Uniform: a fitted pit-wall team jacket, white on the torso with navy blue shoulders and sleeves, coral red piping along the shoulder seams and the zipper, high collar half open, sleeves pushed up to the elbows, a plain navy shirt underneath.",
+    "created": "2026-12-02T18:10:47",
+    "cut": [],
+    "attempts": 1
+  },
+  "worried": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 15.6,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: worried and alarmed, eyebrows raised and tilted, small open mouth, one sweat drop on the temple, one hand pressing the headset to hear better.\n\nCharacter (for reference): A woman in her early thirties with sharp, confident amber eyes and a small beauty mark under her left eye. Long dark burgundy hair tied in a high ponytail, straight bangs and two long side locks framing the face. She wears a white over-ear team radio headset with a thin boom microphone and a small teal light on the earcup. Uniform: a fitted pit-wall team jacket, white on the torso with navy blue shoulders and sleeves, coral red piping along the shoulder seams and the zipper, high collar half open, sleeves pushed up to the elbows, a plain navy shirt underneath.",
+    "created": "2026-12-02T18:11:03",
+    "cut": [],
+    "attempts": 1
+  },
+  "laughing": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 14.3,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: laughing out loud at a joke, eyes squeezed shut, mouth wide open, a small tear of laughter, one hand near the mouth, playful and teasing.\n\nCharacter (for reference): A woman in her early thirties with sharp, confident amber eyes and a small beauty mark under her left eye. Long dark burgundy hair tied in a high ponytail, straight bangs and two long side locks framing the face. She wears a white over-ear team radio headset with a thin boom microphone and a small teal light on the earcup. Uniform: a fitted pit-wall team jacket, white on the torso with navy blue shoulders and sleeves, coral red piping along the shoulder seams and the zipper, high collar half open, sleeves pushed up to the elbows, a plain navy shirt underneath.",
+    "created": "2026-12-02T18:11:17",
+    "cut": [],
+    "attempts": 1
+  },
+  "flustered": {
+    "provider": "openai",
+    "model": "gpt-image-2.5-flare",
+    "seconds": 15.5,
+    "note": null,
+    "prompt": "Use the attached image as the character reference sheet. Redraw the SAME character in the same art style: identical face shape, eye shape and eye color, identical hairstyle and hair color, identical headset, identical uniform with the same colors and details, same body proportions, same framing, same scale and same position in the frame. Change ONLY the facial expression and the pose of the arms and hands. The entire figure — head, hair, shoulders, elbows, raised arms, fists and fingers — must stay completely inside the image, with empty space at the left, right and top edges; only the bottom edge crops the figure. If a gesture would not fit, keep the arm closer to the body instead of letting it leave the frame. No text, no logos.\n\nNew expression and pose: embarrassed tsundere pout, blushing cheeks, looking away to the side with a small frown, arms crossed.\n\nCharacter (for reference): A woman in her early thirties with sharp, confident amber eyes and a small beauty mark under her left eye. Long dark burgundy hair tied in a high ponytail, straight bangs and two long side locks framing the face. She wears a white over-ear team radio headset with a thin boom microphone and a small teal light on the earcup. Uniform: a fitted pit-wall team jacket, white on the torso with navy blue shoulders and sleeves, coral red piping along the shoulder seams and the zipper, high collar half open, sleeves pushed up to the elbows, a plain navy shirt underneath.",
+    "created": "2026-12-02T18:11:33",
+    "cut": [],
+    "attempts": 1
+  }
+}

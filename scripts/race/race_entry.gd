@@ -47,6 +47,11 @@ var dsq_reason := ""
 ## Death) e se venceu ultrapassando o líder humano na reta final (Nightmare).
 var crashes_caused := 0
 var nightmare := false
+## Online (servidor): colisões em que este piloto foi o culpado (penalidade COLISÃO), contra outros
+## jogadores e contra bots, e a pontuação de comportamento da conta ao largar (Behavior).
+var faults_humans := 0
+var faults_bots := 0
+var behavior := 80
 ## Título equipado na conta (humanos; "" = nenhum): aparece na apresentação dos carros.
 var title := ""
 

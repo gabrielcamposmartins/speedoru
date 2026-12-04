@@ -8,6 +8,8 @@ extends CanvasLayer
 ## servidor aparecem em qualquer tela.
 
 const LEFT := 56.0
+const PAD := preload("res://scripts/ui/pad_hints.gd")
+const MANUAL_PANEL := preload("res://scripts/menu/manual_panel.gd")
 
 var menu: Node3D
 var screen := "home"
@@ -27,6 +29,14 @@ var _invites: VBoxContainer
 var _room_id := ""
 ## Cartão das missões na tela inicial (só conectado ao servidor).
 var _missions_card: Control
+## Controle: o que cada botão faz na tela atual ({botão (JOY_BUTTON_* ou PAD.LT/RT): Callable}).
+## Cada tela preenche ao ser montada; a barra de dicas do rodapé mostra o resumo (set_hints).
+var pad_actions := {}
+var _hints: Control
+var _trigger_down := {}
+## Painel grande da tela atual (o criado por _panel) e a etiqueta dele: set_wide() os alarga.
+var _main_panel: PanelContainer
+var _main_tag: Control
 
 
 func _ready() -> void:
@@ -72,6 +82,11 @@ func _ready() -> void:
 	_toast.add_theme_color_override("font_color", Retro.c("warn"))
 	_toast.modulate.a = 0.0
 	_root.add_child(_toast)
+	# Rodapé: dicas de botão do controle (só aparecem com o controle em uso)
+	_hints = PAD.bar([])
+	_hints.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_hints.position = Vector2(LEFT, -28)
+	_root.add_child(_hints)
 	_invites = VBoxContainer.new()
 	_invites.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_invites.position = Vector2(-390, 120)
@@ -117,6 +132,27 @@ func _restyle() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# F1: o manual do jogo, de qualquer tela do menu
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1 and screen != "manual":
+		show_screen("manual")
+		get_viewport().set_input_as_handled()
+		return
+	# Controle: os botões com função na tela atual (Start larga, L1/R1 trocam de aba ou de pista…)
+	if event is InputEventJoypadButton and event.pressed and pad_actions.has(event.button_index):
+		get_viewport().set_input_as_handled()
+		(pad_actions[event.button_index] as Callable).call()
+		return
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		# Gatilhos como botões (L2/R2): vale a borda de subida
+		var down: bool = event.axis_value > 0.6
+		var was: bool = _trigger_down.get(event.axis, false)
+		if absf(event.axis_value) < 0.3 or down:
+			_trigger_down[event.axis] = down
+		var code: int = PAD.LT if event.axis == JOY_AXIS_TRIGGER_LEFT else PAD.RT
+		if down and not was and pad_actions.has(code):
+			get_viewport().set_input_as_handled()
+			(pad_actions[code] as Callable).call()
+		return
 	if (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")) and screen != "home":
 		show_screen("home")
 		get_viewport().set_input_as_handled()
@@ -206,6 +242,11 @@ func toast(text: String) -> void:
 # ---------------------------------------------------------------------------
 func show_screen(name: String) -> void:
 	screen = name
+	pad_actions = {}
+	_main_panel = null
+	_main_tag = null
+	if _logo_node:
+		_logo_node.visible = true
 	# Saindo da Galeria: o carro volta para o que está equipado e a câmera para a órbita normal
 	if menu and menu.has_method("clear_preview"):
 		menu.clear_preview()
@@ -222,6 +263,8 @@ func show_screen(name: String) -> void:
 			_build_garage()
 		"multiplayer":
 			_build_multiplayer()
+		"manual":
+			_build_manual()
 	var studio := name == "garage" and garage_tab in [0, 1, 3]
 	# Tela do piloto: ele aparece em pé ao lado do carro, com a câmera nele
 	if menu and menu.has_method("show_pilot"):
@@ -233,7 +276,61 @@ func show_screen(name: String) -> void:
 	_shade.modulate.a = 0.6 if studio else 1.0
 	if menu:
 		menu.set("car_shift", -0.11 if studio else (0.34 if name == "garage" else 0.26))
+	# Dicas do rodapé (a tela de multiplayer põe as dela: set_hints)
+	match name:
+		"home":
+			set_hints([[PAD.DPAD, "Navegar"], [JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_Y, "Manual"]])
+		"solo", "split":
+			set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Pista"],
+				[JOY_BUTTON_START, "Correr"]])
+		"garage":
+			set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Trocar de aba"]])
+		"manual":
+			set_hints([[JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Capítulo"], [[PAD.LT, PAD.RT], "Rolar o texto"]])
 	_focus_screen.call_deferred()
+
+
+## Dicas de botão no rodapé: [[botão ou [botões], texto], ...].
+func set_hints(items: Array) -> void:
+	if _hints:
+		_hints.call("set_items", items)
+
+
+## Painel principal mais largo (a sala de multiplayer): ocupa a tela quase toda e sobe até perto do
+## topo (o logo sai). Com `on` falso volta ao tamanho normal.
+func set_wide(on: bool, normal_ratio := 0.62) -> void:
+	if _main_panel == null or not is_instance_valid(_main_panel):
+		return
+	_main_panel.anchor_right = 1.0 if on else normal_ratio
+	_main_panel.offset_right = -LEFT if on else 0.0
+	_main_panel.offset_top = 124.0 if on else 196.0
+	if _main_tag and is_instance_valid(_main_tag):
+		_main_tag.position.y = 112.0 if on else 184.0
+	if _logo_node:
+		_logo_node.visible = not on
+	_shade.anchor_right = 1.0 if on else 0.62
+
+
+## Controle no carrossel de pistas: L1/R1 giram (com o desenho dos botões nas pontas).
+func _pad_carousel(carousel: TrackCarousel, prev := JOY_BUTTON_LEFT_SHOULDER, next := JOY_BUTTON_RIGHT_SHOULDER) -> void:
+	if not carousel.editable:
+		return
+	pad_actions[prev] = func() -> void:
+		if is_instance_valid(carousel):
+			carousel.step(-1)
+	pad_actions[next] = func() -> void:
+		if is_instance_valid(carousel):
+			carousel.step(1)
+	PAD.attach(carousel, prev, "in_left", 26.0)
+	PAD.attach(carousel, next, "in_right", 26.0)
+
+
+## Controle no botão principal da tela (CORRER, LARGAR): Start aperta, e o botão mostra o desenho.
+func _pad_primary(button: BaseButton, pad_button := JOY_BUTTON_START) -> void:
+	pad_actions[pad_button] = func() -> void:
+		if is_instance_valid(button) and not button.disabled and button.is_visible_in_tree():
+			button.pressed.emit()
+	PAD.attach(button, pad_button, "badge", 22.0)
 
 
 func _build_home() -> void:
@@ -266,6 +363,42 @@ func _build_home() -> void:
 	if _net and _net.online:
 		_build_missions_card()
 		_refresh_missions()
+	# Manual do jogo: o botão "?" no canto de baixo (F1; no controle, Triângulo/Y)
+	var help := HelpButton.new()
+	help.name = "ManualButton"
+	help.tooltip_text = "Manual do jogo (F1)"
+	help.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	help.position = Vector2(-LEFT - 58, -34 - 58)
+	help.pressed.connect(show_screen.bind("manual"))
+	_body.add_child(help)
+	_pad_primary(help, JOY_BUTTON_Y)
+
+
+## Manual do jogo (botão "?" da página inicial): capítulos à esquerda, texto à direita.
+func _build_manual() -> void:
+	var box := _panel("MANUAL", 0.62)
+	set_wide(true)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	box.add_child(head)
+	var title := Label.new()
+	title.text = "MANUAL DO JOGO"
+	title.theme_type_variation = "RetroKicker"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var back := Button.new()
+	back.text = "Voltar (Esc)"
+	back.custom_minimum_size = Vector2(150, 36)
+	back.pressed.connect(show_screen.bind("home"))
+	head.add_child(back)
+	var manual := MANUAL_PANEL.new()
+	manual.name = "Manual"
+	manual.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(manual)
+	pad_actions[JOY_BUTTON_LEFT_SHOULDER] = func() -> void: manual.step(-1)
+	pad_actions[JOY_BUTTON_RIGHT_SHOULDER] = func() -> void: manual.step(1)
+	pad_actions[PAD.LT] = func() -> void: manual.scroll_by(-220.0)
+	pad_actions[PAD.RT] = func() -> void: manual.scroll_by(220.0)
 
 
 ## Pede as missões de novo (o dia pode ter virado com o jogo aberto).
@@ -514,6 +647,8 @@ func _panel(kicker: String, width_ratio: float) -> VBoxContainer:
 	var tag := Retro.tag_label(kicker, 13)
 	tag.position = Vector2(LEFT + 18, 184)
 	_body.add_child(tag)
+	_main_panel = panel
+	_main_tag = tag
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
@@ -577,6 +712,7 @@ func _build_split() -> void:
 	carousel.track_changed.connect(func(i: int) -> void: RaceSettings.track = RaceSettings.TRACKS[i]["id"])
 	inner.add_child(TrackCarousel.category_tabs(carousel))
 	inner.add_child(carousel)
+	_pad_carousel(carousel)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 28)
 	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -601,6 +737,7 @@ func _build_split() -> void:
 	go.theme_type_variation = "PrimaryButton"
 	go.custom_minimum_size = Vector2(0, 52)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pad_primary(go)
 	go.pressed.connect(func() -> void:
 		RaceSettings.local_players = 2
 		RaceSettings.mode = RaceSettings.Mode.RACE
@@ -656,6 +793,7 @@ func _build_solo() -> void:
 	carousel.track_changed.connect(func(i: int) -> void: RaceSettings.track = RaceSettings.TRACKS[i]["id"])
 	inner.add_child(TrackCarousel.category_tabs(carousel))
 	inner.add_child(carousel)
+	_pad_carousel(carousel)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 28)
 	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -684,6 +822,7 @@ func _build_solo() -> void:
 	go.theme_type_variation = "PrimaryButton"
 	go.custom_minimum_size = Vector2(0, 52)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pad_primary(go)
 	go.pressed.connect(menu.start_race)
 	buttons.add_child(go)
 	var back := Button.new()
@@ -753,6 +892,10 @@ func _garage_tabs(box: Container, compact: bool) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 4 if compact else 6)
 	box.add_child(head)
+	# Controle: L1/R1 trocam de aba (o desenho dos botões fica nas pontas da barra)
+	var lb := PAD.chip(JOY_BUTTON_LEFT_SHOULDER, 20.0 if compact else 24.0)
+	lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(lb)
 	for k in GARAGE_TABS.size():
 		var b := Button.new()
 		b.text = GARAGE_TABS[k]
@@ -767,6 +910,9 @@ func _garage_tabs(box: Container, compact: bool) -> void:
 			garage_tab = k
 			show_screen("garage"))
 		head.add_child(b)
+	var rb := PAD.chip(JOY_BUTTON_RIGHT_SHOULDER, 20.0 if compact else 24.0)
+	rb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(rb)
 	if not compact:
 		var spacer := Control.new()
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -912,6 +1058,26 @@ class LogoText extends Control:
 
 ## Botão grande do menu: painel chanfrado, título em Orbitron e uma linha de descrição; no hover
 ## acende (degradê do acento) e desliza para a direita.
+## Botão redondo "?" (manual do jogo).
+class HelpButton extends Button:
+	func _ready() -> void:
+		custom_minimum_size = Vector2(58, 58)
+		size = custom_minimum_size
+		flat = true
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var hot := is_hovered() or has_focus()
+		draw_circle(c, 27.0, Color(Retro.c("bg"), 0.9))
+		draw_arc(c, 26.0, 0, TAU, 40, Retro.c("accent_2") if hot else Retro.c("accent"), 3.0 if hot else 2.0, true)
+		var f := Retro.display(900)
+		draw_string(f, Vector2(0, c.y + 12.0), "?", HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Retro.c("accent_2") if hot else Retro.c("text"))
+
+
 class BigButton extends Button:
 	var title := ""
 	var subtitle := ""

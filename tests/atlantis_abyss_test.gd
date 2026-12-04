@@ -370,6 +370,86 @@ func _run() -> void:
 	var halo_root := gen.find_child("LanternHalos", true, false)
 	_check(halo_root != null and int(halo_root.get_meta("count", 0)) >= 400, "halos dourados nas lanternas e nas nervuras (%d)" %
 		(halo_root.get_meta("count", 0) if halo_root else 0))
+	# Iluminação noturna (SeaGlow): uma fonte de luz a cada ~30 m da pista toda (menos o túnel de
+	# cristal, que tem os refletores dele): corais atrás do vidro, águas-vivas-lanterna, lâmpadas das
+	# nervuras e os postes do trecho emerso; apagadas de dia, acesas à noite, sem sombra
+	var glow_root := gen.get_node_or_null("SeaGlow") as Node3D
+	var sources: Array = load("res://scripts/track/sea_glow.gd").last
+	var tally: Array = glow_root.get_meta("sources", [0, 0, 0, 0]) if glow_root else [0, 0, 0, 0]
+	_check(glow_root != null and sources.size() >= 110 and int(tally[0]) >= 20 and int(tally[1]) >= 20 and int(tally[3]) >= 8,
+		"fontes de luz da noite: %d (corais %d, águas-vivas %d, nervuras %d, lanternas %d)" % [sources.size(), tally[0], tally[1],
+		tally[2], tally[3]])
+	var glow_lights := glow_root.find_children("*", "Light3D", true, false) if glow_root else []
+	var lights_ok := glow_lights.size() == sources.size()
+	for gl: Light3D in glow_lights:
+		# (fora do grupo dos postes: a dosagem da reta dos boxes não mexe nelas)
+		if gl.shadow_enabled or not gl.distance_fade_enabled or gl.is_in_group("night_lights") or gl.visible:
+			lights_ok = false
+	_check(lights_ok, "luzes da noite sem sombra, sumindo com a distância e apagadas de dia (%d)" % glow_lights.size())
+	# Nenhum trecho fica sem fonte por perto (fora do túnel de cristal)
+	var worst_gap := 0.0
+	var worst_at := 0.0
+	for gk in int(p.length / 10.0):
+		var gs := gk * 10.0
+		if track.in_tunnel(p.index_at(gs)):
+			continue
+		var nearest := INF
+		for src: Dictionary in sources:
+			nearest = minf(nearest, absf(fposmod(float(src.s) - gs + p.length * 0.5, p.length) - p.length * 0.5))
+		if nearest > worst_gap:
+			worst_gap = nearest
+			worst_at = gs
+	_check(worst_gap <= 35.0, "nenhum ponto da pista a mais de 35 m de uma fonte de luz (pior: %.0f m em s=%.0f)" % [worst_gap, worst_at])
+	# Cada tipo no seu lugar: corais e águas-vivas fora do vidro e debaixo d'água (as águas-vivas fora
+	# da rocha), lanternas só no trecho emerso, e os corais acesos têm coral de verdade por perto
+	var reef_points := PackedVector3Array()
+	for rm in gen.get_node("Reef").find_children("*", "MultiMeshInstance3D", true, false):
+		var rname := str(rm.name)
+		if rname.begins_with("Kelp") or rname.begins_with("Grass") or rname.begins_with("Strand") or rname.begins_with("Moss") or rname.begins_with("Rock"):
+			continue
+		reef_points.append_array(rm.get_meta("points", PackedVector3Array()))
+	var place_ok := true
+	var coral_far := 0
+	for src: Dictionary in sources:
+		var at: Vector3 = src.at
+		var si2 := p.index_at(float(src.s))
+		match int(src.kind):
+			0, 1:
+				if SeaTube.inside(track, at, 0.0) or at.y > water - 1.0 or not SeaTube.covers(track, si2):
+					place_ok = false
+				if int(src.kind) == 1 and SeaCanyon.in_rock(track, at, 1.0):
+					place_ok = false
+				if int(src.kind) == 0:
+					var close := false
+					for rp in reef_points:
+						if rp.distance_to(at) < 12.0:
+							close = true
+							break
+					if not close:
+						coral_far += 1
+			3:
+				if p.points[si2].y < water - 1.0 or SeaTube.covers(track, si2):
+					place_ok = false
+	_check(place_ok and coral_far == 0, "fontes no lugar certo: corais e águas-vivas fora do vidro, lanternas no trecho emerso, corais acesos junto de coral (%d longe)" % coral_far)
+	# Acendem à noite e voltam a apagar de dia (só as luzes: sem trocar o ambiente da pista)
+	var sea_glow: GDScript = load("res://scripts/track/sea_glow.gd")
+	sea_glow.apply_mood(DaylightPresets.TimeOfDay.NIGHT)
+	var lit := 0
+	for gl: Light3D in glow_lights:
+		if gl.visible and is_equal_approx(gl.light_energy, float(gl.get_meta("base_energy", 0.0))):
+			lit += 1
+	sea_glow.apply_mood(DaylightPresets.TimeOfDay.SUNSET)
+	var dusk := 0
+	for gl: Light3D in glow_lights:
+		if gl.visible and gl.light_energy < float(gl.get_meta("base_energy", 0.0)):
+			dusk += 1
+	sea_glow.apply_mood(DaylightPresets.TimeOfDay.DAY)
+	var off := 0
+	for gl: Light3D in glow_lights:
+		if not gl.visible:
+			off += 1
+	_check(lit == glow_lights.size() and off == glow_lights.size() and dusk == glow_lights.size(),
+		"à noite as %d acendem cheias; no entardecer, mais fracas (%d); de dia apagam (%d)" % [lit, dusk, off])
 	# Colossos junto do tubo: fora dele, perto, com a cabeça abaixo da superfície
 	var colossi_at: PackedVector3Array = gen.get_node("Ruins").get_meta("colossi", PackedVector3Array())
 	var colossi_ok := colossi_at.size() >= 4

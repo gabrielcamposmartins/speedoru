@@ -15,6 +15,9 @@ extends Node
 ## Regras de amigos, grupo, salas, ranking e perfil: documento "Pokeru — Regras de amigos, ranking
 ## e perfil", adaptadas para corridas (ver NetProtocol, Progression, Ranking).
 
+const Behavior := preload("res://scripts/net/behavior.gd")
+const Tournament := preload("res://scripts/net/tournament.gd")
+
 var store: AccountStore
 var db: TursoDB
 var host_control: HostControl
@@ -404,6 +407,8 @@ func on_message(peer: int, type: String, data: Dictionary) -> void:
 			_room_start(peer, data)
 		"room_invite":
 			_room_invite(peer, data)
+		"tour_ready":
+			_tour_ready(peer)
 		"profile_of":
 			await _profile_of(peer, data)
 		"ranking":
@@ -494,7 +499,8 @@ func _account_payload(s: Dictionary) -> Dictionary:
 		"missions": Missions.payload(acc["counters"]), "race_spins": int(acc["counters"].get("race_spins", 0)),
 		"level": Progression.level_of(counters), "xp": prog.x, "xp_next": prog.y,
 		"counters": counters, "best_lap": acc["best_lap"], "profile": s["profile"].to_dict(),
-		"trust_car": NetProtocol.TRUST_CLIENT_CAR,
+		"records": Ranking.records(float(acc["best_lap"]), acc["counters"]),
+		"trust_car": NetProtocol.TRUST_CLIENT_CAR, "behavior": Behavior.of(acc["counters"]),
 	}
 
 
@@ -628,6 +634,9 @@ func _equip(peer: int, data: Dictionary) -> void:
 		s["profile"].apply_requested_equipped(eq)
 	_ask_skin(peer)
 	await _commit_account(peer)
+	# Quem está na sala vê o card novo (ícone e banner) na hora
+	if sessions.has(peer) and s["room"] != "" and rooms.has(s["room"]) and rooms[s["room"]]["state"] == "lobby":
+		_push_room(s["room"])
 
 
 ## Resultado de corrida solo contra bots (simulada no cliente): o servidor confere se é plausível
@@ -690,6 +699,7 @@ func _apply_result(peer: int, record: Dictionary, difficulty: int, dsq: bool, fa
 	if fastest:
 		c["fastest_laps"] = int(c.get("fastest_laps", 0)) + 1
 	var finished_ok: bool = record["finished"] and not dsq
+	var behavior := {}
 	if kind == "online":
 		c["online_races"] = int(c.get("online_races", 0)) + 1
 		if finished_ok and int(record["pos"]) == 1 and int(record.get("time_of_day", 0)) == DaylightPresets.TimeOfDay.NIGHT:
@@ -698,6 +708,13 @@ func _apply_result(peer: int, record: Dictionary, difficulty: int, dsq: bool, fa
 			c["positions_gained"] = int(c.get("positions_gained", 0)) + maxi(int(record.get("grid", 0)) - int(record["pos"]), 0)
 		c["crashes_caused"] = int(c.get("crashes_caused", 0)) + int(record.get("crashes_caused", 0))
 		c["nightmares"] = int(c.get("nightmares", 0)) + int(record.get("nightmare", 0))
+		# Comportamento: perde por colisões em que foi o culpado, ganha por corrida limpa completada
+		var before := Behavior.of(c)
+		var faults_h := int(record.get("faults_humans", 0))
+		var faults_b := int(record.get("faults_bots", 0))
+		var change := Behavior.delta(faults_h, faults_b, int(record.get("crashes_caused", 0)), finished_ok, laps)
+		c["behavior"] = Behavior.apply(before, change)
+		behavior = {"before": before, "after": c["behavior"], "delta": int(c["behavior"]) - before, "faults": faults_h + faults_b}
 	# Missões do dia (e o prêmio da semana)
 	var mrec := record.duplicate()
 	mrec["dsq"] = dsq
@@ -736,6 +753,7 @@ func _apply_result(peer: int, record: Dictionary, difficulty: int, dsq: bool, fa
 		var key := "best_lap_" + track
 		if float(c.get(key, 0.0)) <= 0.0 or best < float(c.get(key, 0.0)):
 			c[key] = best
+			_ranking_time = -1000.0  # recorde novo derruba o cache do ranking
 	record["credits"] = reward
 	await store.add_match(acc["id"], kind, record)
 	await _commit_account(peer)
@@ -746,7 +764,8 @@ func _apply_result(peer: int, record: Dictionary, difficulty: int, dsq: bool, fa
 			if not Progression.tier_unlocked(d, level_before) and Progression.tier_unlocked(d, level_after):
 				unlocked.append(["Fácil", "Médio", "Difícil", "Mista"][d])
 		_send(peer, "level_up", {"level": level_after, "unlocked": unlocked})
-	return {"credits": reward, "missions": mres["completed"], "week": week, "achievements": achievements, "spin": spin}
+	return {"credits": reward, "missions": mres["completed"], "week": week, "achievements": achievements, "spin": spin,
+		"behavior": behavior}
 
 
 # ---------------------------------------------------------------------------
@@ -1025,7 +1044,9 @@ func _new_room(kind: String, name: String, host_id: String) -> Dictionary:
 		"members": [], "ready": {}, "state": "lobby", "session": null, "invited": {},
 		# Observadores: membros que só assistem (fora do grid; não contam para pronto nem lotação)
 		"spectators": {},
-		"settings": {"track": "monza", "laps": 5, "difficulty": 1, "bots": true, "cars": NetProtocol.MAX_ROOM_PLAYERS, "quali_laps": 0, "quali_collisions": true, "quali_time": 0, "quali_strict": true, "drs": 0, "pit_collisions": true, "time_of_day": 0, "biome": 0, "max": NetProtocol.MAX_ROOM_PLAYERS},
+		# Torneio em andamento (Tournament.new_state) e quem já pediu a próxima corrida no intervalo
+		"tour": null, "tour_ready": {},
+		"settings": {"tournament": [], "track": "monza", "laps": 5, "difficulty": 1, "bots": true, "cars": NetProtocol.MAX_ROOM_PLAYERS, "quali_laps": 0, "quali_collisions": true, "quali_time": 0, "quali_strict": true, "drs": 0, "pit_collisions": true, "time_of_day": 0, "biome": 0, "max": NetProtocol.MAX_ROOM_PLAYERS},
 	}
 
 
@@ -1035,11 +1056,17 @@ func _room_payload(room: Dictionary) -> Dictionary:
 		var s: Dictionary = sessions[online[m][0]] if online.has(m) else {}
 		if s.is_empty():
 			continue
+		var eq: Dictionary = s["profile"].equipped
 		members.append({"id": m, "name": s["account"]["name"], "title": s["account"]["title"],
 			"level": Progression.level_of(s["account"]["counters"]), "ready": room["ready"].get(m, false), "host": m == room["host"],
-			"spectator": room["spectators"].has(m)})
+			"spectator": room["spectators"].has(m), "behavior": Behavior.of(s["account"]["counters"]),
+			"icon": str(eq.get("card_icon", "")), "banner": str(eq.get("card_banner", "")),
+			"wins": int(s["account"]["counters"].get("wins", 0)), "races": int(s["account"]["counters"].get("races", 0))})
+	var tour := {}
+	if room.get("tour") != null:
+		tour = {"round": int(room["tour"]["round"]), "total": (room["tour"]["tracks"] as Array).size()}
 	return {"id": room["id"], "kind": room["kind"], "name": room["name"], "host": room["host"],
-		"locked": room["password"] != "", "state": room["state"], "settings": room["settings"], "members": members}
+		"locked": room["password"] != "", "state": room["state"], "settings": room["settings"], "members": members, "tour": tour}
 
 
 func _push_room(room_id: String) -> void:
@@ -1077,6 +1104,12 @@ func _apply_room_settings(room: Dictionary, data: Dictionary) -> void:
 		st["drs"] = clampi(int(data["drs"]), 0, 1)
 	if data.has("track"):
 		st["track"] = RaceSettings.valid_track(str(data["track"]))
+	if data.has("tournament") and room["kind"] == "custom":
+		# Torneio: lista de pistas corridas em sequência ([] = corrida única). A pista da sala passa
+		# a ser a primeira da lista.
+		st["tournament"] = Tournament.clean_tracks(data["tournament"])
+		if not (st["tournament"] as Array).is_empty():
+			st["track"] = st["tournament"][0]
 	if data.has("quali_laps"):
 		st["quali_laps"] = clampi(int(data["quali_laps"]), 0, RaceSettings.QUALI_FREE)
 	if data.has("quali_collisions"):
@@ -1311,6 +1344,18 @@ func _room_start(peer: int, data: Dictionary) -> void:
 func _start_race(room_id: String) -> void:
 	var room: Dictionary = rooms[room_id]
 	room["state"] = "racing"
+	var race_settings: Dictionary = room["settings"].duplicate()
+	# Torneio: a primeira largada abre o placar; cada corrida usa a pista da vez e os mesmos bots
+	var list: Array = room["settings"].get("tournament", [])
+	if room.get("tour") == null and room["kind"] == "custom" and list.size() >= Tournament.MIN_TRACKS:
+		room["tour"] = Tournament.new_state(list)
+	if room.get("tour") != null:
+		var tour: Dictionary = room["tour"]
+		var total: int = (tour["tracks"] as Array).size()
+		race_settings["track"] = str(tour["tracks"][mini(int(tour["round"]), total - 1)])
+		race_settings["bot_roster"] = tour["bots"]
+		race_settings["tour"] = {"round": int(tour["round"]) + 1, "total": total}
+		room["settings"]["track"] = race_settings["track"]
 	var players := []
 	var spectators := []
 	for m in room["members"]:
@@ -1326,14 +1371,14 @@ func _start_race(room_id: String) -> void:
 			# pelos gratuitos ao montar o carro). PENDENTE (produção): validar a posse.
 			pd["owned"] = ShopCatalog.ITEMS.keys()
 		players.append({"id": m, "name": s["account"]["name"], "title": str(s["account"].get("title", "")),
-			"peers": online[m].duplicate(), "profile": pd})
+			"peers": online[m].duplicate(), "profile": pd, "behavior": Behavior.of(s["account"]["counters"])})
 	var session := RaceSession.new()
 	session.name = "Race_" + room_id
 	races.add_child(session)
 	room["session"] = session
 	session.finished.connect(_on_race_finished.bind(room_id))
 	session.restart_requested.connect(_restart_race.bind(room_id), CONNECT_DEFERRED)
-	session.start(self, room_id, room["settings"].duplicate(), players, spectators)
+	session.start(self, room_id, race_settings, players, spectators)
 	_push_room(room_id)
 	for m in room["members"]:
 		await _broadcast_presence(m)
@@ -1354,9 +1399,15 @@ func _restart_race(room_id: String) -> void:
 
 ## Fim da corrida: aplica resultados (créditos, contadores, histórico) e volta a sala para o lobby.
 func _on_race_finished(results: Array, room_id: String) -> void:
+	# Torneio: a classificação de todos os carros e os bots, antes de a sessão ser liberada
+	var ended: Variant = rooms[room_id]["session"] if rooms.has(room_id) else null
+	var rows: Array = ended.final_rows.duplicate(true) if ended else []
+	var bots: Array = ended.bots.duplicate(true) if ended else []
 	for r: Dictionary in results:
 		var acc_id: String = r["id"]
 		if not online.has(acc_id):
+			# Desconectou: o resultado se perde, mas as colisões que causou contam no comportamento
+			await _offline_behavior(acc_id, r["record"])
 			continue
 		var peer: int = online[acc_id][0]
 		var res := await _apply_result(peer, r["record"], int(r["difficulty"]), bool(r["dsq"]), bool(r["fastest"]), "online")
@@ -1364,14 +1415,140 @@ func _on_race_finished(results: Array, room_id: String) -> void:
 			get_node("/root/Net").race.rpc_id(p, {"event": "reward", "reward": res["credits"], "extras": res})
 	if rooms.has(room_id):
 		var room: Dictionary = rooms[room_id]
-		room["state"] = "lobby"
-		room["ready"] = {}
 		if room["session"]:
 			room["session"].queue_free()
 		room["session"] = null
+		if room.get("tour") != null and not rows.is_empty():
+			await _tour_round(room, rows, bots)
+			return
+		room["state"] = "lobby"
+		room["ready"] = {}
 		_push_room(room_id)
 		for m in room["members"]:
 			await _broadcast_presence(m)
+
+
+## Comportamento de quem saiu do servidor antes de a corrida acabar: só a perda pelas colisões
+## que causou (direto no banco; a conta não está em memória).
+func _offline_behavior(acc_id: String, record: Dictionary) -> void:
+	var change := Behavior.delta(int(record.get("faults_humans", 0)), int(record.get("faults_bots", 0)), int(record.get("crashes_caused", 0)), false, 0)
+	if change >= 0:
+		return
+	var acc: Variant = await store.get_account(acc_id)
+	if acc == null or online.has(acc_id):
+		return
+	acc["counters"]["behavior"] = Behavior.apply(Behavior.of(acc["counters"]), change)
+	await store.save_account(acc)
+
+
+# ---------------------------------------------------------------------------
+# Torneio (Tournament): placar entre as corridas e a próxima pista
+# ---------------------------------------------------------------------------
+## Fim de uma corrida do torneio: soma os pontos, manda o placar para todos da sala e, depois do
+## intervalo (ou quando todos pedem), larga a próxima pista. Na última, paga o torneio e a sala
+## volta para o lobby.
+func _tour_round(room: Dictionary, rows: Array, bots: Array) -> void:
+	var tour: Dictionary = room["tour"]
+	var room_id: String = room["id"]
+	if (tour["bots"] as Array).is_empty():
+		tour["bots"] = bots
+	var total: int = (tour["tracks"] as Array).size()
+	var track := str(tour["tracks"][mini(int(tour["round"]), total - 1)])
+	var table := Tournament.apply_round(tour, rows)
+	var done: bool = int(tour["round"]) >= total
+	for row: Dictionary in table:
+		row["left"] = not row["bot"] and not row["key"] in room["members"]
+	var payload := {"round": int(tour["round"]), "total": total, "track": track, "next": "" if done else str(tour["tracks"][int(tour["round"])]),
+		"rows": table, "final": done, "wait": Tournament.PODIUM_TIME, "in": Tournament.BREAK_TIME}
+	if done:
+		payload["prizes"] = await _tour_prizes(table, total)
+		if not rooms.has(room_id):
+			return
+		room["tour"] = null
+		room["state"] = "lobby"
+		room["ready"] = {}
+	room["tour_ready"] = {}
+	for m in room["members"]:
+		_send_account(m, "tournament", payload)
+	_push_room(room_id)
+	if done:
+		for m in room["members"]:
+			await _broadcast_presence(m)
+		return
+	# Intervalo: o placar fica na tela; larga a próxima quando o tempo acaba ou todos pedem
+	var waited := 0.0
+	while waited < Tournament.PODIUM_TIME + Tournament.BREAK_TIME:
+		await get_tree().create_timer(0.5).timeout
+		waited += 0.5
+		if not rooms.has(room_id) or not is_same(rooms[room_id].get("tour"), tour) or rooms[room_id]["session"] != null:
+			return
+		if waited >= Tournament.PODIUM_TIME + 3.0 and _tour_all_ready(room):
+			break
+	if _racers_online(room) <= 0:
+		# Ninguém ficou para correr: o torneio acaba aqui
+		room["tour"] = null
+		room["state"] = "lobby"
+		room["ready"] = {}
+		for m in room["members"]:
+			_send_account(m, "tournament", {"cancelled": true})
+		_push_room(room_id)
+		return
+	_start_race(room_id)
+
+
+## Jogadores da sala que vão correr e estão conectados.
+func _racers_online(room: Dictionary) -> int:
+	var n := 0
+	for m in room["members"]:
+		if online.has(m) and not room["spectators"].has(m):
+			n += 1
+	return n
+
+
+func _tour_all_ready(room: Dictionary) -> bool:
+	var any := false
+	for m in room["members"]:
+		if not online.has(m) or room["spectators"].has(m):
+			continue
+		any = true
+		if not room["tour_ready"].has(m):
+			return false
+	return any
+
+
+## "Próxima corrida" no placar do torneio: quando todos os pilotos pedem, o intervalo acaba.
+func _tour_ready(peer: int) -> void:
+	var s := _session(peer)
+	if s["room"] == "" or not rooms.has(s["room"]):
+		return
+	var room: Dictionary = rooms[s["room"]]
+	if room.get("tour") == null or room["session"] != null:
+		return
+	room["tour_ready"][s["account"]["id"]] = true
+	for m in room["members"]:
+		_send_account(m, "tournament_ready", {"ready": (room["tour_ready"] as Dictionary).size(), "needed": _racers_online(room)})
+
+
+## Fim do torneio: créditos para os três primeiros do placar que são jogadores (Tournament.prize),
+## e os contadores tournaments / tournament_wins. Devolve {id da conta: créditos}.
+func _tour_prizes(table: Array, tracks: int) -> Dictionary:
+	var out := {}
+	for row: Dictionary in table:
+		if bool(row["bot"]) or bool(row.get("left", false)) or not online.has(row["key"]):
+			continue
+		var peer: int = online[row["key"]][0]
+		var s := _session(peer)
+		var c: Dictionary = s["account"]["counters"]
+		c["tournaments"] = int(c.get("tournaments", 0)) + 1
+		if int(row["pos"]) == 1 and int(row["points"]) > 0:
+			c["tournament_wins"] = int(c.get("tournament_wins", 0)) + 1
+		var credits := Tournament.prize(int(row["pos"]), tracks, int(row["points"]))
+		if credits > 0:
+			s["profile"].add_credits(credits)
+			c["earned"] = int(c.get("earned", 0)) + credits
+			out[row["key"]] = credits
+		await _commit_account(peer)
+	return out
 
 
 # ---------------------------------------------------------------------------
@@ -1396,7 +1573,12 @@ func _profile_of(peer: int, data: Dictionary) -> void:
 		"level": Progression.level_of(counters), "xp": prog.x, "xp_next": prog.y,
 		"history": history.slice(0, NetProtocol.HISTORY_SIZE), "achievements": Progression.achievements(counters),
 		"traits": Array(Progression.traits(history)), "online": is_online(id), "in_race": in_race(id),
-		"best_lap": acc["best_lap"], "own": id == me,
+		"best_lap": acc["best_lap"], "own": id == me, "behavior": Behavior.of(acc["counters"]),
+		# Recorde em cada pista ({pista: tempo}; best_lap é só o de Monza)
+		"records": Ranking.records(float(acc["best_lap"]), acc["counters"]),
+		"icon": str(((acc["profile"] as Dictionary).get("equipped", {}) as Dictionary).get("card_icon", "")),
+		"banner": str(((acc["profile"] as Dictionary).get("equipped", {}) as Dictionary).get("card_banner", "")),
+		"wins": int(acc["counters"].get("wins", 0)), "races": int(acc["counters"].get("races", 0)),
 	}
 	# Ganhos totais e saldo são privados (só o dono vê)
 	if id == me:

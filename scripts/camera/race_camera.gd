@@ -12,6 +12,11 @@ extends Camera3D
 ##  * Perseguição com vida: afasta ao acelerar/no boost e aproxima na frenagem, desliza para fora e
 ##    inclina um pouco nas curvas olhando para dentro delas, acompanha a derrapagem, treme de leve
 ##    em alta velocidade, nas zebras/brita e forte nas batidas; FOV abre no boost.
+##    Esses movimentos são molas com um pouco de sobra (a câmera passa do ponto e assenta, em vez
+##    de só encostar): o tranco da largada, do boost e das trocas de marcha, o mergulho da
+##    frenagem (a câmera sobe um pouco e olha para baixo) e a saída de curva. Com a velocidade a
+##    câmera baixa, recua e olha mais longe; em lombadas e zebras ela segue a altura do carro com
+##    um pequeno atraso (dá para ver o carro trabalhando); e a batida dá um soco no FOV.
 ## Segue a transformação interpolada do carro (physics interpolation ligada no projeto).
 
 signal mode_changed(mode_name: String)
@@ -48,10 +53,10 @@ var onboard_rear := {
 ## Aumento de FOV na velocidade máxima (sensação de velocidade).
 @export var speed_fov_boost := 16.0
 ## Distância a mais por G longitudinal (acelerando afasta, freando aproxima), em m/G.
-@export var chase_accel_pull := 0.28
+@export var chase_accel_pull := 0.38
 ## Deslize lateral para fora da curva (m/G) e inclinação (rad/G).
 @export var chase_lateral_swing := 0.55
-@export var chase_roll_per_g := 0.022
+@export var chase_roll_per_g := 0.03
 ## Quanto o olhar entra na curva pela velocidade de giro do carro.
 @export var chase_look_into_turn := 1.4
 ## Quanto a câmera acompanha a direção do movimento numa derrapagem (0..1).
@@ -71,6 +76,33 @@ var onboard_rear := {
 @export var small_turn_smoothing := 0.6
 @export var look_deadzone := 0.18
 @export var swing_deadzone_g := 0.6
+## Molas da perseguição [frequência (rad/s), amortecimento (1 = sem sobra)]: recuo/avanço,
+## deslize lateral, olhar para dentro da curva e mergulho.
+@export var chase_pull_spring := Vector2(4.6, 0.55)
+@export var chase_swing_spring := Vector2(3.6, 0.6)
+@export var chase_look_spring := Vector2(3.8, 0.7)
+@export var chase_pitch_spring := Vector2(5.0, 0.6)
+## Na velocidade máxima: a câmera recua (m), baixa (m) e olha mais longe à frente do carro (m).
+@export var chase_speed_distance := 0.7
+@export var chase_speed_drop := 0.22
+@export var chase_look_ahead := 3.0
+## Mergulho/empinada: por G longitudinal, quanto a câmera sobe na frenagem (m/G) e quanto o
+## olhar desce (m/G, a ~4 m do carro). Acelerando é o contrário.
+@export var chase_pitch_lift := 0.03
+@export var chase_pitch_look := 0.05
+## Trancos (m/s na mola do recuo): ao ligar o boost a câmera fica para trás; a cada troca de
+## marcha para cima, acelerando, ela dá um soluço para a frente.
+@export var chase_boost_kick := 1.6
+@export var chase_shift_kick := 0.3
+## Quão rápido a câmera acompanha a altura do carro (1/s) e o atraso máximo (m): em lombadas,
+## zebras e saltos o carro se mexe no quadro em vez de a câmera pular junto.
+@export var chase_height_follow := 12.0
+@export var chase_height_lag := 0.6
+## Giro da tremida (rad): em alta velocidade e nas batidas a câmera também balança de lado.
+@export var shake_roll_speed := 0.0025
+@export var shake_roll_impact := 0.03
+## FOV a mais numa batida (some com o tremor).
+@export var impact_fov := 5.0
 
 @export_group("Piloto (1ª pessoa)")
 ## Posição dos olhos no espaço do carro.
@@ -124,6 +156,18 @@ var _shake_t := 0.0
 var _chase_pull := 0.0
 var _look_yaw := 0.0
 var _cam_lat_g := 0.0
+## Velocidades das molas da perseguição, o mergulho (em G), a velocidade suavizada (0..1, ao
+## quadrado), a altura seguida e o estado anterior do boost e da marcha (para os trancos).
+var _pull_v := 0.0
+var _look_v := 0.0
+var _lat_v := 0.0
+var _pitch := 0.0
+var _pitch_v := 0.0
+var _speed_frame := 0.0
+var _follow_y := NAN
+var _was_boost := false
+var _last_gear := 0
+var _shake_roll := 0.0
 var _noise := FastNoiseLite.new()
 var _prev_velocity := Vector3.ZERO
 var _prev_pos := Vector3.ZERO
@@ -179,6 +223,12 @@ func reset_after_cinematic() -> void:
 	_chase_pull = 0.0
 	_look_yaw = 0.0
 	_cam_lat_g = 0.0
+	_pull_v = 0.0
+	_look_v = 0.0
+	_lat_v = 0.0
+	_pitch = 0.0
+	_pitch_v = 0.0
+	_follow_y = NAN
 	reset_physics_interpolation()
 
 
@@ -242,6 +292,7 @@ func _process(delta: float) -> void:
 			_update_chase(xf, delta, back)
 			if target.boost_active:
 				target_fov += boost_fov * (1.0 - back)
+			target_fov += impact_fov * _trauma * _trauma * (1.0 - back)
 		Mode.DRIVER:
 			var head := xf * _driver_head()
 			if target.steer_input < -0.2:
@@ -329,32 +380,81 @@ func _update_chase(xf: Transform3D, delta: float, back: float) -> void:
 	if vel.length() > 8.0:
 		var slide := clampf(absf(target.body_slip_angle) / 0.5, 0.0, 1.0) * chase_slide_follow
 		forward = forward.slerp(vel.normalized(), slide).normalized()
-	# Desvio pequeno (toque no volante): a câmera segue devagar; curva de verdade: rápido
+	# Velocidade (0..1 ao quadrado, suavizada): muda o enquadramento aos poucos
+	var speed_t := clampf(target.speed_kmh / 330.0, 0.0, 1.0)
+	_speed_frame = lerpf(_speed_frame, speed_t * speed_t, 1.0 - exp(-2.0 * delta))
+	# Desvio pequeno (toque no volante): a câmera segue devagar; curva de verdade: rápido. Devagar
+	# (grampos) ela alinha com mais calma e o carro gira no quadro; em alta, fica mais firme.
 	var diff := rad_to_deg(_direction.angle_to(forward))
-	var follow := lerpf(small_turn_smoothing, direction_smoothing, smoothstep(small_turn_deg * 0.4, small_turn_deg * 1.6, diff))
+	var follow := lerpf(small_turn_smoothing, direction_smoothing * lerpf(0.8, 1.15, speed_t),
+		smoothstep(small_turn_deg * 0.4, small_turn_deg * 1.6, diff))
 	_direction = _direction.slerp(forward, 1.0 - exp(-follow * delta)).normalized()
 	_height = lerpf(_height, height, 1.0 - exp(-4.0 * delta))
-	# Inércia: afasta acelerando, aproxima freando (G longitudinal suavizado)
-	var pull := clampf(_head_g.z * chase_accel_pull, -1.1, 0.9) * life
-	_chase_pull = lerpf(_chase_pull, pull, 1.0 - exp(-3.0 * delta))
+	# Trancos: o boost entra de uma vez (a câmera fica para trás e alcança); troca de marcha para
+	# cima com o pé embaixo dá um soluço para a frente
+	if target.boost_active and not _was_boost:
+		_pull_v += chase_boost_kick * life
+	_was_boost = target.boost_active
+	var gear := int(target.gear)
+	if gear > _last_gear and _last_gear >= 1 and target.throttle_input > 0.5:
+		_pull_v -= chase_shift_kick * life
+	_last_gear = gear
+	# Inércia: afasta acelerando, aproxima freando (G longitudinal suavizado), numa mola com sobra
+	var pull := clampf(_head_g.z * chase_accel_pull, -1.3, 1.1) * life
+	var sp := _spring(_chase_pull, _pull_v, pull, chase_pull_spring, delta)
+	_chase_pull = clampf(sp.x, -1.6, 1.6)
+	_pull_v = sp.y
+	# Mergulho: freando a câmera sobe um pouco e olha para baixo; acelerando, o contrário
+	sp = _spring(_pitch, _pitch_v, clampf(_head_g.z, -5.0, 3.0), chase_pitch_spring, delta)
+	_pitch = sp.x
+	_pitch_v = sp.y
 	var left := Vector3.UP.cross(_direction).normalized()
-	# G lateral com zona morta e resposta mais lenta (toques curtos não balançam a câmera)
+	# G lateral com zona morta (toques curtos não balançam a câmera); a mola demora a sair e passa
+	# um pouco do ponto: é o assentamento na entrada e na saída da curva
 	var g_in := clampf(_head_g.x, -4.0, 4.0)
 	g_in = signf(g_in) * maxf(absf(g_in) - swing_deadzone_g, 0.0)
-	_cam_lat_g = lerpf(_cam_lat_g, g_in, 1.0 - exp(-2.5 * delta))
+	sp = _spring(_cam_lat_g, _lat_v, g_in, chase_swing_spring, delta)
+	_cam_lat_g = sp.x
+	_lat_v = sp.y
 	var lat_g := _cam_lat_g
+	# Altura: a câmera acompanha a do carro com um pequeno atraso (lombadas, zebras, saltos)
+	var car_y := xf.origin.y
+	if is_nan(_follow_y) or absf(car_y - _follow_y) > 3.0:
+		_follow_y = car_y
+	_follow_y = lerpf(_follow_y, car_y, 1.0 - exp(-chase_height_follow * delta))
+	_follow_y = clampf(_follow_y, car_y - chase_height_lag, car_y + chase_height_lag)
+	var lag_y := (_follow_y - car_y) * life
 	# Olhar para trás: a câmera dá a volta por cima/lado do carro (sem atravessá-lo).
 	var dir := _direction.rotated(Vector3.UP, PI * back)
 	var focus := xf.origin + Vector3.UP * 0.55
-	var pos := focus - dir * (lerpf(distance, distance * 0.85, back) + _chase_pull) 		+ Vector3.UP * (_height + sin(PI * back) * 0.8 - clampf(_head_g.y, -2.0, 2.0) * 0.05 * life) 		- left * lat_g * chase_lateral_swing * life
+	var pos := focus - dir * (lerpf(distance, distance * 0.85, back) + _chase_pull + chase_speed_distance * _speed_frame * life) \
+		+ Vector3.UP * (_height + sin(PI * back) * 0.8 - clampf(_head_g.y, -2.0, 2.0) * 0.05 * life
+			+ lag_y - (chase_speed_drop * _speed_frame + _pitch * chase_pitch_lift) * life) \
+		- left * lat_g * chase_lateral_swing * life
 	# Olha para dentro da curva (velocidade de giro do carro)
 	var yaw_in := clampf(target.angular_velocity.y, -1.5, 1.5)
 	yaw_in = signf(yaw_in) * maxf(absf(yaw_in) - look_deadzone, 0.0)
-	_look_yaw = lerpf(_look_yaw, yaw_in, 1.0 - exp(-2.5 * delta))
-	var look := focus + dir * 4.0 + left * _look_yaw * chase_look_into_turn * life
+	sp = _spring(_look_yaw, _look_v, yaw_in, chase_look_spring, delta)
+	_look_yaw = sp.x
+	_look_v = sp.y
+	# (o olhar fica a meio caminho entre a altura seguida e a do carro: o carro sobe e desce no
+	# quadro, mas não sai dele)
+	var look := focus + dir * (4.0 + chase_look_ahead * _speed_frame * life) + left * _look_yaw * chase_look_into_turn * life \
+		+ Vector3.UP * (lag_y * 0.5 + _pitch * chase_pitch_look * life)
 	pos += _shake(delta, life)
-	var up := Vector3.UP.rotated(dir, -lat_g * chase_roll_per_g * life)
+	var up := Vector3.UP.rotated(dir, -lat_g * chase_roll_per_g * life + _shake_roll)
 	global_transform = Transform3D(Basis(), pos).looking_at(look, up)
+
+
+## Um passo de mola amortecida (spring = [frequência, amortecimento]): devolve (valor, velocidade).
+## Em passos de no máximo 1/120 s, para não depender do FPS.
+static func _spring(x: float, v: float, goal: float, spring: Vector2, delta: float) -> Vector2:
+	var steps := clampi(ceili(delta * 120.0), 1, 8)
+	var dt := minf(delta, 0.1) / steps
+	for i in steps:
+		v += (spring.x * spring.x * (goal - x) - 2.0 * spring.y * spring.x * v) * dt
+		x += v * dt
+	return Vector2(x, v)
 
 
 ## Tremida da câmera: alta velocidade, piso (zebra, brita, grama) e batidas (trauma que decai).
@@ -379,8 +479,11 @@ func _shake(delta: float, life: float) -> Vector3:
 	amount += shake_offtrack * minf(off, 1.0) * clampf(kmh / 70.0, 0.15, 1.0)
 	amount += shake_impact * _trauma * _trauma
 	if amount <= 0.0005:
+		_shake_roll = 0.0
 		return Vector3.ZERO
 	var f := 18.0 + 30.0 * _trauma + 10.0 * minf(off, 1.0)
+	_shake_roll = _noise.get_noise_2d(_shake_t * f * 0.6, 150.0) * life \
+		* (shake_roll_speed * smoothstep(200.0, 340.0, kmh) + shake_roll_impact * _trauma * _trauma)
 	return Vector3(_noise.get_noise_2d(_shake_t * f, 0.0), _noise.get_noise_2d(_shake_t * f, 50.0),
 		_noise.get_noise_2d(_shake_t * f, 100.0)) * amount * life
 

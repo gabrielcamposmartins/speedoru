@@ -1,8 +1,9 @@
 class_name TrackCarousel
 extends Control
 ## Escolha da pista em carrossel: o traçado de cada pista (linha central do CSV, norte para cima)
-## num anel que gira; a da frente fica grande, com o nome, a extensão, a largada e um ponto de luz
-## correndo a volta; as de trás ficam menores e apagadas. Trocar gira o anel (animado).
+## num anel que gira; a da frente fica grande, com o nome, a extensão, o recorde do jogador nela
+## (melhor volta da conta naquela pista), a largada e um ponto de luz correndo a volta; as de trás
+## ficam menores e apagadas. Trocar gira o anel (animado).
 ##
 ## Setas ‹ › nas laterais, clique nas pistas de trás, ←/→ (teclado e controle) com o foco. Só
 ## leitura (`editable = false`): mostra a pista escolhida, sem setas nem foco.
@@ -212,8 +213,14 @@ func _draw() -> void:
 	var y := size.y - 34.0
 	draw_string(font, Vector2(0, y), str(cur["name"]).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Retro.c("text"))
 	var km := outline_length(cur["id"]) / 1000.0
+	var facts := PackedStringArray()
 	if km > 0.0:
-		draw_string(Retro.body(600), Vector2(0, y + 18), ("%.2f km" % km).replace(".", ","), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12,
+		facts.append(("%.2f km" % km).replace(".", ","))
+	var record := my_record(str(cur["id"]))
+	if record > 0.0:
+		facts.append("seu recorde " + RaceManager.format_time(record))
+	if not facts.is_empty():
+		draw_string(Retro.body(600), Vector2(0, y + 18), "  ·  ".join(facts), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12,
 			Retro.c("muted"))
 	# Pontos (qual das N)
 	var dot_y := size.y - 6.0
@@ -231,6 +238,16 @@ func _draw() -> void:
 			var h := 14.0
 			draw_polyline(PackedVector2Array([Vector2(ax - side * 7.0, c.y - h), Vector2(ax + side * 7.0, c.y),
 				Vector2(ax - side * 7.0, c.y + h)]), arrow_col, 3.0, true)
+
+
+## Melhor volta da conta do jogador numa pista (0 = sem tempo, ou sem conta).
+static func my_record(id: String) -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	var net := tree.root.get_node_or_null("Net") if tree else null
+	if net == null or not net.get("account") is Dictionary:
+		return 0.0
+	var acc: Dictionary = net.account
+	return float(Ranking.records(float(acc.get("best_lap", 0.0)), acc.get("counters", {})).get(id, 0.0))
 
 
 ## Traçado centrado em `center`, cabendo num quadrado de lado `box`. A da frente ganha a largada

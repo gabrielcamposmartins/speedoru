@@ -60,6 +60,7 @@ const DRIVERS := [
 
 @export var car_scene: PackedScene = preload("res://scenes/car/f1_car.tscn")
 const LocalInput := preload("res://scripts/race/local_input.gd")
+const Behavior := preload("res://scripts/net/behavior.gd")
 
 var state := State.MENU
 var track: RaceTrack
@@ -355,8 +356,7 @@ func _start_race() -> void:
 		bot.name = "Bot"
 		car.add_child(bot)
 		bot.setup(car, track, line, _profile(level), level, entry, self)
-		bot.pit_lap = randi_range(maxi(laps / 3, 2), maxi(laps - 2, 2))
-		bot.pit_compound = CarConfig.TyreCompound.HARD if randf() < 0.6 else CarConfig.TyreCompound.MEDIUM
+		_plan_bot_pit(bot, car)
 		entry.bot = bot
 	_make_box_marker()
 	_make_line_guide()
@@ -494,7 +494,10 @@ func _make_entry(car: F1Car, is_player: bool, slot: int, garage: int) -> RaceEnt
 	else:
 		e.color = track.layout.team_colors[(garage / 2) % track.layout.team_colors.size()]
 	e.compounds_used.append(car.config.tyre_compound if car.config else 1)
-	car.car_contact.connect(_on_car_contact.bind(e))
+	# (o impulso volta para a escala do carro de 880 kg: as penalidades por batida do código
+	# nativo, 2600 e 7000 N·s, continuam valendo as mesmas velocidades de aproximação)
+	car.car_contact.connect(func(other: VehicleBody3D, impulse: float) -> void:
+		_on_car_contact(other, impulse / F1Car.MASS_SCALE, e))
 	# Longe da câmera o carro vira um modelo só (CarFarModel; nada sem janela)
 	CarFarModel.attach(car)
 	entries.append(e)
@@ -539,6 +542,65 @@ func _profile(level: int) -> PackedFloat32Array:
 		var pace := track.layout.bot_pace
 		_profiles[level] = line.speed_profile(preset[0] * pace, preset[1] * pace, preset[2])
 	return _profiles[level]
+
+
+## Parada dos bots pelos pneus: o desgaste é proporcional à corrida (F1Car.TYRES), então a parada
+## é uma fração dela. Quem larga de macio para cedo (30–45% da corrida) e põe duro; quem larga de
+## médio para perto da metade (45–65%) e põe duro ou, com pouca corrida pela frente, macio.
+## pit_lap conta cruzamentos da linha (voltas completadas + 1); nunca nas duas últimas voltas.
+func _plan_bot_pit(bot: BotDriver, car: F1Car) -> void:
+	var soft := car.config != null and car.config.tyre_compound == CarConfig.TyreCompound.SOFT
+	var frac := randf_range(0.3, 0.45) if soft else randf_range(0.45, 0.65)
+	var done := clampi(roundi(laps * frac), 1, maxi(laps - 3, 1))
+	bot.pit_lap = done + 1
+	var left := 1.0 - float(done) / maxf(laps, 1.0)
+	if soft or left > 0.5 or randf() < 0.6:
+		bot.pit_compound = CarConfig.TyreCompound.HARD
+	else:
+		bot.pit_compound = CarConfig.TyreCompound.SOFT
+
+
+## Ritmo dos bots pelos pneus: o perfil de velocidade de cada bot acompanha a aderência que os
+## pneus dele têm agora (composto × desgaste × temperatura, F1Car.TYRES.car_grip), em degraus de
+## TYRE_STEP, com os perfis guardados por (dificuldade, degrau). Pneu frio na largada e depois do
+## safety car, ou gasto no fim do jogo de pneus: o bot freia mais cedo e contorna mais devagar,
+## em vez de passar reto. Fora da corrida (classificação, depois da bandeirada) não mexe.
+const TYRE_STEP := 0.025
+const TYRE_CHECK := 1.0
+var _tyre_profiles := {}
+var _tyre_step_of := {}
+var _tyre_timer := 0.0
+
+
+func _update_bot_tyres(delta: float) -> void:
+	_tyre_timer -= delta
+	if _tyre_timer > 0.0 or not (state == State.RACING or state == State.GRID) or line == null:
+		return
+	_tyre_timer = TYRE_CHECK
+	for e in entries:
+		if e.bot == null or e.car == null or e.finished or e.retired:
+			continue
+		# (a dificuldade é a do próprio bot: vale também para um bot posto no carro do jogador)
+		var level := int(e.bot.difficulty)
+		if not BotDriver.PRESETS.has(level):
+			continue
+		var step := clampi(roundi(F1Car.TYRES.car_grip(e.car) / TYRE_STEP), roundi(0.55 / TYRE_STEP), roundi(1.1 / TYRE_STEP))
+		if int(_tyre_step_of.get(e, roundi(1.0 / TYRE_STEP))) == step:
+			continue
+		_tyre_step_of[e] = step
+		e.bot.profile = _tyre_profile(level, step)
+
+
+func _tyre_profile(level: int, step: int) -> PackedFloat32Array:
+	var grip := step * TYRE_STEP
+	if is_equal_approx(grip, 1.0):
+		return _profile(level)
+	var key := Vector2i(level, step)
+	if not _tyre_profiles.has(key):
+		var preset: Array = BotDriver.PRESETS[level]
+		var pace := track.layout.bot_pace
+		_tyre_profiles[key] = line.speed_profile(preset[0] * pace * grip, preset[1] * pace * grip, preset[2])
+	return _tyre_profiles[key]
 
 
 func _init_position(entry: RaceEntry) -> void:
@@ -604,6 +666,7 @@ func _physics_process(delta: float) -> void:
 	if net == Net.SERVER and state == State.RACING and not leader_finished and _final_leader == null:
 		_track_final_straight()
 	Slipstream.update_all(_cars(), delta)
+	_update_bot_tyres(delta)
 	if control:
 		control.physics_update(delta)
 	_restored.clear()
@@ -1102,6 +1165,11 @@ func _penalize(e: RaceEntry, seconds: float, title: String, detail: String) -> v
 		if victim:
 			_blame[victim] = [e, race_time]
 			_match_crash(victim)
+		# Comportamento: colisão por culpa dele (vale também na classificatória)
+		if victim and victim.is_human and victim != e:
+			e.faults_humans += 1
+		else:
+			e.faults_bots += 1
 	if state == State.QUALIFYING:
 		# Na classificatória a penalidade só anula a volta
 		quali.invalidate(e, title)
@@ -1265,9 +1333,11 @@ func _play_intro() -> void:
 # ---------------------------------------------------------------------------
 # Rede: servidor
 # ---------------------------------------------------------------------------
-## Monta o grid da corrida em rede: humanos na frente (ordem sorteada), bots completando até 10
-## (se a sala usa bots). Os carros dos humanos usam o perfil da conta (visual e engenharia), que só o
-## servidor conhece de verdade. Depois espera o RaceSession chamar net_go().
+## Monta o grid da corrida em rede: humanos na frente (por faixa de comportamento, as melhores
+## primeiro, com sorteio dentro da faixa: Behavior.grid_order), bots completando até 10 (se a sala
+## usa bots; num torneio, os mesmos bots em todas as pistas: net_setup["bot_roster"]). Os carros dos
+## humanos usam o perfil da conta (visual e engenharia), que só o servidor conhece de verdade.
+## Depois espera o RaceSession chamar net_go().
 func _build_net_grid() -> void:
 	var t0 := Time.get_ticks_usec()
 	laps = int(net_setup.get("laps", 5))
@@ -1275,8 +1345,7 @@ func _build_net_grid() -> void:
 	var t_line := Time.get_ticks_usec()
 	state = State.GRID
 	player.allow_quick_repair = false
-	var players: Array = net_setup.get("players", []).duplicate()
-	players.shuffle()
+	var players: Array = Behavior.grid_order(net_setup.get("players", []))
 	var count := players.size()
 	if bool(net_setup.get("bots", true)):
 		count = maxi(count, clampi(int(net_setup.get("cars", NetProtocol.MAX_ROOM_PLAYERS)), 2, NetProtocol.MAX_GRID))
@@ -1291,6 +1360,13 @@ func _build_net_grid() -> void:
 	bot_levels.sort_custom(func(a: int, b: int) -> bool: return a > b)
 	var names := DRIVERS.duplicate()
 	names.shuffle()
+	# Torneio: os bots da primeira pista continuam (nome, sigla e nível), na mesma ordem
+	var kept: Array = net_setup.get("bot_roster", []) if net_setup.get("bot_roster") is Array else []
+	for k in mini(kept.size(), bot_count):
+		var b: Array = kept[k]
+		names.erase(names.filter(func(n: Array) -> bool: return n[1] == str(b[1])).front())
+		names.insert(k, [str(b[0]), str(b[1])])
+		bot_levels[k] = clampi(int(b[2]), 0, 2)
 	for slot in count:
 		# Um carro por quadro (cada um já no seu lugar do grid): montar os 10 de uma vez prendia a
 		# thread principal e congelava as corridas das outras salas
@@ -1309,6 +1385,7 @@ func _build_net_grid() -> void:
 			entry.net_id = str(p["id"])
 			entry.name = str(p.get("name", "Jogador"))
 			entry.title = str(p.get("title", ""))
+			entry.behavior = int(p.get("behavior", Behavior.START))
 			entry.code = _code_of(entry.name)
 			humans[entry.net_id] = entry
 			continue
@@ -1323,8 +1400,7 @@ func _build_net_grid() -> void:
 		bot.name = "Bot"
 		car.add_child(bot)
 		bot.setup(car, track, line, _profile(level), level, entry, self)
-		bot.pit_lap = randi_range(maxi(laps / 3, 2), maxi(laps - 2, 2))
-		bot.pit_compound = CarConfig.TyreCompound.HARD if randf() < 0.6 else CarConfig.TyreCompound.MEDIUM
+		_plan_bot_pit(bot, car)
 		entry.bot = bot
 	# Servidor não desenha nem toca nada: tira o que só serve para isso
 	for e in entries:
@@ -1374,6 +1450,7 @@ func net_go() -> void:
 		net_event.emit({"event": "quali", "end": q_time})
 		await _run_qualifying(RaceSettings.quali_lap_count(q_laps), bool(net_setup.get("quali_collisions", true)),
 			q_time, bool(net_setup.get("quali_strict", true)))
+		_apply_behavior_drops()
 		for entry in entries:
 			entry.car.global_transform = track.get_grid_transform(entry.grid_slot)
 			entry.car.linear_velocity = Vector3.ZERO
@@ -1398,6 +1475,33 @@ func net_go() -> void:
 		track.start_lights.run_sequence(hold_time)
 	else:
 		_on_lights_out()
+
+
+## Servidor, depois da classificatória: jogadores com comportamento baixo perdem posições no grid
+## (Behavior.grid_drop) e são avisados.
+func _apply_behavior_drops() -> void:
+	var order: Array = entries.duplicate()
+	order.sort_custom(func(a: RaceEntry, b: RaceEntry) -> bool: return a.grid_slot < b.grid_slot)
+	var drops := order.map(func(e: RaceEntry) -> int: return Behavior.grid_drop(e.behavior) if e.is_human else 0)
+	if not drops.any(func(d: int) -> bool: return d > 0):
+		return
+	var after := Behavior.apply_drops(order, drops)
+	for k in after.size():
+		var e: RaceEntry = after[k]
+		var lost: int = k - e.grid_slot
+		e.grid_slot = k
+		if e.is_human and Behavior.grid_drop(e.behavior) > 0 and lost > 0:
+			_notify(e, "COMPORTAMENTO: −%d NO GRID" % lost, "Pontuação %d (%s): você larga em P%d" % [
+				e.behavior, Behavior.band_name(e.behavior), k + 1], true)
+
+
+## Servidor: os bots desta corrida ([nome, sigla, nível]), para o torneio repetir nas próximas.
+func net_bots() -> Array:
+	var out := []
+	for e in roster:
+		if not e.is_human:
+			out.append([e.name, e.code, e.difficulty])
+	return out
 
 
 ## Lista de carros para os clientes montarem a mesma corrida.
@@ -1694,6 +1798,11 @@ func apply_net_event(d: Dictionary) -> void:
 		"grid":
 			if IntroDirector.enabled(get_tree()) and player_entry:
 				_play_intro()
+			# Torneio: qual corrida é esta
+			var tour: Variant = (net_setup.get("settings", {}) as Dictionary).get("tour")
+			if tour is Dictionary and player_entry:
+				_notify(player_entry, "TORNEIO · CORRIDA %d DE %d" % [int(tour.get("round", 1)), int(tour.get("total", 1))],
+					RaceSettings.track_name(RaceSettings.track), false)
 		"lights":
 			var intro := get_node_or_null("Intro") as IntroDirector
 			if intro:

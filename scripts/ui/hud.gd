@@ -26,6 +26,7 @@ var status: CarCluster.Status
 
 
 const MARGIN := 24.0
+const HUD_ALERTS := preload("res://scripts/ui/hud_alerts.gd")
 
 
 func _ready() -> void:
@@ -48,6 +49,11 @@ func _ready() -> void:
 		cluster.name = "CarCluster"
 		add_child(cluster)
 		cluster.setup(car)
+		# Alertas sonoros (volta mais rápida, DRS disponível, bateria cheia) e o aviso de DRS
+		var alerts: Node = HUD_ALERTS.new()
+		alerts.name = "Alerts"
+		alerts.set("hud", self)
+		add_child(alerts)
 		# Alinhado ao canto inferior direito
 		var cluster_size := cluster.custom_minimum_size
 		cluster.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)

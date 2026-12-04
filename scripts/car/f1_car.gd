@@ -73,15 +73,37 @@ var _steering_wheel_rest := Transform3D.IDENTITY
 
 ## Força extra com a bateria (N): os 4200 N do código nativo mais 75%.
 const BATTERY_FORCE := 4200.0 * 1.75
+## Massa do carro (kg): os 880 kg da cena mais 25%. A suspensão do VehicleBody3D é proporcional à
+## massa (mesma altura e mesma frequência), o motor e a aerodinâmica não: o carro acelera e freia
+## menos e a downforce pesa menos nas curvas rápidas. Os limiares de impulso (dano, penalidade
+## por batida) são corrigidos por MASS_SCALE para valerem as mesmas velocidades de antes.
+const MASS_SCALE := 1.25
+const MASS := 880.0 * MASS_SCALE
+## Temperatura e ritmo de desgaste dos pneus (nó "Tyres" de cada carro).
+const TYRES := preload("res://scripts/car/tyre_model.gd")
+
+## Temperatura de cada pneu (°C): do modelo (TYRES) ou, nos carros dos outros em rede, do servidor.
+var tire_temp := PackedFloat32Array([TYRES.BLANKET, TYRES.BLANKET, TYRES.BLANKET, TYRES.BLANKET])
+## Aderência de cada roda pelo dano da suspensão (CarDamage); o modelo dos pneus multiplica pela
+## da temperatura e põe o resultado em wheel_grip.
+var wheel_damage_grip := PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
+## Multiplicador do desgaste posto à mão (testes); <= 0: pela duração da corrida e pela pista.
+var tyre_wear_scale := -1.0
+var tyres: Node
 
 
 func _ready() -> void:
+	if not Engine.is_editor_hint():
+		mass = MASS
 	_core_ready()
 	boost_force = BATTERY_FORCE
 	if not Engine.is_editor_hint():
 		_create_tire_smoke()
 		_create_dust()
 		_core_set_fx(_smoke, _dust)
+		tyres = TYRES.new()
+		tyres.name = "Tyres"
+		add_child(tyres)
 	if config == null:
 		config = CarConfig.new()
 	else:
@@ -104,6 +126,7 @@ func _on_config_changed() -> void:
 ## Conserta o carro: remonta todas as peças e zera o dano (o CarDamage se refaz em parts_ready).
 func repair() -> void:
 	_reset_damage()
+	wheel_damage_grip.fill(1.0)
 	assembly.clear()
 	_on_config_changed()
 

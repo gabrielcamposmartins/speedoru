@@ -547,6 +547,7 @@ func _apply_state(car: F1Car, s: Dictionary) -> void:
 	if car.config and compound != car.config.tyre_compound:
 		car.change_tyres(compound)
 	car.tire_wear = s["wear"]
+	car.tire_temp = s["temp"]
 	var dmg: PackedFloat32Array = s["damage"]
 	car.damage_front_downforce = dmg[0]
 	car.damage_rear_downforce = dmg[1]

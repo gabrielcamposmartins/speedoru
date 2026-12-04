@@ -80,7 +80,7 @@ void fragment() {
 		own = 0.0;
 	}
 	ALBEDO = col;
-	EMISSION = col * (own + glow * (0.08 + 1.4 * night));
+	EMISSION = col * (own + glow * (0.08 + 2.2 * night));
 	ROUGHNESS = 0.0;
 	// (sem reflexo do céu: com rugosidade 0 ele virava um espelho)
 	SPECULAR = 0.0;

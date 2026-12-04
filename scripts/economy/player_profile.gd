@@ -93,6 +93,9 @@ static func default_equipped() -> Dictionary:
 		"setup": CarSetup.PLAYER_DEFAULTS.duplicate(),
 		"decals": {},
 		"skin": "",
+		# Card de jogador: ids dos itens de ícone e de banner ("" = os que vêm com a conta)
+		"card_icon": "",
+		"card_banner": "",
 		# Hora (unix, s) da última mudança feita pelo jogador: decide qual carro vale quando o do
 		# aparelho e o do servidor são diferentes (o mais novo)
 		"edited": 0.0,
@@ -601,6 +604,16 @@ func equip_signal(id: String) -> void:
 	_commit()
 
 
+## Equipa o ícone ("icon") ou o banner ("banner") do card de jogador (id do item; "" = o padrão).
+func equip_card(kind: String, id: String) -> void:
+	if not kind in ["icon", "banner"]:
+		return
+	if id != "" and (ShopCatalog.item(id).get("type", "") != kind or not owns(id)):
+		return
+	equipped["card_" + kind] = "" if ShopCatalog.is_free(id) else id
+	_commit()
+
+
 func has_neon() -> bool:
 	return not owned_of_type("neon").is_empty()
 
@@ -747,6 +760,9 @@ func clamp_equipped() -> void:
 	equipped["trail"] = trail if ShopCatalog.item(trail).get("type", "") == "trail" and owns(trail) else ""
 	var sig := str(equipped.get("signal", ""))
 	equipped["signal"] = sig if ShopCatalog.item(sig).get("type", "") == "signal" and owns(sig) else ""
+	for kind in ["icon", "banner"]:
+		var card := str(equipped.get("card_" + kind, ""))
+		equipped["card_" + kind] = card if ShopCatalog.ITEMS.has(card) and ShopCatalog.ITEMS[card]["type"] == kind and owns(card) else ""
 	# Decalques: só lugares/ids válidos, valores nos limites, e padrão só se a conta tiver
 	var decals := CarDecals.sanitize(equipped.get("decals", {}))
 	for slot in decals.keys():

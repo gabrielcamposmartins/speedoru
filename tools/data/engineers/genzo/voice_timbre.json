@@ -1,0 +1,146 @@
+{
+  "reference": "voice_identity.wav",
+  "identity": "genzo@ac11b47ec4",
+  "languages": {
+    "en": {
+      "tones": {
+        "calm": {
+          "n": 57,
+          "min": 0.4769,
+          "mean": 0.601,
+          "worst": [
+            "start_gain_02 0.48",
+            "crash_heavy_03 0.48",
+            "final_lap_02 0.48"
+          ],
+          "below": []
+        },
+        "firm": {
+          "n": 13,
+          "min": 0.2972,
+          "mean": 0.496,
+          "worst": [
+            "lights_out_03 0.30",
+            "lights_out_02 0.31",
+            "collision_penalty_01 0.45"
+          ],
+          "below": [
+            "lights_out_03",
+            "lights_out_02"
+          ]
+        },
+        "pleased": {
+          "n": 15,
+          "min": 0.4542,
+          "mean": 0.537,
+          "worst": [
+            "pit_stop_fast_02 0.45",
+            "fastest_lap_02 0.46",
+            "fastest_lap_01 0.46"
+          ],
+          "below": []
+        },
+        "excited": {
+          "n": 1,
+          "min": 0.4828,
+          "mean": 0.483,
+          "worst": [
+            "finish_win_01 0.48"
+          ],
+          "below": []
+        },
+        "tense": {
+          "n": 4,
+          "min": 0.5864,
+          "mean": 0.621,
+          "worst": [
+            "part_lost_front_wing_02 0.59",
+            "part_lost_01 0.60",
+            "crash_heavy_02 0.63"
+          ],
+          "below": []
+        },
+        "_todas": {
+          "n": 90,
+          "min": 0.2972,
+          "mean": 0.575,
+          "below": [
+            "lights_out_02",
+            "lights_out_03"
+          ]
+        }
+      },
+      "unmeasured": 0,
+      "judge": "ecapa",
+      "against": "voice_identity.wav",
+      "anchor_vs_reference": null
+    },
+    "ja": {
+      "tones": {
+        "calm": {
+          "n": 57,
+          "min": 0.6017,
+          "mean": 0.72,
+          "worst": [
+            "pit_mandatory_reminder_01 0.60",
+            "disqualified_01 0.60",
+            "retired_02 0.61"
+          ],
+          "below": []
+        },
+        "firm": {
+          "n": 13,
+          "min": 0.5378,
+          "mean": 0.656,
+          "worst": [
+            "yellow_flag_ignored_01 0.54",
+            "pit_call_02 0.55",
+            "gap_closing_02 0.59"
+          ],
+          "below": []
+        },
+        "pleased": {
+          "n": 15,
+          "min": 0.4505,
+          "mean": 0.643,
+          "worst": [
+            "finish_podium_02 0.45",
+            "took_lead_02 0.57",
+            "grid_pole_01 0.58"
+          ],
+          "below": []
+        },
+        "excited": {
+          "n": 1,
+          "min": 0.4593,
+          "mean": 0.459,
+          "worst": [
+            "finish_win_01 0.46"
+          ],
+          "below": []
+        },
+        "tense": {
+          "n": 4,
+          "min": 0.6631,
+          "mean": 0.705,
+          "worst": [
+            "part_lost_front_wing_02 0.66",
+            "crash_heavy_02 0.69",
+            "part_lost_01 0.71"
+          ],
+          "below": []
+        },
+        "_todas": {
+          "n": 90,
+          "min": 0.4505,
+          "mean": 0.695,
+          "below": []
+        }
+      },
+      "unmeasured": 0,
+      "judge": "ecapa",
+      "against": "voice_identity_ja.wav",
+      "anchor_vs_reference": 0.5355
+    }
+  }
+}

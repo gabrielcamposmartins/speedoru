@@ -1,0 +1,13 @@
+{
+  "voice": {
+    "en": {
+      "approved": true,
+      "profile": "kaede@066502255e"
+    }
+  },
+  "last_check": {
+    "text": "Exportado: assets\\engineers\\kaede\\engineer.json — 6 retratos, 112 falas, 224 áudios ligados.\nKaede (kaede) — 6 retratos, 112 falas\n  falas por categoria: instrucao 23, informacao 41, parabenizacao 20, repreensao 28, comico 0\n  áudio [en]: 112 de 112 falas, 346 s no total\n  áudio [ja]: 112 de 112 falas, 411 s no total\n  timbre [en] — similaridade com a identidade (ecapa, contra voice_identity.wav, limiar 0.45):\n    calmo       58 falas · mín 0.58 · média 0.72 · piores: tyre_soft_01 0.58, finish_last_02 0.63, track_suzuka_01 0.63\n    firme       29 falas · mín 0.31 · média 0.68 · piores: lights_out_02 0.31, safety_car_out_01 0.53, safety_car_in_01 0.54\n    satisfeito  16 falas · mín 0.46 · média 0.69 · piores: overtake_made_04 0.46, took_lead_01 0.61, pit_stop_fast_02 0.62\n    eufórico     3 falas · mín 0.42 · média 0.56 · piores: lights_01 0.42, finish_win_01 0.62, pit_call_02 0.63\n    tenso        6 falas · mín 0.57 · média 0.65 · piores: crash_heavy_02 0.57, part_lost_01 0.60, part_lost_front_wing_02 0.64\n    todas      112 falas · mín 0.31 · média 0.70\n  timbre [ja] — similaridade com a identidade (ecapa, contra voice_identity_ja.wav, limiar 0.45); a âncora de ja contra a referência: 0.58:\n    calmo       58 falas · mín 0.70 · média 0.78 · piores: overtake_made_03 0.70, tyre_medium_01 0.70, pit_repair_01 0.71\n    firme       29 falas · mín 0.61 · média 0.70 · piores: lights_out_02 0.61, safety_car_in_02 0.61, track_limits_last_warning_02 0.63\n    satisfeito  16 falas · mín 0.59 · média 0.70 · piores: overtake_made_04 0.59, pit_stop_fast_01 0.62, overtake_made_01 0.64\n    eufórico     3 falas · mín 0.48 · média 0.54 · piores: finish_win_01 0.48, pit_call_02 0.53, lights_01 0.61\n    tenso        6 falas · mín 0.49 · média 0.65 · piores: part_lost_01 0.49, crash_heavy_01 0.59, crash_heavy_04 0.66\n    todas      112 falas · mín 0.48 · média 0.74\n  ✗ lights_01 [en]: timbre foge da identidade (0.42 < 0.45) — refaça: voz --idioma en --refazer-falas lights_01\n  ✗ lights_out_02 [en]: timbre foge da identidade (0.31 < 0.45) — refaça: voz --idioma en --refazer-falas lights_out_02",
+    "complete": false,
+    "at": "2026-12-03T23:29:45"
+  }
+}

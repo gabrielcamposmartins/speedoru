@@ -192,7 +192,16 @@ iscc /DAppVersion=0.2.0 installer\speedoru.iss     # gera build/installer/Speedo
 
 Gerado proceduralmente por `blender/build_f1_car.py` (regulamento 2022–2025, aproximado):
 5,6 m de comprimento · 1,98 m de largura · entre-eixos de 3,6 m · rodas de 720 mm (aro de 18") ·
-pneus de 305/405 mm · 880 kg (um pouco acima do mínimo real, para os carros assentarem mais e as batidas pesarem).
+pneus de 305/405 mm · 1.100 kg (os 880 kg da cena mais 25%, `F1Car.MASS`, postos no `_ready`: bem acima do
+mínimo real, para o carro ter peso — assenta mais, demora mais para ganhar e perder velocidade e as batidas
+pesam). A suspensão do `VehicleBody3D` é proporcional à massa (mesma altura do chão e mesma frequência); motor,
+freios e aerodinâmica não mudaram, então a relação peso/potência piorou 25% e a downforce pesa menos nas curvas
+rápidas. Os limiares de impulso medidos com 880 kg (dano em `CarDamage`, penalidade por batida entre carros)
+são corrigidos por `F1Car.MASS_SCALE`, e o perfil de velocidade dos bots (`RacingLine`) foi refeito com as
+medidas do carro novo. No `drive_test` (antes → depois): 0–100 km/h 2,52 → 2,62 s, 0–200 5,0 → 5,4 s, 0–300
+10,6 → 12,4 s; freada de 330 km/h até parar 122 → 136 m; curva a 120 km/h 2,14 → 1,99 g e a 220 km/h 3,07 →
+2,69 g. A volta lançada do bot difícil ficou 4% a 6% mais lenta (Monza 1:32,9 → 1:36,7; Mônaco, a mais
+afetada, 1:34,3 → 1:43,4).
 
 Cada peça é um `.glb` separado em `assets/car/parts/<slot>/<variante>.glb`:
 
@@ -340,7 +349,7 @@ lustrosa: faixa de brilho toon forte, verniz fino (clearcoat) e borda de luz.
     `TrackOffshoreCore` (`scenery.rs`) — vácuo visual, linha ideal e o cenário em movimento.
   Ficaram em GDScript só os scripts que custam menos de ~2 ms por segundo (HUD, câmeras, música,
   menus). As tabelas dos pisos vêm do `track_surface.gd`. Medido com `tests/frame_probe.gd`.
-- `scenes/car/f1_car.tscn` — `F1CarCore` (um `VehicleBody3D`: 880 kg, centro de massa customizado)
+- `scenes/car/f1_car.tscn` — `F1CarCore` (um `VehicleBody3D`: 880 kg na cena, 1.100 kg em jogo — `F1Car.MASS` —, centro de massa customizado)
   com 4 `VehicleWheel3D` e caixas de colisão. O nó `Visual` (`CarAssembly`) instancia as peças
   conforme o `CarConfig`.
 - `scripts/car/f1_car.gd` + `native/src/car.rs` — motor (curva de torque + limite de 760 kW), câmbio de 8 marchas, ré,
@@ -366,7 +375,15 @@ lustrosa: faixa de brilho toon forte, verniz fino (clearcoat) e borda de luz.
   - *Perseguição*: com vida — afasta ao acelerar/no boost e aproxima na frenagem, desliza para
     fora e inclina um pouco nas curvas olhando para dentro delas, acompanha a derrapagem, treme de
     leve em alta velocidade e nas zebras, bem mais fora da pista (brita sacode mais que a grama,
-    `shake_offtrack`) e forte nas batidas; o FOV abre no boost. As
+    `shake_offtrack`) e forte nas batidas; o FOV abre no boost. Recuo, deslize lateral, olhar e
+    mergulho são **molas com um pouco de sobra** (`chase_*_spring`: a câmera passa do ponto e
+    assenta): o tranco da largada, do boost (`chase_boost_kick`) e das trocas de marcha
+    (`chase_shift_kick`), a frenagem (a câmera chega perto, sobe um pouco e olha para baixo,
+    `chase_pitch_*`) e a saída de curva. Com a velocidade ela **baixa, recua e olha mais longe**
+    (`chase_speed_*`, `chase_look_ahead`); em lombadas, zebras e saltos segue a altura do carro
+    com um pequeno atraso (`chase_height_follow`: o carro trabalha no quadro); devagar alinha com
+    mais calma (o carro gira no quadro nos grampos) e em alta fica mais firme; a tremida também
+    balança de lado e a batida dá um soco no FOV (`impact_fov`). As
     forças G são medidas no passo de física (sem picos quando o FPS difere da física). Toques
     pequenos no volante quase não mexem a câmera (desvios abaixo de ~8° são seguidos devagar e o
     olhar/deslize têm zona morta); curvas de verdade, na velocidade normal. Nas curvas ela vai
@@ -420,8 +437,11 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   as peças, cores e skin de cada um, estacionados num pódio num estúdio próprio (mundo 3D separado),
   com a plaquinha 1º/2º/3º em ouro, prata e bronze e o nome em cima. Cada **piloto fica em pé ao
   lado do seu carro** (o banco fica vazio), com as cores, os desenhos e o formato de capacete do
-  jogador (`DriverLook.figure`): o 1º com o punho no alto, o 2º acenando e o 3º com as mãos na
-  cintura, os dos lados do lado de fora (as cópias são marionetes como
+  jogador (`DriverLook.figure`), cada um num laço animado em código (pés plantados por IK de dois
+  ossos, peso do corpo, ombros, quadril e cabeça participando; cada piloto começa num ponto
+  diferente do laço): o 1º dá golpes de punho e abre os dois braços em V para o público, o 2º
+  acena com o braço de fora e a outra mão na cintura, e o 3º, de mãos na cintura, concorda com a
+  cabeça e solta um "isso!" com o punho; os dos lados do lado de fora (as cópias são marionetes como
   os carros online, `set_puppet`: congeladas, o VehicleBody3D regravava as rodas na origem do mundo); depois o resultado (tempo +
   penalidades), com os créditos ganhos (online chegam quando a sala fecha: "Calculando prêmio…"),
   as missões e conquistas completas e, para quem venceu online, o botão da roleta do vencedor.
@@ -429,6 +449,10 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   (`assets/track/monza/monza_raceline.csv`, TUMFTM) com um perfil de velocidade calculado pela
   aderência lateral/downforce, frenagem e potência (`RacingLine`), escalado pela dificuldade
   (fácil 84% da aderência, médio 91%, difícil 97,5%; reação na largada e ruído de trajetória).
+  As contas do perfil são as do carro de 1.100 kg (medidas no `drive_test`), e nas **trocas de
+  lado** (chicanes, esses: a curvatura troca de sinal a menos de 24 m) vale a curva mais fechada
+  do trecho com 88% da aderência — sem isso o bot acelerava entre os dois ápices e, com o carro
+  mais pesado, saía da pista na 1ª chicane de Monza a cada volta.
   Mantêm a faixa do grid na largada e **ultrapassam sem medo**: começam com 90 m de reta à frente
   e um pouco mais rápidos que o da frente (escolhem um lado e mantêm até passar), seguem perto o
   bastante para pegar o vácuo e não desistem já lado a lado na entrada da curva; para evitar a
@@ -446,9 +470,40 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   abrem para o outro lado e tiram um pouco o pé (10% / 5%); o difícil defende a posição. Sob
   bandeira amarela ninguém dá passagem (`tests/bot_yield_test.gd`). Na corrida online os humanos
   de todos os aparelhos contam como jogadores para essas regras.
-- **Pneus:** desgaste por roda conforme a potência dissipada no contato (escorregar, travar,
-  patinar, curva no limite) e o composto (macio gasta ~55% mais rápido, duro ~32% mais devagar);
-  pneu gasto perde até 32% de aderência. O HUD mostra quanto resta de cada pneu.
+- **Pneus** (`scripts/car/tyre_model.gd`, um nó `Tyres` em cada carro; o desgaste roda a roda é
+  do código nativo):
+  - **Desgaste** por roda conforme a potência dissipada no contato — a carga do pneu × (quanto
+    ele escorrega + o esforço pedido × a velocidade): frear e tracionar forte em alta, curva no
+    limite, travar e patinar gastam mais, e o pneu mais carregado gasta mais — e o composto
+    (macio ~55% mais rápido, duro ~32% mais devagar que o médio). O ritmo acompanha a
+    **duração da corrida** (`race_scale`): **3 voltas 300%, 5 voltas 200%, 10 voltas ou mais
+    100%** (em linha reta entre esses pontos), para um jogo de pneus durar uma fração parecida de
+    qualquer corrida. No ritmo dos bots difíceis, numa corrida de 10 voltas, o médio gasta por
+    volta (média dos quatro; entre parênteses o pneu mais exigido) 7,5% (10%) em Monza, 10% (12%)
+    no Vale Real e 12% (15%) em Suzuka; quem escorrega e trava rodas gasta mais.
+  - **Aderência pelo desgaste:** o pneu gasto perde até 26% (`WORN_GRIP_LOSS`, desgaste^1,6: 5% a
+    menos com 35% de desgaste, 13% com 65%, 26% no fim). Dá para completar a volta com o pneu
+    acabado, devagar.
+  - **Temperatura** de cada pneu (`F1Car.tire_temp`, °C): esquenta com a mesma potência do
+    desgaste e esfria para o ambiente (30 °C), mais depressa em velocidade; pneu novo sai do
+    cobertor a 70 °C. Cada composto tem a sua **janela ideal** (macio 85–105, médio 90–112, duro
+    92–118, intermediário 60–85, chuva 45–70), o quanto esquenta com o mesmo esforço e a sua
+    inércia: no ritmo dos bots em Monza o macio rende o que tem em ~30 s, o médio em ~45 s e o
+    duro só depois de mais de um minuto; o macio passa da janela fácil quando abusado e o duro
+    pede direção forte para ficar nela. Dentro da janela a aderência é total; **frio**
+    perde até 10% (a 40 °C abaixo) e **superaquecido** até 12% (a 30 °C acima), e acima da janela
+    o pneu se gasta até 40% mais depressa. Dá para aquecer de propósito (zigue-zague, freadas e
+    aceleradas fortes) e para poupar (sem escorregar, sem travar roda).
+  - **HUD:** ao lado de cada pneu, o que resta (%) e a **temperatura**, na cor do medidor —
+    **branco** gelado, **azul** frio, **amarelo** na janela ideal, **laranja** quente, **vermelho**
+    superaquecido —, repetida num filete na borda do pneu.
+  - **Rede:** o servidor simula e manda desgaste e temperatura no instantâneo (72 bytes por
+    carro); o cliente roda o mesmo modelo no carro previsto.
+  - **Bots:** param nos boxes numa fração da corrida conforme o composto de largada (macio:
+    30–45%; médio: 45–65%), pondo duro (ou macio, com pouca corrida pela frente), e ajustam o
+    ritmo à aderência que os pneus têm agora (frios na largada e depois do safety car, gastos no
+    fim do jogo): `RaceManager._update_bot_tyres`, em degraus de 2,5%, pelo eixo pior.
+  - Testes: `tests/tyre_model_test.gd`.
 - **Boxes:** a entrada fica logo depois da Parabolica; o retângulo da sua vaga ganha uma borda
   luminosa discreta (linha no chão e um véu baixo pulsando, `shaders/track/pit_box_glow.gdshader`); pare na
   vaga para o pit stop (sorteado entre 2 e 4 s a cada parada, + 5 s se precisar trocar peças
@@ -547,6 +602,20 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   1 s do carro da frente** (tempo nas marcas de progresso, as mesmas dos intervalos; o líder e quem
   está nos boxes não têm). Com a regra, o "DRS" do painel fica destacado quando está disponível e
   apagado quando não está, e aparece **"DRS LIBERADO"** no centro da tela quando passa a valer.
+  No painel o DRS é uma **plaqueta inclinada**: riscada sem permissão, contornada quando
+  permitido, **pulsando em ciano com uma luz correndo** quando dá para abrir agora e cheia em
+  verde aberto. Quando passa a dar para abrir numa reta (permitido, acima de 80 km/h, sem frear,
+  pé embaixo e volante quase reto por 0,35 s) toca um **bipe duplo** e sobe por cima do painel a
+  faixa **"DRS ››› DISPONÍVEL"** (no máximo a cada 5 s); ao abrir, a faixa vira **"DRS ABERTO"**.
+- **Alertas sonoros discretos** (`scripts/ui/hud_alerts.gd`, sons sintetizados por
+  `tools/generate_alert_sounds.py` em `assets/audio/ui/`): o bipe do DRS disponível, quatro
+  sininhos quando o jogador faz a **volta mais rápida da corrida** e três tons subindo quando a
+  **bateria fica totalmente cheia** (só depois de ter caído abaixo de 90%)
+  (`tests/hud_alerts_test.gd`).
+- **Nome dos outros jogadores** (`scripts/ui/name_tags.gd`, só corridas em rede): um rótulo com o
+  nome e a cor do carro aparece acima do carro de outro jogador (nunca bot, nunca o próprio)
+  quando ele está a **menos de 2 s** na pista, na frente ou atrás — a distância pela pista
+  dividida pela velocidade de quem vem atrás —, sumindo aos poucos ao passar disso.
 - **Devolver a posição:** ganhar uma posição de forma irregular — ultrapassar sob bandeira amarela
   ou passar alguém por fora da pista — mostra **"DEVOLVA A POSIÇÃO PARA XXX"** com contagem de 12 s;
   deixando o carro passar, fica sem penalidade ("POSIÇÃO DEVOLVIDA"); senão, +5 s. Vale para o
@@ -632,6 +701,12 @@ e a meta de longo prazo). Catálogo e regras em `scripts/economy/shop_catalog.gd
   ultrapassagem **Sirene** (só pela conquista Interceptor). `Profile.grant_item` entrega (repetido
   vira créditos) e `pick_exclusive` sorteia um que a conta ainda não tem. A Galeria mostra as abas
   "Luz de ultrapassagem" e "Títulos", com "prêmio exclusivo" no lugar da chance.
+- **Ícones e banners do card de jogador** (tipos `icon` e `banner`): 8 ícones e 6 ou 7 banners em
+  cada roleta da loja, de comum a lendário (Diamante e Aurora na Neon; Olho de dragão e Magma na
+  Dragão), mais o Capacete e a Grade neon que vêm com a conta. A arte é desenhada em código
+  (`scripts/ui/card_art.gd`); a Galeria ganhou as abas "Ícones do card" e "Banners do card", e
+  EQUIPAR põe o item no card (`Profile.equip_card`, só o que a conta tem). Ver "Card de jogador" no
+  Multiplayer.
 - **Faíscas de titânio aposentadas** (`ShopCatalog.RETIRED`): viraram efeito de todo carro (abaixo);
   quem tinha recebe 780 créditos uma vez (carregar o perfil não grava: a troca vai para o arquivo
   na próxima gravação, e até lá cada carga devolve o mesmo valor).
@@ -687,6 +762,10 @@ e a meta de longo prazo). Catálogo e regras em `scripts/economy/shop_catalog.gd
     Chamas, Estrelas, Quadriculado, Anéis, Raio, Gomos) e **cor**;
   - *Macacão*: **desenho** (Clássico, Faixas, Bicolor, Flechas, Chamas, Estrelas, Camuflagem,
     Quadriculado, Raio, Furtivo) e **cor**. O desenho troca só a pintura da roupa.
+  O seletor de cor livre (capacete e macacão) muda o piloto ao vivo e a tela só é refeita depois
+  que ele fecha, no quadro seguinte (refazer a tela de dentro do sinal de fechamento tirava o
+  botão da árvore no meio do fechamento da janela dele e derrubava o jogo:
+  `tests/pilot_color_test.gd`).
   Tudo vem com o jogo (`CarPartCatalog.LOOK_SLOTS`, slots gratuitos fora da loja e das roletas) e
   viaja com as peças do carro (`CarConfig.parts`, perfil e rede; um servidor antigo descarta os
   slots que não conhece, então os outros jogadores só veem depois de o servidor ser atualizado).
@@ -838,11 +917,292 @@ Retrô: visual synthwave + monitor CRT + HUD de ficção científica:
 - **Paleta** (só no estilo Retrô) escolhida em Configurações → Tela (salva em `user://interface.cfg`); todas vêm com o jogo.
 - **HUD da corrida minimalista**, com fundos quase transparentes e as peças espalhadas pelas bordas:
   classificação (sup. esquerdo), posição e tempos (topo, centro), minimapa e nome do carro (sup.
-  direito), velocidade/marcha/giro/bateria e DRS·câmbio·TC·ABS só em texto (`CarCluster`, inf.
+  direito), velocidade/marcha/giro/bateria, a plaqueta do DRS e câmbio·TC·ABS em texto (`CarCluster`, inf.
   direito), status do carro num desenho compacto (`CarCluster.Status`, inf. esquerdo: o carro de
   cima com o dano por peça; cada pneu é uma mini barra — preenchimento = quanto resta, contorno =
-  aderência em uso — com o %; composto e dano numa linha) e o monitor de desempenho numa faixa
+  aderência em uso — com o % e a temperatura na cor do medidor; composto e dano numa linha) e o monitor de desempenho numa faixa
   fina na borda. Texto pequeno tem contorno escuro para ler sobre céu e grama.
+
+## Engenheiros de corrida (retrato, falas e voz)
+
+O engenheiro é o parceiro que fala com o piloto pelo rádio: um retrato 2D em estilo anime com
+várias expressões, falas por categoria (instrução, informação, parabenização, repreensão, cômico)
+e a voz de cada fala, dita no tom que a expressão pede. Na corrida, `scripts/race/race_engineer.gd`
+toca cada fala pelo gatilho (`event`) e mostra o texto em português como legenda. Há dois: **Kaede**
+(`kaede`, 7 expressões, 112 falas) e **Gerald** (id `genzo`, 6 expressões, 90 falas). As falas têm
+texto em inglês, japonês e português (a legenda); a voz é gerada nos idiomas de `languages` da
+ficha (hoje inglês e japonês). Cada um fica em `assets/engineers/<id>/`:
+
+- `portraits/<expressão>.png` — neutral, talking, happy, angry, worried, laughing (e extras, como
+  flustered): a figura inteira dentro do quadro, a mesma escala em todas, fundo transparente;
+- `voice/<idioma>/<id da fala>.wav` e `manifest.json` (por fala: tom, instrução de emoção, seed e
+  o timbre medido);
+- `engineer.json` — o que o jogo lê: retratos, `portrait_size`, `face_rect`, `radio` (as
+  características da voz de rádio) e cada fala com categoria, gatilho, expressão, tom, texto por
+  idioma e o caminho do áudio (`null` se não existe).
+
+**As falas** são escritas como rádio de equipe de F1 de verdade (pesquisa de 2026-12-03: os
+glossários da F1, a lista de mensagens permitidas da FIA e o que os engenheiros contam do
+trabalho): curtas (1 ou 2 frases, de 3 a 12 palavras em inglês, uns 2 a 4 s de áudio), a
+informação primeiro (o que aconteceu, o que fazer) e a personalidade numa pitada só — a Kaede seca
+e precisa, com um elogio curto de vez em quando; o Gerald, o veterano calmo e caloroso. O
+engenheiro **insinua para o piloto, sem pronomes**: em inglês não há *we*, *us*, *our*, *you* nem
+apelidos (*kiddo*); o estado é dito seco ("P1. Leading the race.", "Position lost.", "There is
+damage.") e a instrução vai no imperativo ("Box this lap.", "Hold position.", "Keep this rhythm."),
+em conjuntos de frases curtas e afirmativas; na legenda, infinitivo ou frase nominal ("Manter a
+posição.", "Posição perdida."), sem "nós" nem "você". (Até 2026-12-03 as falas começavam quase
+todas com *We*; as que o autor do jogo reescreveu à mão ficam como ele escreveu.) As falas tratam
+só do **estado do carro e da corrida** (posição, ritmo, pneus, danos, paradas, punições, bandeiras,
+resultado): avisos do que o painel já mostra (DRS liberado, bateria cheia, vácuo) ficaram de fora,
+e os gatilhos `drs_available` e `slipstream` não têm mais falas. Vocabulário de rádio (box, gap,
+pace, delta, safety car, track limits). As falas de antes desta rodada ficam guardadas em
+`tools/data/engineers/<id>/falas_antes_do_radio_we_2026-12-03.json`. Como o
+áudio é sempre o mesmo, nenhuma fala cita o que o gatilho não garante (nomes, gaps, curva, volta ou
+posição exata). A **ficha é a fonte das falas** (`"lines_source": "ficha"`): as da Kaede vieram de
+`resources/dialogue/engineer_lines_*.jsonc`, foram reescritas na ficha, e o passo `importar` agora
+recusa trocar falas de uma ficha assim (só com `--forcar`). As regras de escrita estão em
+`RADIO_RULES` no `build_engineer.py` e valem também para a ficha nova e para "Pedir falas ao
+Claude" no estúdio.
+
+**Estúdio (página local):** `tools/engineer_studio.bat` ou `python tools/engineer_studio.py` abre
+`http://127.0.0.1:8770` (só biblioteca padrão do Python; escuta só na própria máquina). Ali se cria
+um engenheiro a partir de uma direção, edita-se a ficha e as falas, aprova-se o retrato neutro
+antes das outras expressões e a voz (uma amostra por tom, ao lado da mesma fala no tom calmo, e o
+timbre medido) antes de gerar todas as falas, ouve-se e refaz-se um áudio, e exporta-se para o
+jogo. A página mostra quantas imagens (pagas) ou áudios vai gerar antes de cada clique.
+
+**Voz de rádio (aba Rádio).** Como as falas soam no rádio do jogo é ajustado por engenheiro na aba
+**Rádio** do estúdio, com 13 características (`voice.radio` na ficha → `"radio"` no
+`engineer.json`; as mesmas de `RADIO_SPEC` no `build_engineer.py`, de `RADIO_DEFAULT` em
+`scripts/race/race_engineer.gd` e de `tools/engineer_studio/radio.js`):
+
+| Grupo | Característica | Faixa | Padrão | O que faz |
+|---|---|---|---|---|
+| Faixa | `low_cut` corte de graves | 60–1000 Hz | 300 | mais alto = voz mais fina |
+| Faixa | `high_cut` corte de agudos | 1800–9000 Hz | 3600 | mais baixo = mais abafada |
+| Timbre | `body` corpo (320 Hz) | −12 a +9 dB | +1 | o peso da voz |
+| Timbre | `mids` médios (1 kHz) | −9 a +12 dB | +4 | a voz "de corneta" |
+| Timbre | `presence` presença (3,2 kHz) | −15 a +9 dB | −2 | o brilho: é o controle do "agudo demais" |
+| Sujeira | `drive` saturação | 0–1 | 0,3 | overdrive com +0 a +12 dB de entrada |
+| Sujeira | `crush` serrilhado digital | 0–1 | 0 | quantização de 12 a 5 bits |
+| Sujeira | `compress` compressão | 0–1 | 0,6 | limiar −6 a −32 dB, razão 2 a 10:1, ganho 0 a +7 dB |
+| Canal | `hiss` chiado de fundo | 0–1 | 0,35 | −52 a −20 dB enquanto o canal está aberto (0 = sem) |
+| Canal | `crackle` estalos | 0–1 | 0,15 | estática ao acaso junto com o chiado |
+| Canal | `click` clique do botão | 0–1 | 0,6 | −24 a −4 dB, ao abrir e ao fechar (0 = sem) |
+| Canal | `beep` bipe de fim | 0–1 | 0,5 | 1050 Hz, 70 ms, −26 a −8 dB (0 = sem) |
+| Canal | `gain` volume final | −9 a +9 dB | 0 | além do volume das configurações |
+
+Na aba: escolhe-se uma fala e um idioma, "▶ com rádio" / "▶ sem rádio" e "repetir enquanto ajusto";
+arrastar um controle muda **na hora** o som que está tocando e a curva de resposta (banda +
+timbre, com a região de 2 a 5 kHz marcada); soltar grava na ficha **e** troca o `"radio"` do
+`engineer.json` já exportado (vale na próxima corrida, sem exportar). Há predefinições (Quase
+limpo, Rádio leve, **Rádio de equipe** — o padrão —, Abafado, Carregado, Walkie-talkie), "↺" por
+controle, "Voltar tudo ao padrão" e "Copiar estes ajustes para os outros engenheiros". No topo de
+todas as abas ficam o interruptor "ouvir as falas com a voz de rádio" (a escolha fica no
+navegador) e "▶ sem rádio × com rádio". O preview é uma aproximação: o equalizador e o compressor
+do navegador não são os do Godot.
+
+Até 2026-12-03 havia uma "máscara" única de 0 a 1 (`radio_mask`): ela fechava a banda até
+720–2300 Hz com ressonância nos cortes, realçava 1 e 3,2 kHz e somava saturação e serrilhado — o
+som ficava agudo demais, e o preview nem aplicava o serrilhado que o jogo aplicava. O campo antigo
+é ignorado; a predefinição "Walkie-talkie" é o som parecido com o de antes.
+
+**Linha de comando:** `tools/build_engineer.py` faz o mesmo, a partir da ficha
+`tools/data/engineers/<id>.json`:
+
+    python tools/build_engineer.py status
+    python tools/build_engineer.py ficha --id <id> --direcao "como é o personagem"
+    python tools/build_engineer.py retratos --id <id>
+    python tools/build_engineer.py voz --id <id> --amostras     # uma fala por tom (e a mesma calma) e a medida
+    python tools/build_engineer.py voz --id <id>                # todas as falas (lotes de 6, 2 candidatos por fala)
+    python tools/build_engineer.py voz --id <id> --idioma ja --refazer-falas grid_01,spin_02
+    python tools/build_engineer.py exportar --id <id>
+    python tools/build_engineer.py conferir --id <id>           # inclui a tabela de timbre por tom
+
+Serviços: o Claude Code local (`claude -p`) para a ficha e as falas; a API de imagens (com a chave
+já cadastrada em variável de ambiente ou em `assets-pipeline/local-server/.env`; nunca no
+repositório) para os retratos; e, para a voz, o **servidor de voz dos engenheiros**,
+`tools/engineer_voice.bat` (`tools/engineer_voice_server.py`, porta 8766). Ele roda com o Python
+do servidor de modelos do assets-pipeline (`assets-pipeline/local-server/.venv`, com torch e
+`qwen-tts==0.1.1`; outro Python em `SPEEDORU_VOICE_PYTHON`), usa os modelos
+`Qwen3-TTS-12Hz-1.7B-CustomVoice` e `Qwen3-TTS-12Hz-1.7B-Base` de `D:\modelos\qwen3-tts`
+(`SPEEDORU_QWEN3_TTS`), ocupa uns 4,5 GB de GPU e confere o timbre com o verificador ECAPA se o
+`speechbrain` estiver instalado nesse Python (`pip install speechbrain`; sem ele, o WavLM-SV, menos
+preciso).
+
+**Voz nova pela descrição.** Criar a voz de um engenheiro novo, ou "Outra voz" no estúdio, usa o
+modelo `Qwen3-TTS-12Hz-1.7B-VoiceDesign`. Se essa pasta está na pasta de modelos do servidor de
+voz, é ele mesmo que cria (rota `/design`; `"design"` em `features` do `/health`): os outros
+modelos saem da GPU, o desenho roda num processo à parte (os dois modelos não cabem juntos em
+6 GB) e a fala seguinte recarrega o CustomVoice — uns 40 s no laptop. Sem a pasta, a ferramenta
+recorre ao servidor de modelos do assets-pipeline (`iniciar-personagens.bat`, porta 8765). Se
+ninguém no ar tem o modelo, "Outra voz" recusa **antes** de guardar a voz atual (até 2026-12-03
+ela era guardada primeiro, e a ficha ficava sem voz até o servidor de modelos ser ligado). O laptop
+tem o modelo desde 2026-12-03 (copiado de `D:\modelos\qwen3-tts`).
+
+**Seed.** O seed fixa o sorteio da geração: o mesmo seed com o MESMO texto (e a mesma instrução,
+amostragem e servidor) repete o áudio — medido em 2026-12-03 pelo caminho remoto: duas gerações
+com o mesmo seed deram WAVs idênticos bit a bit, e o seed vizinho, outro áudio (correlação ~0). Com
+texto diferente ele não garante a mesma entonação; só mantém o mesmo ponto de partida do sorteio.
+
+- **Onde aparece:** na aba Falas, ao lado de cada áudio ("seed 542", e "(manual)" se foi escolhido à
+  mão); na aba Voz, o de cada amostra de tom e o da mesma fala no tom calmo, e o **seed base** da
+  ficha (`voice.seed`, 42), que vale para as gerações em lote e para as falas novas. O manifest
+  guarda `seed` e `seed_manual` de cada áudio, e o `engineer.json` leva `lines[].seed`
+  (`{"en": {"seed": 542, "manual": true}, …}`; o jogo não usa).
+- **Escolher na hora de gerar:** o ↻ de uma fala (ou de uma amostra) abre o campo de seed já com o
+  seed atual daquela fala — manter (mudou o texto e quer o mesmo seed), digitar outro ou "Sortear".
+  Com seed escolhido, a fala é gerada **uma vez só, exatamente com ele** (um pedido por fala, sem os
+  2 candidatos e sem trocar de seed sozinho); se o timbre ou o silêncio sair fora do limite, o
+  áudio fica, com o aviso, e a pessoa decide (aceitar, ou gerar com outro seed). "Gerar os áudios
+  que faltam" mostra o seed base, editável ali mesmo (e gravado na ficha); o lote, sim, usa os
+  candidatos e as novas tentativas automáticas.
+- **Linha de comando:** `python tools/build_engineer.py voz --id kaede --idioma ja --refazer-falas
+  grid_01 --seed 542` (mesma regra: uma vez, exatamente com o seed); o registro de cada fala mostra o
+  seed usado.
+
+**Servidor de voz em outra máquina (o laptop).** O estúdio e o `build_engineer.py` são leves (só
+numpy e Pillow); tudo o que é pesado — gerar, aparar o silêncio, medir o timbre (ECAPA) — roda no
+servidor de voz, que pode estar em outra máquina da rede. O cliente manda texto, instrução, idioma,
+seed, a identidade (o vetor de 8 KB) e, uma vez, o áudio de referência (`/reference` devolve um id
+que o servidor guarda em memória); recebe o áudio pronto, o timbre e o silêncio nas pontas. O
+servidor não lê nem grava arquivo nenhum por pedido, recusa pedido de navegador (com `Origin`),
+pedido acima de 24 MB, texto acima de 500 caracteres e áudio acima de 60 s; escuta em 127.0.0.1, a
+não ser com `--host 0.0.0.0`.
+
+- **Cadastro:** `tools/voice_servers.local.json` (fora do git, por `tools/.gitignore`: tem caminhos
+  de outra máquina; nenhum segredo). Vem com **Laptop** (padrão: o endereço sai de `ssh -G laptop`,
+  o HostName do `~/.ssh/config`, então o IP pode mudar; porta 8766; e como ligá-lo: a pasta
+  `C:\sp\voices\f1-gatcha`, o Python `C:\sp\voices\.venv\Scripts\python.exe`, os modelos em
+  `C:\sp\voices\models`) e **Este computador** (`http://127.0.0.1:8766`). Sem o arquivo, só existe
+  "Este computador".
+- **No estúdio:** o selo "voz: …" no topo mostra o servidor em uso, se está no ar, a GPU, a latência
+  e se está gerando; clicar nele abre "Servidores de voz": usar outro, testar, ligar, desligar,
+  editar, cadastrar (host SSH ou endereço fixo) e remover. Pedir uma geração com o servidor
+  desligado liga ele sozinho por SSH (o registro da tarefa avisa; leva uns 10 s, mais ~20 s para
+  carregar o modelo na primeira fala). Desligar libera a GPU do laptop.
+- **Na linha de comando:** `--servidor laptop`, `--servidor local` ou `--servidor http://…`;
+  `python tools/build_engineer.py status` lista os cadastrados; `status --ligar` e
+  `status --desligar` ligam e desligam o padrão; o passo `voz` liga sozinho o servidor desligado
+  (a não ser com `--sem-ligar`).
+- **Como liga por SSH:** `ssh laptop powershell -File <pasta>\tools\engineer_voice_remote.ps1
+  -Acao ligar|desligar|estado …`. Esse script sobe o servidor com `Win32_Process.Create` (um processo
+  aberto com `Start-Process` morre quando a sessão SSH fecha), com `--host 0.0.0.0` e o log em
+  `C:\sp\voices\work\server.log`, e para só os processos do servidor de voz daquela porta.
+- **Firewall do laptop** (criada em 2026-12-03, numa sessão SSH de administrador): só entrada TCP
+  8766, só no perfil Privado, só da sub-rede local:
+
+      New-NetFirewallRule -Name Speedoru-Voz-8766 -DisplayName "Speedoru - servidor de voz dos engenheiros (8766/TCP, rede local)" -Direction Inbound -Protocol TCP -LocalPort 8766 -Profile Private -RemoteAddress LocalSubnet -Action Allow
+
+  Para desfazer (PowerShell de administrador no laptop): `Remove-NetFirewallRule -Name Speedoru-Voz-8766`.
+  A rede Wi-Fi do laptop tem de estar como **Privada** (é o caso hoje); numa rede Pública a regra
+  não vale e o estúdio não alcança o servidor.
+- **Tempos medidos (desktop → laptop, Wi-Fi):** latência ~10–55 ms; uma fala avulsa 4–9 s (a
+  primeira depois de ligar ~25 s, carregando o modelo); em lote, ~3 s por fala, com os 2 candidatos.
+
+- **Retrato inteiro:** as expressões são redesenhadas a partir do neutro; um teste reprova o
+  retrato cortado pela borda esquerda, direita ou de cima, e o `conferir` acusa.
+- **Uma voz só, com emoção.** Antes, cada tom tinha o seu perfil de voz (a descrição do
+  personagem dita naquele tom, por VoiceDesign) e cada fala era clonada do perfil do tom: cada
+  perfil saía com um timbre diferente, e parecia uma pessoa diferente a cada fala. Agora timbre e
+  emoção vêm de lugares separados:
+  - **identidade** (`voice.identity` na ficha): um áudio calmo do personagem
+    (`tools/data/engineers/<id>/voice_identity.wav`) vira um vetor de locutor
+    (`voice_identity.npy`, extraído pelo codificador de locutor do Qwen3-TTS-Base). É o mesmo em
+    todas as falas, em todos os tons e nos dois idiomas. A da Kaede e a do Genzo são as vozes
+    calmas em inglês de antes. Uma identidade que já existe nunca é trocada; "Outra voz" no estúdio
+    guarda a atual (`voice_identity_<data>.*`) e cria outra pela descrição (para voltar à
+    anterior, renomeie os dois arquivos guardados de volta para `voice_identity.wav` e `.npy` e
+    apague `id` de `voice.identity` na ficha);
+  - **emoção**: o Qwen3-TTS-CustomVoice aceita uma instrução de estilo, mas só com os seus 9
+    speakers prontos — cada speaker é um vetor no mesmo lugar onde o Base põe o vetor da
+    referência. O servidor põe ali o vetor da identidade, e cada fala vai com a instrução do seu
+    tom (`TONES` no `build_engineer.py`: firme, eufórico, bravo, tenso, debochado, sem graça; a
+    ficha pode trocar a de um tom em `voice.tones.<tom>.instruct`, e uma fala pode somar a sua em
+    `"instruct"`). O tom vem da expressão do retrato (ou do campo `"tone"` da fala), e as falas
+    fortes ganham volume (`gain_db`). Os tons são de rádio: o firme é claro e curto, o bravo é seco e
+    duro (sem berrar), o debochado é humor seco, a alegria comum (ultrapassagem, pódio) é
+    "satisfeito" e o eufórico fica para vitória, liderança e volta mais rápida (campo `"tone"`). As instruções saíram de uma comparação medida (instrução
+    moderada × forte × em chinês × outra amostragem): a forte subiu o bravo e o eufórico sem mexer
+    no timbre;
+  - **mais expressiva entre duas:** o `voz` gera as falas em lotes (`--lote 6`: várias falas numa
+    geração só, umas 5× mais rápido que uma por vez) e cada fala duas vezes (`--candidatos 2`);
+    entre as versões que passam no timbre, fica a mais expressiva (altura, variação e esforço
+    vocal) nos tons fortes, e a de timbre mais próximo no calmo. O estúdio, que gera uma fala por
+    clique, usa uma versão só.
+- **Falas curtas sem silêncio sobrando:** o servidor apara o silêncio do começo e do fim, e uma fala
+  com mais de 0,6 s de silêncio numa ponta conta como problema (é refeita com outra seed, e o
+  `conferir` acusa).
+- **Conferência do timbre.** Cada fala gerada é comparada com a identidade por um verificador de
+  locutor independente (ECAPA; não o codificador que gera a voz, que dá nota alta para qualquer
+  coisa: 0,93 entre Kaede e Genzo). Abaixo do limiar (`TIMBRE_MIN`: 0,45 no ECAPA) a fala é
+  refeita com a seed seguinte (até 3 vezes); se ainda assim fugir, fica marcada e o `conferir`
+  acusa. No idioma da referência a comparação é com a própria referência; nos outros, com a
+  **âncora** do idioma (`voice_identity_<idioma>.wav`: a identidade dizendo uma frase calma
+  naquele idioma), porque o verificador perde pontos só por trocar de idioma. O `conferir` mostra
+  a tabela por idioma e tom (mínimo, média e as piores falas) e grava
+  `tools/data/engineers/<id>/voice_timbre.json`.
+- **Números de 2026-12-03** (ECAPA, similaridade com a voz de referência; pessoas diferentes ficam
+  abaixo de 0,35 — falas da Kaede × identidade do Genzo: média 0,09):
+
+  | personagem / idioma | perfis por tom (antes): mín / média | identidade, falas reescritas: mín / média | duração média, falas antigas → reescritas |
+  |---|---|---|---|
+  | Kaede, inglês | 0,28 / 0,51 | 0,47 / 0,69 (103) | 6,2 → 3,4 s |
+  | Kaede, japonês | 0,05 / 0,48 (76 falas) | 0,53 / 0,71 (103) | 6,8 → 3,8 s |
+  | Genzo, inglês | 0,15 / 0,36 | 0,51 / 0,66 (40) | 5,3 → 3,9 s |
+  | Genzo, japonês | 0,27 / 0,56 | 0,48 / 0,72 (40) | 5,5 → 4,1 s |
+
+  "Antes" compara cada fala com a voz calma antiga do mesmo idioma; agora, com a identidade (em
+  inglês) ou a âncora do japonês. Entre idiomas: a voz japonesa antiga e a inglesa antiga eram
+  pessoas diferentes (0,31 na Kaede, 0,30 no Genzo); hoje a âncora japonesa fica a 0,58 e 0,47 da
+  referência inglesa (o verificador perde pontos só pela troca de idioma). Nenhuma fala tem mais
+  de 0,06 s de silêncio nas pontas.
+
+### Na corrida (rádio do engenheiro)
+
+`scripts/race/race_engineer.gd` (nó `RaceEngineer`, criado pelo `RaceModeHud` do jogador principal;
+a tela dividida e o servidor não têm) e `scripts/ui/engineer_radio.gd` (o painel).
+
+- **Quando fala.** As falas têm um `event` (grid, lights_out, overtake_made, crash_heavy…); o
+  engenheiro acompanha a corrida do jogador (estado da prova, avisos da direção de prova,
+  batidas e peças do carro, posição, voltas, pneus, bandeira, quem vem colado) e pede a fala do
+  evento. **Início** (grid, pole, largada), **fim** (bandeirada conforme a posição, abandono,
+  desclassificação) e **colisão** (penalidade por colisão, toque, batida forte, peça perdida)
+  falam todas as vezes (`ALWAYS`). O resto são momentos-chave (ultrapassagem, liderança, volta mais
+  rápida, última volta, pneus gastos, chamada ao box, pit stop, limites de pista, safety car,
+  rodada, largada boa ou ruim…): só saem com o rádio livre e depois do intervalo sorteado de
+  **10 a 30 s** desde o fim da última fala (`COOLDOWN`). O engenheiro só fala do **estado do carro
+  e da corrida**: o que o painel já avisa (DRS liberado, bateria cheia) não vira fala.
+- **Alternância.** As falas de cada evento saem de um saco embaralhado: nenhuma se repete antes de
+  todas terem sido ditas, e a rodada seguinte não começa pela que acabou de sair. Engenheiro sem
+  fala para um evento usa as de um evento parecido (`FALLBACK`).
+- **Fila e corte.** Fala obrigatória com o rádio ocupado entra na fila (no máximo duas); a largada
+  e as falas de fim cortam a que está no ar (`INTERRUPT`). Entre duas falas de colisão há no
+  mínimo 6 s (um toque contínuo gera dezenas de batidas).
+- **Voz de rádio.** A voz toca no canal de áudio `Radio`, criado em código
+  (`RaceEngineer.ensure_bus(características)`): passa-altas e passa-baixas sem ressonância,
+  equalizador (as bandas de 320 Hz, 1 kHz e 3,2 kHz são o timbre; as de 32, 100 e 10000 Hz
+  acompanham os cortes), saturação, serrilhado digital, compressor e limitador; um clique de botão
+  abre e fecha a fala, com chiado de fundo, estalos e um bipe de fim de transmissão (tudo
+  sintetizado). As 13 características vêm do `"radio"` do `engineer.json` de cada engenheiro
+  (`RaceEngineer.radio_params` limita às faixas; sem ele, o padrão `RADIO_DEFAULT`, o "Rádio de
+  equipe") e são ajustadas na aba Rádio do estúdio — ver a tabela em "Voz de rádio (aba Rádio)".
+- **Painel.** Do lado direito da tela, embaixo dos avisos da corrida, numa camada própria (aparece
+  também durante a apresentação do grid). À esquerda a **transcrição** da fala (`text.pt`, a
+  legenda em português): cabeçalho "RÁDIO DA EQUIPE" com a luz de transmissão piscando, o texto
+  em caixa alta sendo digitado no ritmo da fala, cursor, linhas de varredura e chuvisco de sinal.
+  À direita dela o retrato na **expressão da fala**, visto num monitor antigo
+  (`shaders/ui/crt_portrait.gdshader`: tela curva, linhas de varredura, tremor por linha, faixa
+  que rola, aberração cromática, chuvisco e vinheta). O painel sai quando a fala acaba.
+- **Configurações › Engenheiro** (`engineer` no `settings.cfg`): para cada engenheiro, desligado /
+  só a foto / só o áudio / foto e áudio; idioma da voz (inglês ou japonês); volume do rádio. Com
+  mais de um ligado, cada corrida sorteia um.
+- Os retratos e os sons são lidos do disco quando o editor ainda não os importou.
+- A largada depois de uma classificatória usa as falas `quali_pole` (pole) ou `quali_bad` (terço
+  final do grid); a entrada no box com peça quebrada, `pit_repair`.
+- `tests/engineer_test.gd` (regras das falas, configurações e uma corrida de verdade) e
+  `tests/capture_engineer.gd -- <pasta> [id] --offline` (o painel na corrida e a aba das
+  configurações).
 
 ## Bandeira amarela, safety car e limitador
 
@@ -947,9 +1307,32 @@ completa.
 ## Menus pelo controle
 
 Todos os menus funcionam com o controle: D-pad/analógico navegam (o primeiro toque foca o primeiro
-item, e as telas novas já abrem focadas), A confirma, B volta/fecha, LB/RB trocam as abas da
-garagem (Estúdio, Galeria, Loja) e das configurações, Start pausa na pista (a pausa tem o botão
-Garagem). O item focado ganha um contorno no acento secundário, e as listas rolam até ele.
+item, e as telas novas já abrem focadas), A confirma, B volta/fecha, Start pausa na pista (a pausa
+tem o botão Garagem). O item focado ganha um contorno no acento secundário, e as listas rolam até
+ele.
+
+**Dicas de botão** (`scripts/ui/pad_hints.gd`): com o controle em uso, a interface mostra o desenho
+do botão ao lado do que ele faz; com teclado e mouse as dicas somem. Os nomes seguem o controle
+ligado (PlayStation: ✕ ○ □ △, L1/R1, L2/R2, Options; Xbox: A B X Y, LB/RB, LT/RT, Start; Nintendo),
+inclusive em Configurações › Controles e nos avisos da corrida.
+
+- **Abas**: L1 e R1 nas pontas da barra de abas (garagem, configurações, multiplayer) trocam de aba.
+- **Pistas**: L1/R1 dentro do carrossel giram as pistas no Jogar solo e na tela dividida; na sala
+  de multiplayer (onde L1/R1 são as abas) quem gira é L2/R2.
+- **Botão principal**: Start no canto do botão CORRER (solo, tela dividida), LARGAR (anfitrião da
+  sala) ou MARCAR PRONTO (os outros); △/Y adiciona a pista ao torneio e abre o manual na página
+  inicial.
+- **Rodapé**: cada tela resume os botões que valem nela ("✕ Selecionar · ○ Voltar · L1 R1 Abas ·
+  Start Largar"); os painéis da corrida (pausa, resultado, votação) também.
+
+## Manual do jogo
+
+O botão **?** no canto da página inicial (F1 em qualquer tela do menu; △/Y no controle) abre o
+manual (`scripts/menu/manual_panel.gd`): capítulos à esquerda (primeiros passos, controles, pneus,
+bateria/DRS/vácuo, boxes, regras e penalidades, multiplayer e torneios, câmeras e tela) e o texto à
+direita. O capítulo de controles lista cada ação com a tecla e o botão configurados agora; os
+outros mostram as teclas certas no meio do texto. O capítulo dos pneus fica em
+`scripts/menu/manual_tyres.gd`, para acompanhar o modelo dos pneus.
 
 ## Bateria, boost, marcas de pneu e sombra
 
@@ -970,7 +1353,8 @@ Garagem). O item focado ganha um contorno no acento secundário, e as listas rol
   traseira — fita virada para a câmera, presa ao chão —, brilho no asfalto, chamas curtas e brasas,
   com luz laranja), **brasas** com fumaça escura, **chuva de moedas**
   de ouro girando, **fumaça colorida** (nas 3 cores da pintura) ou um **arco-íris** (faixa de sete
-  cores saindo da traseira, `car_rainbow_trail.gdshader`, com estrelinhas). As formas são desenhadas no shader (`shaders/car/car_particle.gdshader`, sem textura;
+  cores saindo da traseira, `car_rainbow_trail.gdshader`, translúcida — `opacity` 0,27: a pista e os
+  carros aparecem através dela — e se desfazendo no fim, com estrelinhas discretas). As formas são desenhadas no shader (`shaders/car/car_particle.gdshader`, sem textura;
   as faixas de fogo em `car_fire_trail.gdshader`). Parado, só aparece na vitrine da garagem (fraco,
   de amostra; meta `showcase` do carro do menu); na pista só sai com o carro andando, cheio a partir
   de ~140 km/h. Tamanho: `CarParticles.SIZE` (0,6). As partículas nascem no mundo e herdam parte da velocidade
@@ -1497,9 +1881,9 @@ monta a cena certa, e para os clientes no `race_start`).
   ainda atravessam a rua; o teste confere).
 - **Boxes apertados** entre a reta e a Piscine (20 garagens de 7 m, sem paddock); barreiras a
   1,6 m da pista, com escapes em Sainte Dévote, grampo, chicane e Rascasse.
-- Recordes: a volta mais rápida da conta (ranking) continua sendo a de Monza; Mônaco guarda o
-  recorde em `best_lap_monaco` nos contadores. Volta mínima plausível por pista
-  (`NetProtocol.MIN_LAP_BY_TRACK`).
+- Recordes: Mônaco guarda o recorde em `best_lap_monaco` nos contadores (o de Monza fica em
+  `best_lap` da conta); cada pista tem a sua lista no ranking e a sua linha no perfil
+  (`Ranking.records`). Volta mínima plausível por pista (`NetProtocol.MIN_LAP_BY_TRACK`).
 - Dados: © colaboradores do OpenStreetMap, licença ODbL (https://www.openstreetmap.org/copyright).
 
 ## Suzuka (o "8" com viaduto)
@@ -2040,6 +2424,33 @@ Segunda pista da categoria **Fantasia**: Atlântida submersa. `scenes/tracks/atl
   define de novo, mais `fog_sky_affect`, `fog_sun_scatter`, a perspectiva aérea e a névoa de altura,
   devolvidos ao sair da pista. **Noite**: água azul-marinho, LEDs, vidro e águas-vivas brilhando, sem
   raios de sol; **entardecer**: água azul-arroxeada, luz e cáustica douradas.
+- **Iluminação noturna** (`scripts/track/sea_glow.gd`, `SeaGlow`, chamado no fim da etapa
+  "recifes"): a pista no fundo do mar não tem postes, então à noite quem a ilumina é o cenário. A
+  cada 30 m (lados alternados) há uma fonte de luz de verdade, escolhida pelo que existe ali:
+  - **corais atrás do vidro** (42): onde o recife ou as colônias das construções ficam a até 9 m do
+    vidro do tubo, na altura da pista, o grupo acende — um halo na cor dos corais
+    (`sea_glow_halo.gdshader`, cor por instância, só à noite) e um facho dessa cor sobre a pista
+    (os verdes viram verde-água, para a pedra não ficar com cara de radioativa);
+  - **águas-vivas-lanterna** (76): no tubo sem coral por perto (os cânions), um trio de águas-vivas
+    grandes (a malha das da `SeaLife`) flutuando a 2,6 m do vidro, rosa, ciano ou violeta, com o
+    facho na cor delas;
+  - **lâmpadas das nervuras** (10): onde nem a água-viva cabe (rocha encostada no vidro ou a pista
+    chegando à linha d'água), a lâmpada de bronze da nervura do tubo passa a iluminar de verdade;
+  - **postes de lanterna** (19): no trecho emerso (Portão de Poseidon), postes de pedra de 3,6 m
+    atrás da barreira com a lanterna de Atlântida, de luz branco-quente.
+  O túnel de cristal fica com os refletores que já tinha. As luzes acendem com o período
+  (`SeaGlow.apply_mood`, pela `SeaWorld`: apagadas de dia, fracas no entardecer; ficam fora do
+  grupo `night_lights`, porque a dosagem da reta dos boxes as apagava quase todas ali), sem sombra
+  e sem brilho especular (no piso de vidro ele
+  virava um clarão oval), somem a partir de 170 m e têm queda fraca com a distância (expoente 0,4:
+  a fonte fica atrás do vidro, a ~10 m do meio da pista). As de fora do tubo são `SpotLight3D`
+  largos apontados para a pista (não acendem a parede do cânion atrás delas). Os pólipos dos corais
+  brilham mais à noite (`coral.gdshader`). O servidor não cria nada disso. Custo medido à noite, em
+  A/B intercalado ligando e desligando o nó (147 luzes, 1600×900, RTX 3050 de notebook): ~0,5 ms de
+  GPU por quadro (2–3%).
+  `tests/atlantis_night_shots.gd -- <pasta> [prefixo] [pontos] [horário] --offline` captura a volta
+  inteira à noite (perseguição e piloto), uma fonte de cada tipo de perto, e imprime o brilho médio
+  do piso em cada ponto, para comparar antes e depois.
 - **Modelos** (`blender/build_atlantis.py`, `blender -b --factory-startup -P blender/build_atlantis.py
   [-- --render <pasta>] [--only=nomes] [--out <pasta>]`, em `assets/track/atlantis_abyss/models/`;
   frente para −Y no Blender, +Z no jogo). O `build_atlantis.py` só junta, escala, reduz até o limite
@@ -2529,9 +2940,50 @@ liberada pelo nível) e paga.
   volta), DRS, colisões no box, horário, ambiente; o anfitrião
   larga), contra bots (do grupo). Quem está na sala Custom convida amigos online, e o convidado
   entra mesmo com senha.
+- **Sala de espera**: quando o jogador está numa sala, o painel do multiplayer ocupa a tela quase
+  toda (`MenuUI.set_wide`; o logo sai) em duas colunas: à esquerda a corrida (modo, carrossel de
+  pistas, lista do torneio e ajustes da prova), à direita os **cards dos jogadores** numa grade de
+  duas colunas (`scripts/ui/player_card.gd`), a classificatória e a senha. As ações (pronto, só
+  assistir, largar, sair) ficam num rodapé fixo, fora da rolagem.
+- **Card de jogador**: o banner de fundo, o ícone numa moldura com a cor da raridade, nome, título,
+  nível, comportamento, vitórias e o estado na sala (pronto, anfitrião, observador). Ícones e
+  banners são itens das roletas (tipos `icon` e `banner` do `ShopCatalog`, 16 ícones e 13 banners,
+  mais o capacete e a grade neon que vêm com a conta); a arte é desenhada em código
+  (`scripts/ui/card_art.gd`, sem imagens para importar; alguns banners se mexem). O jogador escolhe
+  os seus na aba PERFIL (editor do card) ou na Galeria; ficam em `equipped.card_icon` /
+  `card_banner` do perfil e chegam aos outros pela sala (`_room_payload`) e pelo perfil de amigo.
+- **Torneio** (`scripts/net/tournament.gd`): na sala Custom o anfitrião troca o modo para TORNEIO e
+  monta a lista de 2 a 8 pistas (o carrossel escolhe, "ADICIONAR" põe na lista, ✕ tira; repetir
+  pista pode). As pistas são corridas em sequência com os mesmos pilotos e os **mesmos bots**
+  (nome, sigla e nível guardados na primeira corrida). Quando a corrida acaba para todos, o servidor
+  soma os pontos (25 18 15 12 10 8 6 4 2 1, +1 pela volta mais rápida; quem abandona ou é
+  desclassificado não pontua; desempate por vitórias e melhor resultado) e manda o placar para
+  todos da sala (mensagem `tournament`). A **tela entre corridas** (`scripts/ui/tournament_screen.gd`,
+  por cima da corrida ou do menu, depois do pódio) mostra as linhas na ordem de antes, os pontos
+  ganhos ao lado, os totais subindo em contagem e as linhas trocando de lugar até a ordem nova. A
+  próxima pista larga sozinha depois do intervalo (24 s), ou antes, se todos os pilotos pedirem
+  (`tour_ready`). No fim, o resultado final com o campeão; os três primeiros jogadores ganham
+  créditos (400/250/150 por pista) e a sala volta para o lobby. Durante o torneio a sala fica
+  fechada para novos pilotos (dá para entrar como observador).
+- **Comportamento** (`scripts/net/behavior.gd`): pontuação de 0 a 100 por conta (começa em 80; fica
+  em `counters.behavior`, só o servidor escreve). Cada colisão em que o jogador é o culpado
+  (penalidade COLISÃO do diretor de prova) tira 6 se a vítima é outro jogador ou 2 se é um bot, e
+  mais 4 quando a batida arranca uma peça de outro jogador (até 30 por corrida); corrida online
+  completada sem causar colisão devolve 4. A pontuação **decide o grid**: sem classificatória, os
+  jogadores largam por faixa (Exemplar 90+, Limpo 70+, Regular 50+, Agressivo 30+, Perigoso), as
+  melhores na frente e sorteio dentro da faixa; com classificatória, comportamento abaixo de
+  50 / 35 / 20 perde 1 / 2 / 3 posições no grid (com aviso). Aparece no card, no perfil e no
+  resultado da corrida ("COMPORTAMENTO 80 → 84").
 - **Ranking**: Geral, Vitórias, Ganhos, Volta mais rápida; Geral = soma de round(valor ÷ líder ×
   1000) por aba; só valores > 0; empates por nome e id dividem a posição (1, 2, 2, 4); 50 linhas e
-  a sua; cache de 15 s; sem temporadas.
+  a sua; cache de 15 s (um recorde novo em qualquer pista derruba o cache); sem temporadas. A
+  **Volta mais rápida tem uma lista por pista** (um seletor de pista na aba; `Ranking.lap_tab`:
+  `best_lap` é Monza e `lap_<pista>` as outras); no Geral vale a de Monza.
+- **Recordes por pista:** a melhor volta da conta em cada pista (`Ranking.records`: Monza em
+  `best_lap`, as outras em `best_lap_<pista>` nos contadores) aparece no perfil (seção RECORDES
+  POR PISTA, com todas as pistas), no carrossel de escolha da pista ("seu recorde 1:32.917") e na
+  lista daquela pista no ranking. Antes só o recorde de Monza aparecia, como "Melhor volta". O
+  histórico de corridas diz a pista de cada uma.
 - **Perfil** (só amigos e o dono): nome (até 16, vazio = Jogador), código, nível, título (validado
   pelas conquistas e pelos títulos-item da coleção), últimas 5 corridas, 25 conquistas, "como você
   pilota" (6 traços das últimas 10 corridas, 0,5 sem histórico). Ganhos totais só o dono vê.
@@ -2563,7 +3015,7 @@ liberada pelo nível) e paga.
 
 **Corrida em rede**: a cena de Monza roda no servidor dentro de um `SubViewport` com mundo 3D
 próprio (cada sala tem a sua física) e só o que tem colisão (sem árvores, folhas, público…). O
-`RaceManager` em modo `SERVER` monta o grid (humanos na frente em ordem sorteada, bots completando
+`RaceManager` em modo `SERVER` monta o grid (humanos na frente por faixa de comportamento, bots completando
 até 10 se a sala usa bots; carros com o visual e a engenharia das contas) e aplica todas as regras
 (penalidades, pit, bandeira amarela, safety car). O cliente manda os comandos a cada passo de
 física (pedais, direção e contadores das ações de toque, que não se perdem); recebe instantâneos
@@ -2766,6 +3218,9 @@ godot --path . -s res://tests/capture_settings.gd -- <pasta> # menu de configura
 godot --headless --path . -s res://tests/compile_check.gd   # carrega todos os scripts (erros de compilação)
 godot --headless --path . -s res://tests/ccd_probe.gd       # carro não "para do nada" em zebra/raspão a 320 km/h e não atravessa muros
 godot --headless --path . -s res://tests/highspeed_probe.gd # pneus em alta velocidade: carga, aderência, boost, toque de direção, batente
+godot --headless --path . -s res://tests/engineer_test.gd   # engenheiro no rádio: falas de início/fim/colisão sempre e alternadas, intervalo de 10 a 30 s, fila, configurações e uma corrida
+godot --headless --path . -s res://tests/tournament_test.gd # torneio (pontos, placar entre corridas, intervalo), comportamento (variação e grid) e card de jogador; abre o próprio servidor
+godot --path . -s res://tests/capture_room.gd -- <pasta> --offline # sala de espera com cards, torneio, dicas do controle, editor do card, manual e o placar do torneio
 godot --headless --path . -s res://tests/net_test.gd        # multiplayer de ponta a ponta, com votações de pausa/voltar/recomeçar (precisa do libSQL local; SPEEDORU_TEST_DB=local usa o banco em arquivo)
 godot --headless --path . -s res://tests/track_cache_test.gd -- --server # pista do servidor copiada do cache: mesmos shapes de colisão e raios batendo nas barreiras
 godot --headless --path . -s res://tests/equip_persist_test.gd -- --offline # equipamento (decalques, skin) salvo no banco: online, offline, carro antigo do aparelho, servidor reiniciado
@@ -2777,7 +3232,11 @@ godot --path . -s res://tests/capture_skin.gd -- <pasta> --offline # aba Skin, m
 godot --path . -s res://tests/capture_host.gd -- <pasta> [porta] --offline # aba SERVIDOR: salvos, histórico, hospedando com um amigo, log
 godot --headless --path . -s res://tests/puppet_wheel_test.gd # rodas dos carros da rede: altura do servidor, esterço e giro, sem tremer
 godot --headless --path . -s res://tests/updater_test.gd    # atualizador: versões e download/SHA-256 da última release (internet)
-godot --headless --path . -s res://tests/chase_camera_test.gd # câmera de perseguição: frenagem, aceleração, curva, batida
+godot --headless --path . -s res://tests/chase_camera_test.gd # câmera de perseguição: frenagem (mergulho), aceleração, velocidade, boost, lombada, curva, batida
+godot --headless --path . -s res://tests/tyre_model_test.gd   # pneus: desgaste pela duração da corrida e pelo composto, temperatura, aderência, medidor, instantâneo de rede
+godot --headless --path . -s res://tests/hud_alerts_test.gd   # alertas sonoros (DRS disponível, bateria cheia, volta mais rápida) e nome dos outros jogadores a menos de 2 s
+godot --path . -s res://tests/pilot_color_test.gd -- <pasta> --offline  # seletor de cor do capacete/macacão na aba PILOTO: abrir, arrastar e fechar sem travar
+godot --path . -s res://tests/capture_hud_alerts.gd -- <pasta> --offline  # fotos: aviso de DRS, temperatura dos pneus, nomes dos jogadores, rastro arco-íris
 godot --headless --path . -s res://tests/bot_yield_test.gd  # bots dão passagem ao jogador (fácil/médio), o difícil defende, amarela; ultrapassam com 90 m de reta e não desistem lado a lado
 godot --headless --path . -s res://tests/bot_recover_test.gd # bot preso apontado para o muro sai sozinho (ré esterçando, volta à pista) e segue a corrida
 godot --headless --path . -s res://tests/interp_test.gd -- --offline [--net-lag=ms] [--net-jitter=ms] # folga de interpolação adaptativa: pequena sem variação, sobe só o necessário com variação

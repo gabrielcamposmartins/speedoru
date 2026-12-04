@@ -55,6 +55,8 @@ enum Kind { BRANCH, TABLE, BRAIN, TUBES, FAN, ANEMONE, KELP, GRASS, STRAND, MOSS
 ## Peças pequenas (estrelas, ouriços, mariscos): aparecem só mais perto.
 const SMALL_RANGE := 170.0
 
+const SEA_GLOW := preload("res://scripts/track/sea_glow.gd")
+
 static var _water := 28.0
 ## Pontos registrados pelas construções: [tipo, Transform3D, cor]
 static var _growth: Array = []
@@ -251,6 +253,9 @@ static func build(track: RaceTrack, parent: Node3D) -> void:
 				reach = SMALL_RANGE
 		CityProps.add_chunked(root, Kind.keys()[kind].capitalize(), groups[kind][0], groups[kind][1],
 			[[_mesh(kind), material(), 0.0, reach, false]])
+	# Iluminação noturna da pista: os corais que ficam atrás do vidro do tubo acendem (e, onde não há
+	# coral, águas-vivas-lanterna, as lâmpadas das nervuras e os postes do trecho emerso): SeaGlow
+	SEA_GLOW.build(track, parent, items)
 
 
 ## Recifes, kelp e capim no leito, mais perto da pista (fora do tubo) e alguns longe.

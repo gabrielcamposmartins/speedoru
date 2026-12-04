@@ -5,6 +5,9 @@ extends CanvasLayer
 ## infração (banner grande na lateral direita), informações dos boxes, pausa (Esc) e resultado.
 
 const PAGE_SIZE := 5
+const NAME_TAGS := preload("res://scripts/ui/name_tags.gd")
+const RACE_ENGINEER := preload("res://scripts/race/race_engineer.gd")
+const PAD := preload("res://scripts/ui/pad_hints.gd")
 const MARGIN := 24.0
 const MINIMAP := 210.0
 
@@ -29,6 +32,8 @@ var results: Control
 var _prize: VBoxContainer
 var _wheel_used := false
 var _podium: PodiumScreen
+## Engenheiro no rádio (RaceEngineer; null se nenhum está ligado nas configurações).
+var engineer: Node
 var pause_menu: Control
 ## Popup "voltar aos boxes?" (Select/K).
 var pit_confirm: Control
@@ -43,6 +48,10 @@ func my_entry() -> RaceEntry:
 func _ready() -> void:
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Nome dos outros jogadores acima do carro (corridas em rede), embaixo dos painéis do HUD
+	var tags: Control = NAME_TAGS.new()
+	tags.set("hud", self)
+	add_child(tags)
 	standings = Standings.new()
 	standings.hud = self
 	standings.position = Vector2(MARGIN, MARGIN)
@@ -93,6 +102,14 @@ func _ready() -> void:
 		var fall := FallAlert.new()
 		fall.hud = self
 		add_child(fall)
+	# Engenheiro no rádio (só no HUD do jogador principal; a tela dividida não tem)
+	if not secondary and not manager.split and manager.net != RaceManager.Net.SERVER:
+		engineer = RACE_ENGINEER.new()
+		engineer.name = "RaceEngineer"
+		add_child(engineer)
+		if not engineer.call("setup", manager, self):
+			engineer.queue_free()
+			engineer = null
 	manager.infraction.connect(_on_infraction)
 	manager.state_changed.connect(_on_state)
 	manager.leader_flag.connect(_on_leader_flag)
@@ -364,6 +381,13 @@ func _panel(kicker: String, title: String, width: float, backdrop_alpha := 0.86)
 	panel.custom_minimum_size = Vector2(width, 0)
 	holder.add_child(panel)
 	Retro.add_corners(panel)
+	# Com o controle: as dicas de botão embaixo do painel
+	var hint_row := MarginContainer.new()
+	hint_row.add_theme_constant_override("margin_top", 22)
+	hint_row.add_theme_constant_override("margin_left", 8)
+	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_row.add_child(PAD.bar([[PAD.DPAD, "Navegar"], [JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"]]))
+	holder.add_child(hint_row)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
@@ -610,6 +634,16 @@ func _refresh_prize() -> void:
 		wait.theme_type_variation = "RetroMuted"
 		_prize.add_child(wait)
 	var ex := manager.player_reward_extras
+	# Comportamento (corridas online): quanto mudou nesta corrida e por quê
+	var beh: Dictionary = ex.get("behavior", {}) if ex.get("behavior") is Dictionary else {}
+	if not beh.is_empty():
+		var change := int(beh.get("delta", 0))
+		var faults := int(beh.get("faults", 0))
+		var why := ("%d colis%s por sua culpa" % [faults, "ão" if faults == 1 else "ões"]) if faults > 0 else (
+			"corrida limpa" if change > 0 else "sem mudança")
+		_prize_line("COMPORTAMENTO  %d → %d  (%s%s)" % [int(beh.get("before", 0)), int(beh.get("after", 0)),
+			("%+d · " % change) if change != 0 else "", why],
+			Retro.c("bad") if change < 0 else (Retro.c("good") if change > 0 else Retro.c("text_2")))
 	for m: Dictionary in ex.get("missions", []):
 		_prize_line("MISSÃO  %s · +%s" % [m.get("text", ""), PlayerProfile.format_credits(int(m.get("credits", 0)))], Retro.c("accent_2"))
 	var week: Dictionary = ex.get("week", {}) if ex.get("week") is Dictionary else {}

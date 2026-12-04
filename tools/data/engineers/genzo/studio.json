@@ -1,0 +1,23 @@
+{
+  "voice": {
+    "en": {
+      "approved": true,
+      "profile": "genzo@ac11b47ec4",
+      "described": [
+        "Man in his early fifties, deep warm, relaxed unhurried pace, friendly and fatherly, calm and reassuring even under pressure, like a jovial uncle in a garage. Low pitch",
+        "Alright kiddo, listen to your old uncle. The tyres are warm, the engine's purring like a fat cat, and all you gotta do is keep it smooth and bring her home in one piece."
+      ]
+    },
+    "ja": {
+      "approved": true,
+      "profile": "genzo@ac11b47ec4"
+    }
+  },
+  "look_at": "2026-12-03T19:33:50",
+  "neutral_approved": true,
+  "last_check": {
+    "text": "Exportado: assets\\engineers\\genzo\\engineer.json — 6 retratos, 90 falas, 180 áudios ligados.\nGerald (genzo) — 6 retratos, 90 falas\n  falas por categoria: instrucao 18, informacao 35, parabenizacao 18, repreensao 19, comico 0\n  áudio [en]: 90 de 90 falas, 317 s no total\n  áudio [ja]: 90 de 90 falas, 392 s no total\n  timbre [en] — similaridade com a identidade (ecapa, contra voice_identity.wav, limiar 0.45):\n    calmo       57 falas · mín 0.48 · média 0.60 · piores: start_gain_02 0.48, crash_heavy_03 0.48, final_lap_02 0.48\n    firme       13 falas · mín 0.30 · média 0.50 · piores: lights_out_03 0.30, lights_out_02 0.31, collision_penalty_01 0.45\n    satisfeito  15 falas · mín 0.45 · média 0.54 · piores: pit_stop_fast_02 0.45, fastest_lap_02 0.46, fastest_lap_01 0.46\n    eufórico     1 falas · mín 0.48 · média 0.48 · piores: finish_win_01 0.48\n    tenso        4 falas · mín 0.59 · média 0.62 · piores: part_lost_front_wing_02 0.59, part_lost_01 0.60, crash_heavy_02 0.63\n    todas       90 falas · mín 0.30 · média 0.57\n  timbre [ja] — similaridade com a identidade (ecapa, contra voice_identity_ja.wav, limiar 0.45); a âncora de ja contra a referência: 0.54:\n    calmo       57 falas · mín 0.60 · média 0.72 · piores: pit_mandatory_reminder_01 0.60, disqualified_01 0.60, retired_02 0.61\n    firme       13 falas · mín 0.54 · média 0.66 · piores: yellow_flag_ignored_01 0.54, pit_call_02 0.55, gap_closing_02 0.59\n    satisfeito  15 falas · mín 0.45 · média 0.64 · piores: finish_podium_02 0.45, took_lead_02 0.57, grid_pole_01 0.58\n    eufórico     1 falas · mín 0.46 · média 0.46 · piores: finish_win_01 0.46\n    tenso        4 falas · mín 0.66 · média 0.70 · piores: part_lost_front_wing_02 0.66, crash_heavy_02 0.69, part_lost_01 0.71\n    todas       90 falas · mín 0.45 · média 0.69\n  ✗ lights_out_02 [en]: timbre foge da identidade (0.31 < 0.45) — refaça: voz --idioma en --refazer-falas lights_out_02\n  ✗ lights_out_03 [en]: timbre foge da identidade (0.30 < 0.45) — refaça: voz --idioma en --refazer-falas lights_out_03",
+    "complete": false,
+    "at": "2026-12-03T23:29:47"
+  }
+}

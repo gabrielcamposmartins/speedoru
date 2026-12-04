@@ -63,10 +63,16 @@ func _run() -> void:
 		"piloto e pilota liberados sem loja (racer_guy é o padrão)")
 	var only_parts_decals := true
 	for id in ShopCatalog.ITEMS:
-		var shop_types := ["part", "decal", "boost", "neon", "trail"]
+		var shop_types := ["part", "decal", "boost", "neon", "trail", "icon", "banner"]
 		if not ShopCatalog.ITEMS[id]["type"] in (shop_types + ["signal", "title"] if ShopCatalog.is_exclusive(id) else shop_types):
 			only_parts_decals = false
 			print("    tipo fora do lugar: ", id)
+		# Card de jogador: todo ícone/banner tem a sua arte (id próprio, diferente da padrão)
+		if ShopCatalog.ITEMS[id]["type"] in ["icon", "banner"]:
+			var art := str(ShopCatalog.ITEMS[id].get("art", ""))
+			if art == "" or art in ["helmet", "grid"] or ShopCatalog.card_art(id, ShopCatalog.ITEMS[id]["type"]) != art:
+				only_parts_decals = false
+				print("    card sem arte: ", id)
 		if ShopCatalog.ITEMS[id]["type"] == "trail" and not CarParticles.EFFECTS.has(ShopCatalog.effect_of(id)):
 			only_parts_decals = false
 			print("    rastro inexistente: ", id)
@@ -75,7 +81,7 @@ func _run() -> void:
 		if ShopCatalog.ITEMS[id]["type"] == "decal" and not CarDecals.is_preset(ShopCatalog.decal_of(id)):
 			only_parts_decals = false
 			print("    decalque inexistente: ", id)
-	_check(only_parts_decals, "roletas só com peças, decalques, boost, neon e partículas (que existem); títulos e luzes só exclusivos")
+	_check(only_parts_decals, "roletas só com peças, decalques, boost, neon, partículas, ícones e banners (que existem); títulos e luzes só exclusivos")
 	_check(not ShopCatalog.ITEMS.has("trail_sparks") and not CarParticles.EFFECTS.has("sparks")
 		and ShopCatalog.effect_of("trail_rainbow") == "rainbow", "faíscas fora da loja; arco-íris na Roleta Neon")
 	var pool_ok := true

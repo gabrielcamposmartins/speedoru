@@ -1,0 +1,448 @@
+{
+ "speech_style": "Rádio de equipe de F1: curto e calmo, a informação primeiro. Veterano caloroso que chama o piloto de \"garoto\" (坊主 em japonês, kiddo em inglês) e fecha com uma palavra de apoio. Broncas firmes e curtas, sempre com o que fazer em seguida.",
+ "lines": [
+  {
+   "id": "lights_out_01",
+   "category": "instrucao",
+   "event": "lights_out",
+   "expression": "talking",
+   "text": {
+    "en": "Lights out, kiddo! Easy into turn one.",
+    "ja": "スタートだ、坊主！一コーナーは落ち着いて。",
+    "pt": "Luzes apagadas, garoto! Calma na curva um."
+   }
+  },
+  {
+   "id": "drs_available_01",
+   "category": "instrucao",
+   "event": "drs_available",
+   "expression": "talking",
+   "text": {
+    "en": "DRS is on, kiddo. Use it on the straight.",
+    "ja": "DRS使えるぞ、坊主。ストレートで開けろ。",
+    "pt": "DRS liberado, garoto. Use na reta."
+   }
+  },
+  {
+   "id": "being_chased_01",
+   "category": "instrucao",
+   "event": "being_chased",
+   "expression": "worried",
+   "text": {
+    "en": "Car behind's close. Cover the inside, stay calm.",
+    "ja": "後ろが近いぞ。インを締めて、落ち着いていけ。",
+    "pt": "O carro de trás está colado. Feche por dentro, calma."
+   }
+  },
+  {
+   "id": "pit_call_01",
+   "category": "instrucao",
+   "event": "pit_call",
+   "expression": "talking",
+   "text": {
+    "en": "Box this lap, kiddo. Box, box.",
+    "ja": "このラップでボックスだ、坊主。ボックス、ボックス。",
+    "pt": "Box nesta volta, garoto. Box, box."
+   }
+  },
+  {
+   "id": "tyres_worn_01",
+   "category": "instrucao",
+   "event": "tyres_worn",
+   "expression": "worried",
+   "text": {
+    "en": "Tyres are getting tired. Gentle on the exits.",
+    "ja": "タイヤがお疲れだ。立ち上がりは優しくな。",
+    "pt": "Os pneus estão cansando. Suave nas saídas."
+   }
+  },
+  {
+   "id": "final_lap_01",
+   "category": "instrucao",
+   "event": "final_lap",
+   "expression": "happy",
+   "text": {
+    "en": "Last lap, kiddo. Bring her home clean.",
+    "ja": "ラストラップだ、坊主。きれいに持ち帰れ。",
+    "pt": "Última volta, garoto. Traga ela inteira pra casa."
+   }
+  },
+  {
+   "id": "safety_car_in_01",
+   "category": "instrucao",
+   "event": "safety_car_in",
+   "expression": "talking",
+   "text": {
+    "en": "Safety car in this lap. Warm the tyres, be ready.",
+    "ja": "このラップでセーフティカーが入る。タイヤを温めて準備しろ。",
+    "pt": "O safety car entra nesta volta. Aqueça os pneus e fique pronto."
+   }
+  },
+  {
+   "id": "yellow_flag_01",
+   "category": "instrucao",
+   "event": "yellow_flag",
+   "expression": "worried",
+   "text": {
+    "en": "Yellow flag ahead. Lift, no overtaking.",
+    "ja": "前方イエロー。アクセルを緩めろ、追い越し禁止。",
+    "pt": "Bandeira amarela à frente. Alivie, sem ultrapassar."
+   }
+  },
+  {
+   "id": "grid_01",
+   "category": "informacao",
+   "event": "grid",
+   "expression": "happy",
+   "text": {
+    "en": "Radio check, kiddo. Car's perfect. Go enjoy it.",
+    "ja": "無線チェックだ、坊主。マシンは完璧。楽しんでこい。",
+    "pt": "Teste de rádio, garoto. O carro está perfeito. Vai aproveitar."
+   }
+  },
+  {
+   "id": "track_monaco_01",
+   "category": "informacao",
+   "event": "track_monaco",
+   "expression": "talking",
+   "text": {
+    "en": "Monaco, kiddo. No room for mistakes. Patience.",
+    "ja": "モナコだ、坊主。ミスの余地はない。我慢だぞ。",
+    "pt": "Mônaco, garoto. Sem espaço para erro. Paciência."
+   }
+  },
+  {
+   "id": "grid_pole_01",
+   "category": "informacao",
+   "event": "grid_pole",
+   "expression": "happy",
+   "text": {
+    "en": "Pole position, kiddo. Clean start, then lead them.",
+    "ja": "ポールだ、坊主。きれいにスタートして、引っ張っていけ。",
+    "pt": "Pole position, garoto. Largue limpo e lidere."
+   }
+  },
+  {
+   "id": "tyre_hard_01",
+   "category": "informacao",
+   "event": "tyre_hard",
+   "expression": "neutral",
+   "text": {
+    "en": "Hard tyres on. Long stint, take it easy early.",
+    "ja": "ハードを履いた。長いスティントだ、序盤は抑えろ。",
+    "pt": "Pneus duros. Stint longo, vá com calma no começo."
+   }
+  },
+  {
+   "id": "part_lost_front_wing_01",
+   "category": "informacao",
+   "event": "part_lost_front_wing",
+   "expression": "worried",
+   "text": {
+    "en": "Front wing's damaged. Easy in the corners. Box when you can.",
+    "ja": "フロントウイングが壊れた。コーナーは慎重に、入れたらボックスだ。",
+    "pt": "Asa dianteira danificada. Cuidado nas curvas. Venha pro box quando der."
+   }
+  },
+  {
+   "id": "safety_car_out_01",
+   "category": "informacao",
+   "event": "safety_car_out",
+   "expression": "talking",
+   "text": {
+    "en": "Safety car's out. Bunch up, keep the tyres warm.",
+    "ja": "セーフティカーだ。隊列を詰めて、タイヤを温めておけ。",
+    "pt": "Safety car na pista. Encoste no pelotão e mantenha os pneus quentes."
+   }
+  },
+  {
+   "id": "pit_repair_01",
+   "category": "informacao",
+   "event": "pit_repair",
+   "expression": "neutral",
+   "text": {
+    "en": "All patched up. She's good to go.",
+    "ja": "修理完了。いつでも行けるぞ。",
+    "pt": "Tudo consertado. Pode ir."
+   }
+  },
+  {
+   "id": "finish_mid_01",
+   "category": "informacao",
+   "event": "finish_mid",
+   "expression": "neutral",
+   "text": {
+    "en": "Chequered flag. Honest work, kiddo. We'll find more speed.",
+    "ja": "チェッカーだ。いい仕事だったぞ、坊主。速さはこれから見つけよう。",
+    "pt": "Bandeirada. Trabalho honesto, garoto. A gente acha mais velocidade."
+   }
+  },
+  {
+   "id": "overtake_made_01",
+   "category": "parabenizacao",
+   "event": "overtake_made",
+   "expression": "happy",
+   "text": {
+    "en": "Clean move, kiddo! Position gained.",
+    "ja": "きれいな抜きだ、坊主！順位アップ。",
+    "pt": "Manobra limpa, garoto! Ganhou a posição."
+   }
+  },
+  {
+   "id": "fastest_lap_01",
+   "category": "parabenizacao",
+   "event": "fastest_lap",
+   "expression": "happy",
+   "text": {
+    "en": "Fastest lap of the race, kiddo! Lovely!",
+    "ja": "ファステストラップだ、坊主！見事だ！",
+    "pt": "Volta mais rápida da corrida, garoto! Lindo!"
+   },
+   "tone": "excited"
+  },
+  {
+   "id": "start_gain_01",
+   "category": "parabenizacao",
+   "event": "start_gain",
+   "expression": "happy",
+   "text": {
+    "en": "Great start, kiddo. Places gained. Settle in.",
+    "ja": "いいスタートだ、坊主。順位を上げたな。落ち着いていこう。",
+    "pt": "Ótima largada, garoto. Ganhou posições. Agora se acomode."
+   }
+  },
+  {
+   "id": "pit_stop_fast_01",
+   "category": "parabenizacao",
+   "event": "pit_stop_fast",
+   "expression": "happy",
+   "text": {
+    "en": "What a stop! The boys were quick. Push now.",
+    "ja": "最高のピットだ！みんな速かった。プッシュしろ。",
+    "pt": "Que parada! A equipe voou. Acelere agora."
+   }
+  },
+  {
+   "id": "took_lead_01",
+   "category": "parabenizacao",
+   "event": "took_lead",
+   "expression": "happy",
+   "text": {
+    "en": "You're leading, kiddo! P1! Keep it smooth.",
+    "ja": "トップだ、坊主！P1だ！スムーズにいけ。",
+    "pt": "Você está liderando, garoto! P1! Mantenha suave."
+   },
+   "tone": "excited"
+  },
+  {
+   "id": "finish_win_01",
+   "category": "parabenizacao",
+   "event": "finish_win",
+   "expression": "happy",
+   "text": {
+    "en": "You won, kiddo! You won! I'm proud of you!",
+    "ja": "優勝だ、坊主！勝ったぞ！誇りに思う！",
+    "pt": "Você venceu, garoto! Venceu! Tenho orgulho de você!"
+   },
+   "tone": "excited"
+  },
+  {
+   "id": "finish_podium_01",
+   "category": "parabenizacao",
+   "event": "finish_podium",
+   "expression": "happy",
+   "text": {
+    "en": "Podium, kiddo! Great drive. Go enjoy it.",
+    "ja": "表彰台だ、坊主！いい走りだった。楽しんでこい。",
+    "pt": "Pódio, garoto! Ótima corrida. Vai aproveitar."
+   }
+  },
+  {
+   "id": "quali_pole_01",
+   "category": "parabenizacao",
+   "event": "quali_pole",
+   "expression": "happy",
+   "text": {
+    "en": "Provisional pole! Smooth lap, kiddo.",
+    "ja": "暫定ポールだ！スムーズなラップだったぞ、坊主。",
+    "pt": "Pole provisória! Volta suave, garoto."
+   }
+  },
+  {
+   "id": "jump_start_01",
+   "category": "repreensao",
+   "event": "jump_start",
+   "expression": "angry",
+   "text": {
+    "en": "Jumped the start. That's a penalty. Patience, kiddo.",
+    "ja": "フライングだ。ペナルティだぞ。我慢だ、坊主。",
+    "pt": "Queimou a largada. Isso é punição. Paciência, garoto."
+   }
+  },
+  {
+   "id": "crash_heavy_01",
+   "category": "repreensao",
+   "event": "crash_heavy",
+   "expression": "worried",
+   "text": {
+    "en": "Big hit. You alright? Talk to me, kiddo.",
+    "ja": "大きな衝撃だ。大丈夫か？返事しろ、坊主。",
+    "pt": "Batida forte. Tudo bem? Fale comigo, garoto."
+   }
+  },
+  {
+   "id": "track_limits_last_warning_01",
+   "category": "repreensao",
+   "event": "track_limits_last_warning",
+   "expression": "angry",
+   "text": {
+    "en": "Last warning on track limits. One more is a penalty.",
+    "ja": "トラックリミット最後の警告だ。次はペナルティだぞ。",
+    "pt": "Última advertência de limites de pista. Mais uma é punição."
+   }
+  },
+  {
+   "id": "pit_speeding_01",
+   "category": "repreensao",
+   "event": "pit_speeding",
+   "expression": "angry",
+   "text": {
+    "en": "Pit lane speeding. Five seconds. Mind the limiter.",
+    "ja": "ピットレーン速度違反。5秒だ。リミッターを忘れるな。",
+    "pt": "Excesso de velocidade nos boxes. Cinco segundos. Atenção ao limitador."
+   }
+  },
+  {
+   "id": "spin_01",
+   "category": "repreensao",
+   "event": "spin",
+   "expression": "worried",
+   "text": {
+    "en": "Easy, easy. Gather it up and rejoin safely.",
+    "ja": "落ち着け、落ち着け。立て直して安全に戻れ。",
+    "pt": "Calma, calma. Endireite e volte com segurança."
+   }
+  },
+  {
+   "id": "overtaken_01",
+   "category": "repreensao",
+   "event": "overtaken",
+   "expression": "neutral",
+   "text": {
+    "en": "Lost one, kiddo. Stay close, you'll get it back.",
+    "ja": "ひとつ落としたな、坊主。離れるな、取り返せる。",
+    "pt": "Perdeu uma, garoto. Fique perto, você recupera."
+   }
+  },
+  {
+   "id": "collision_penalty_01",
+   "category": "repreensao",
+   "event": "collision_penalty",
+   "expression": "angry",
+   "text": {
+    "en": "Penalty for that contact, kiddo. Give them room.",
+    "ja": "今の接触でペナルティだ、坊主。スペースを残せ。",
+    "pt": "Punição por aquele toque, garoto. Deixe espaço."
+   }
+  },
+  {
+   "id": "yellow_flag_ignored_01",
+   "category": "repreensao",
+   "event": "yellow_flag_ignored",
+   "expression": "angry",
+   "text": {
+    "en": "You passed under yellow. Give the place back, kiddo.",
+    "ja": "イエロー中に抜いたな。順位を返すんだ、坊主。",
+    "pt": "Você ultrapassou sob amarela. Devolva a posição, garoto."
+   }
+  },
+  {
+   "id": "idle_01",
+   "category": "comico",
+   "event": "idle",
+   "expression": "neutral",
+   "text": {
+    "en": "All good here, kiddo. Nice and steady.",
+    "ja": "こっちは問題ない、坊主。その調子だ。",
+    "pt": "Tudo certo por aqui, garoto. Firme e constante."
+   }
+  },
+  {
+   "id": "track_monza_01",
+   "category": "comico",
+   "event": "track_monza",
+   "expression": "talking",
+   "text": {
+    "en": "Monza, kiddo. Low drag, late braking. Mind the chicanes.",
+    "ja": "モンツァだ、坊主。低ドラッグ、遅めのブレーキ。シケインに注意しろ。",
+    "pt": "Monza, garoto. Pouco arrasto, freada tardia. Cuidado nas chicanes."
+   }
+  },
+  {
+   "id": "track_suzuka_01",
+   "category": "comico",
+   "event": "track_suzuka",
+   "expression": "neutral",
+   "text": {
+    "en": "Suzuka, kiddo. Find your rhythm in the Esses.",
+    "ja": "鈴鹿だ、坊主。S字でリズムをつかめ。",
+    "pt": "Suzuka, garoto. Pegue o ritmo nos Esses."
+   }
+  },
+  {
+   "id": "contact_light_01",
+   "category": "comico",
+   "event": "contact_light",
+   "expression": "neutral",
+   "text": {
+    "en": "Little touch there. Car's fine. Carry on.",
+    "ja": "軽く当たったな。マシンは無事だ。続けろ。",
+    "pt": "Toquinho aí. O carro está bem. Siga."
+   }
+  },
+  {
+   "id": "tyre_soft_01",
+   "category": "comico",
+   "event": "tyre_soft",
+   "expression": "talking",
+   "text": {
+    "en": "Softs on. Fast, but they won't last. Push.",
+    "ja": "ソフトを履いた。速いが長くはもたない。プッシュだ。",
+    "pt": "Macios. Rápidos, mas não duram. Acelere."
+   }
+  },
+  {
+   "id": "pit_stop_slow_01",
+   "category": "comico",
+   "event": "pit_stop_slow",
+   "expression": "worried",
+   "text": {
+    "en": "Slow stop, sorry kiddo. We'll get it back.",
+    "ja": "ピットが遅れた、すまん坊主。取り返そう。",
+    "pt": "Parada lenta, desculpe, garoto. A gente recupera."
+   }
+  },
+  {
+   "id": "finish_last_01",
+   "category": "comico",
+   "event": "finish_last",
+   "expression": "neutral",
+   "text": {
+    "en": "Chequered flag. Tough day. We'll fix it together.",
+    "ja": "チェッカーだ。厳しい一日だったな。一緒に直そう。",
+    "pt": "Bandeirada. Dia difícil. A gente conserta junto."
+   }
+  },
+  {
+   "id": "lap_complete_01",
+   "category": "comico",
+   "event": "lap_complete",
+   "expression": "neutral",
+   "text": {
+    "en": "Good lap, kiddo. Keep this rhythm.",
+    "ja": "いいラップだ、坊主。このリズムでいけ。",
+    "pt": "Boa volta, garoto. Mantenha esse ritmo."
+   }
+  }
+ ]
+}

@@ -19,6 +19,7 @@ signal race_state(data: Dictionary)
 signal servers_changed
 
 const ACCOUNT_FILE := "user://account.cfg"
+const TOURNAMENT_SCREEN := preload("res://scripts/ui/tournament_screen.gd")
 
 var is_server := false
 var online := false
@@ -507,13 +508,46 @@ func msg(type: String, data: Dictionary) -> void:
 		"race_start":
 			if auto_race:
 				_enter_race(data)
+		"tournament":
+			# Fim de uma corrida do torneio: o placar entre as corridas (ou o resultado final)
+			if auto_race:
+				_show_tournament(data)
+		"tournament_ready":
+			var board := get_tree().root.get_node_or_null("TournamentScreen")
+			if board:
+				board.call("set_ready_count", int(data.get("ready", 0)), int(data.get("needed", 1)))
 	if data.has("req") and _pending.has(int(data["req"])):
 		_pending[int(data["req"])] = data
 	message.emit(type, data)
 
 
+## Placar do torneio por cima da tela atual (corrida ou menu). Na corrida, espera o pódio.
+func _show_tournament(data: Dictionary) -> void:
+	_close_overlays(false)
+	if bool(data.get("cancelled", false)):
+		return
+	var screen := TOURNAMENT_SCREEN.new()
+	screen.name = "TournamentScreen"
+	screen.data = data
+	screen.my_id = str(account.get("id", ""))
+	var scene := get_tree().current_scene
+	var racing := scene != null and scene.get_node_or_null("RaceManager") != null
+	screen.delay = float(data.get("wait", 0.0)) if racing else 0.0
+	get_tree().root.add_child(screen)
+
+
+## Fecha o que fica por cima da cena (placar do torneio; com `podium`, também o pódio): a próxima
+## corrida vai carregar, ou chegou um placar novo.
+func _close_overlays(podium: bool) -> void:
+	for n in get_tree().root.get_children():
+		if n.name == "TournamentScreen" or (podium and n is PodiumScreen):
+			n.name = "Closing"
+			n.queue_free()
+
+
 ## A sala largou: monta a corrida em rede (mesma pista, mesmos carros) e troca de cena.
 func _enter_race(data: Dictionary) -> void:
+	_close_overlays(true)
 	var st: Dictionary = data.get("settings", {})
 	RaceSettings.mode = RaceSettings.Mode.RACE
 	RaceSettings.laps = int(st.get("laps", 5))

@@ -235,7 +235,8 @@ func _launch_test() -> void:
 	car.throttle_input = 0.0
 	var pr := p.project(car.global_position)
 	print("Largada: %.0f km/h após 8 s, %.0f m percorridos, lateral %.1f m" % [car.speed_kmh, pr.x + 6.0, pr.y])
-	_check(car.speed_kmh > 250.0 and not off, "largada limpa na reta principal")
+	# (com o carro de 1.100 kg — eram 880 — chega a 250 km/h em 8 s; antes passava de 265)
+	_check(car.speed_kmh > 235.0 and not off, "largada limpa na reta principal")
 
 
 ## Passa por cima da zebra na diagonal a 90 km/h: o carro não pode decolar nem capotar.

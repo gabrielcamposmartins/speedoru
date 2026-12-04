@@ -16,6 +16,16 @@ func _initialize() -> void:
 	var difficulty := int(args[2]) if args.size() > 2 else 2
 	set_meta("pit", args.size() > 4 and args[4] == "pit")
 	set_meta("difficulty", difficulty)
+	# Em qualquer posição: "wear=1.1" = multiplicador do desgaste dos pneus do carro (em vez do da
+	# corrida); "compound=0" = composto de largada (0 macio, 1 médio, 2 duro); "temps" = temperatura
+	# e desgaste dos pneus a cada 10 s
+	for a in args:
+		if a.begins_with("wear="):
+			set_meta("wear", float(a.get_slice("=", 1)))
+		elif a.begins_with("compound="):
+			set_meta("compound", int(a.get_slice("=", 1)))
+		elif a == "temps":
+			set_meta("temps", true)
 	var profile := root.get_node_or_null("Profile") as PlayerProfile
 	if profile:
 		PlayerProfile.save_path = "user://test_probe_profile.cfg"
@@ -37,6 +47,17 @@ func _run() -> void:
 	var diff: int = get_meta("difficulty")
 	bot.setup(pe.car, manager.track, manager.line, manager._profile(diff), diff, pe, manager)
 	bot.pit_lap = 1 if args_pit else 99
+	# Quanto custa recalcular o perfil de velocidade (os bots trocam de perfil conforme os pneus)
+	var t0 := Time.get_ticks_usec()
+	manager.line.speed_profile(0.9, 0.9, 1.0)
+	var t1 := Time.get_ticks_usec()
+	manager.line.speed_profile(0.85, 0.85, 1.0)
+	print("perfil de velocidade: %.1f ms na primeira vez, %.1f ms depois (%d amostras)" % [(t1 - t0) / 1000.0,
+		(Time.get_ticks_usec() - t1) / 1000.0, manager.line.path.size()])
+	if has_meta("wear"):
+		pe.car.tyre_wear_scale = float(get_meta("wear"))
+	if has_meta("compound"):
+		pe.car.change_tyres(int(get_meta("compound")))
 	pe.bot = bot
 	# Com adversários: todos param na mesma volta (engarrafamento nos boxes)
 	for e in manager.entries:
@@ -83,9 +104,23 @@ func _run() -> void:
 			reported = manager.race_time
 			_contacts(pe)
 		prev_v = v
+		if has_meta("temps") and manager.race_time - float(get_meta("temps_t", -100.0)) >= 10.0:
+			set_meta("temps_t", manager.race_time)
+			print("  pneus t=%3.0f s: temperatura %s desgaste %s aderência %.3f" % [manager.race_time,
+				str(Array(pe.car.tire_temp).map(func(t: float) -> int: return roundi(t))),
+				str(Array(pe.car.tire_wear).map(func(w: float) -> int: return roundi(w * 100.0))), F1Car.TYRES.car_grip(pe.car)])
 		if pe.crossings != lap:
 			lap = pe.crossings
-			print("volta %d em %.1f s (melhor %s)" % [lap, manager.race_time, RaceManager.format_time(pe.best_lap)])
+			var temps: Variant = pe.car.get("tire_temp")
+			print("volta %d em %.1f s (melhor %s) | pneus %s: desgaste %s%s" % [lap, manager.race_time, RaceManager.format_time(pe.best_lap),
+				CarConfig.COMPOUND_NAMES[pe.car.config.tyre_compound], str(Array(pe.car.tire_wear).map(func(w: float) -> int: return roundi(w * 100.0))),
+				(" temperatura %s" % str(Array(temps).map(func(t: float) -> int: return roundi(t)))) if temps != null else ""])
+			var tyres: Node = pe.car.get("tyres")
+			if tyres:
+				print("    potência média do contato na volta %s, resfriamento médio %.4f/s | aderência dos pneus %.3f | ritmo de desgaste %.2f" % [
+					str(Array(tyres.call("mean_power")).map(func(x: float) -> float: return snappedf(x, 0.01))), tyres.call("mean_cooling"),
+					F1Car.TYRES.car_grip(pe.car), pe.car.tyre_wear_rate])
+				tyres.call("stats_reset")
 		var detail := pe.s >= detail_range.x and pe.s <= detail_range.y
 		if manager.race_time - last >= (0.1 if detail else 0.5 if bot.mode != BotDriver.Mode.RACE or (pe.s > 3100 or pe.s < 260) else 2.0) and RaceSettings.opponents == 0:
 			last = manager.race_time

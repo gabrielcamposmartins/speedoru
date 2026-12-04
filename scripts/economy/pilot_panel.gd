@@ -24,6 +24,11 @@ static var _thumbs := {}
 var menu: Node
 var _profile: PlayerProfile
 var _grid: GridContainer
+## Seletor de cor aberto: a tela só é refeita depois que ele fecha (refazer com ele aberto tira o
+## botão da árvore no meio do fechamento da janela dele e derruba o jogo).
+var _picker_open := false
+var _rebuild_pending := false
+var _builds := 0
 
 
 func setup(p_menu: Node) -> void:
@@ -41,10 +46,18 @@ func _exit_tree() -> void:
 
 
 func _rebuild() -> void:
+	if _picker_open:
+		_rebuild_pending = true
+		return
+	_rebuild_pending = false
+	_builds += 1
 	var had_focus := get_viewport() != null and get_viewport().gui_get_focus_owner() != null \
 		and is_ancestor_of(get_viewport().gui_get_focus_owner())
+	# (os controles antigos saem no fim do quadro, sem remove_child: este método pode ter sido
+	# chamado de dentro de um sinal de um deles)
 	for c in get_children():
-		remove_child(c)
+		if c is Control:
+			(c as Control).hide()
 		c.queue_free()
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
@@ -148,7 +161,11 @@ func _color_tiles(field: String) -> void:
 		if menu and menu.get("car") and menu.car.config:
 			_profile.apply_to_config(menu.car.config)
 			menu.refresh_pilot())
-	picker.popup_closed.connect(func() -> void: _profile.equip_color(field, picker.color))
+	picker.pressed.connect(func() -> void: _picker_open = true)
+	# Fechou: grava a cor e refaz a tela no quadro seguinte, com a janela do seletor já fechada
+	picker.popup_closed.connect(func() -> void:
+		var chosen := picker.color
+		_close_picker.call_deferred(field, chosen))
 	box.add_child(picker)
 	var l := Label.new()
 	l.text = "Qualquer cor · #%s" % picker.color.to_html(false)
@@ -165,6 +182,15 @@ func _color_tiles(field: String) -> void:
 		t.selected = c.to_html(false) == current
 		t.pressed.connect(_profile.equip_color.bind(field, c))
 		_grid.add_child(t)
+
+
+func _close_picker(field: String, chosen: Color) -> void:
+	_picker_open = false
+	var before := _builds
+	_profile.equip_color(field, chosen)
+	# (equip_color avisa a mudança e a tela é refeita; se ele não avisou, refaz aqui)
+	if _builds == before:
+		_rebuild()
 
 
 ## Miniatura de um desenho, já nas cores do jogador: o pedaço do atlas (frente do capacete ou

@@ -1,0 +1,1245 @@
+{
+ "speech_style": "Rádio de equipe de F1: frases curtas e operacionais, a informação primeiro. Voz seca e exigente; quando um elogio escapa, sai disfarçado (\"Nada mal.\", \"Tudo bem. Repita.\"). Bronca curta e dura, sem gritar nem fazer piada longa.",
+ "lines": [
+  {
+   "id": "grid_01",
+   "category": "informacao",
+   "event": "grid",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Radio check. Loud and clear. Car is good. Don't waste it.",
+    "ja": "無線チェック、感度良好。マシンは完璧。無駄にしないでよ。",
+    "pt": "Teste de rádio, alto e claro. O carro está bom. Não desperdice."
+   }
+  },
+  {
+   "id": "grid_02",
+   "category": "comico",
+   "event": "grid",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Formation lap. Warm the tyres and brakes, hit your grid box.",
+    "ja": "フォーメーションラップ。タイヤとブレーキを温めて、グリッドにぴったり止めて。",
+    "pt": "Volta de apresentação. Aqueça pneus e freios e pare certinho no seu lugar."
+   }
+  },
+  {
+   "id": "grid_03",
+   "category": "informacao",
+   "event": "grid",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Setup is exactly how you asked. So, no excuses today.",
+    "ja": "セッティングは要望通り。だから今日は言い訳なしね。",
+    "pt": "O acerto está do jeito que você pediu. Então, sem desculpas hoje."
+   }
+  },
+  {
+   "id": "grid_04",
+   "category": "comico",
+   "event": "grid",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Clutch procedure as practiced. Eyes on the lights.",
+    "ja": "クラッチは練習通り。シグナルから目を離さないで。",
+    "pt": "Embreagem como no treino. Olho nas luzes."
+   }
+  },
+  {
+   "id": "grid_pole_01",
+   "category": "informacao",
+   "event": "grid_pole",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Pole position. Clean air ahead. Now convert it.",
+    "ja": "ポールポジション。前はクリーンエア。あとは決めるだけ。",
+    "pt": "Pole position. Ar limpo à frente. Agora é converter."
+   }
+  },
+  {
+   "id": "track_monaco_01",
+   "category": "comico",
+   "event": "track_monaco",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Monaco. Zero margin here. Track position is everything.",
+    "ja": "モナコ。ミスの余地はゼロ。ここは位置取りがすべて。",
+    "pt": "Mônaco. Zero margem aqui. Posição na pista é tudo."
+   }
+  },
+  {
+   "id": "track_monza_01",
+   "category": "comico",
+   "event": "track_monza",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Monza. Low downforce. Brake points are critical, don't overshoot.",
+    "ja": "モンツァ。ローダウンフォース。ブレーキングポイントが鍵、オーバーしないで。",
+    "pt": "Monza. Pouca pressão aerodinâmica. O ponto de freada é crítico, não passe dele."
+   }
+  },
+  {
+   "id": "track_suzuka_01",
+   "category": "informacao",
+   "event": "track_suzuka",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Suzuka. Rhythm through the Esses is key. Be smooth.",
+    "ja": "鈴鹿。S字のリズムが鍵。スムーズにね。",
+    "pt": "Suzuka. O ritmo nos Esses é tudo. Seja suave."
+   }
+  },
+  {
+   "id": "lights_01",
+   "category": "instrucao",
+   "event": "lights_out",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Lights out. Go!.",
+    "ja": "シグナル消灯。行って、行って！",
+    "pt": "Luzes apagadas. Vai, vai, vai!"
+   },
+   "tone": "excited"
+  },
+  {
+   "id": "lights_02",
+   "category": "comico",
+   "event": "lights_out",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Go! Clean getaway, protect the inside.",
+    "ja": "スタート！落ち着いて、インを守って。",
+    "pt": "Largou! Saída limpa, proteja por dentro."
+   }
+  },
+  {
+   "id": "jump_01",
+   "category": "repreensao",
+   "event": "jump_start",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Jump start. That's a penalty. Focus on the race.",
+    "ja": "フライング。ペナルティよ。レースに集中して。",
+    "pt": "Largada queimada. Isso é punição. Foco na corrida."
+   }
+  },
+  {
+   "id": "jump_02",
+   "category": "repreensao",
+   "event": "jump_start",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "You moved before the lights. Penalty confirmed. Reset.",
+    "ja": "シグナル前に動いた。ペナルティ確定。切り替えて。",
+    "pt": "Você se mexeu antes das luzes. Punição confirmada. Esquece e segue."
+   }
+  },
+  {
+   "id": "start_gain_01",
+   "category": "comico",
+   "event": "start_gain",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "Good start, positions gained. Settle in now.",
+    "ja": "いいスタート、順位アップ。ここから落ち着いて。",
+    "pt": "Boa largada, ganhou posições. Agora se acomode."
+   }
+  },
+  {
+   "id": "start_gain_02",
+   "category": "parabenizacao",
+   "event": "start_gain",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Places gained. Not bad. Now build a gap.",
+    "ja": "順位を上げた。悪くない。次はギャップを作って。",
+    "pt": "Ganhou posições. Nada mal. Agora abra vantagem."
+   }
+  },
+  {
+   "id": "start_loss_01",
+   "category": "informacao",
+   "event": "start_loss",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Lost a couple of places. Long race. Stay calm.",
+    "ja": "何台かに抜かれた。レースは長い。落ち着いて。",
+    "pt": "Perdeu algumas posições. A corrida é longa. Calma."
+   }
+  },
+  {
+   "id": "start_loss_02",
+   "category": "comico",
+   "event": "start_loss",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Bad start. We fix it with pace, not risks.",
+    "ja": "スタートは失敗。リスクじゃなくペースで取り返すの。",
+    "pt": "Largada ruim. A gente recupera no ritmo, não no risco."
+   }
+  },
+  {
+   "id": "ovt_01",
+   "category": "parabenizacao",
+   "event": "overtake_made",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "Good move. Position gained.",
+    "ja": "いい動き。ひとつ上がった。",
+    "pt": "Boa manobra. Ganhou a posição."
+   }
+  },
+  {
+   "id": "ovt_02",
+   "category": "comico",
+   "event": "overtake_made",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "Nice. You're clear. Build the gap.",
+    "ja": "ナイス。抜けた。ギャップを広げて。",
+    "pt": "Boa. Passou. Agora abra distância."
+   }
+  },
+  {
+   "id": "ovt_03",
+   "category": "parabenizacao",
+   "event": "overtake_made",
+   "mood": "tsundere",
+   "expression": "flustered",
+   "text": {
+    "en": "That was... actually well judged. Keep going.",
+    "ja": "今のは…正直、上手かった。そのまま。",
+    "pt": "Essa foi... bem calculada, admito. Segue."
+   }
+  },
+  {
+   "id": "ovt_04",
+   "category": "comico",
+   "event": "overtake_made",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Done. No celebrating. Next car.",
+    "ja": "よし。喜ぶのは後。次の車。",
+    "pt": "Feito. Nada de comemorar. Próximo carro."
+   }
+  },
+  {
+   "id": "ovt_05",
+   "category": "parabenizacao",
+   "event": "overtake_made",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Position gained. Watch for the counter-attack.",
+    "ja": "順位アップ。反撃に注意して。",
+    "pt": "Ganhou a posição. Cuidado com o contra-ataque."
+   }
+  },
+  {
+   "id": "ovtn_01",
+   "category": "repreensao",
+   "event": "overtaken",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Lost the position. Stay close, use the tow.",
+    "ja": "抜かれた。離れないで、スリップを使って。",
+    "pt": "Perdeu a posição. Fica perto, usa o vácuo."
+   }
+  },
+  {
+   "id": "ovtn_02",
+   "category": "repreensao",
+   "event": "overtaken",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "You left the door open. Tighter next time.",
+    "ja": "ドアを開けすぎ。次はもっとタイトに。",
+    "pt": "Você deixou a porta aberta. Feche mais da próxima vez."
+   }
+  },
+  {
+   "id": "ovtn_03",
+   "category": "repreensao",
+   "event": "overtaken",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Hmph. Get it back. Now.",
+    "ja": "…ふん。取り返して。今すぐ。",
+    "pt": "Hunf. Recupere. Agora."
+   }
+  },
+  {
+   "id": "ovtn_04",
+   "category": "comico",
+   "event": "overtaken",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Don't let the gap grow. Stay in DRS range.",
+    "ja": "差を広げさせないで。DRS圏内をキープ。",
+    "pt": "Não deixe a diferença crescer. Fique na zona de DRS."
+   }
+  },
+  {
+   "id": "drs_01",
+   "category": "instrucao",
+   "event": "drs_available",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "DRS enabled. Use it on the straight.",
+    "ja": "DRS使用可能。ストレートで使って。",
+    "pt": "DRS liberado. Use na reta."
+   }
+  },
+  {
+   "id": "drs_02",
+   "category": "comico",
+   "event": "drs_available",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "DRS is live. Get close and open it.",
+    "ja": "DRS解禁。近づいて開けて。",
+    "pt": "DRS ativo. Chegue perto e abra."
+   }
+  },
+  {
+   "id": "slip_01",
+   "category": "instrucao",
+   "event": "slipstream",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "In the tow. Stay tucked in, pull out late.",
+    "ja": "スリップに入った。後ろに付いて、遅めに出て。",
+    "pt": "No vácuo. Fique colado e saia no último instante."
+   }
+  },
+  {
+   "id": "slip_02",
+   "category": "instrucao",
+   "event": "slipstream",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Use the slipstream. Not too close in the corners.",
+    "ja": "スリップを使って。コーナーでは近づきすぎないで。",
+    "pt": "Use o vácuo. Sem colar demais nas curvas."
+   }
+  },
+  {
+   "id": "pb_01",
+   "category": "parabenizacao",
+   "event": "personal_best",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "Personal best. Good. Keep that rhythm.",
+    "ja": "自己ベスト。いいわ。そのリズムで。",
+    "pt": "Melhor volta pessoal. Bom. Mantenha esse ritmo."
+   }
+  },
+  {
+   "id": "pb_02",
+   "category": "parabenizacao",
+   "event": "personal_best",
+   "mood": "tsundere",
+   "expression": "flustered",
+   "text": {
+    "en": "Personal best. Fine. Do it again.",
+    "ja": "自己ベスト更新。…まあいいわ。もう一回。",
+    "pt": "Melhor volta pessoal. Tudo bem. Repita."
+   }
+  },
+  {
+   "id": "fl_01",
+   "category": "comico",
+   "event": "fastest_lap",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "Fastest lap of the race! Great job.",
+    "ja": "ファステストラップ！よくやった。",
+    "pt": "Volta mais rápida da corrida! Ótimo trabalho."
+   },
+   "tone": "excited"
+  },
+  {
+   "id": "fl_02",
+   "category": "parabenizacao",
+   "event": "fastest_lap",
+   "mood": "tsundere",
+   "expression": "flustered",
+   "text": {
+    "en": "Fastest lap. The car's good. ...You're not bad either.",
+    "ja": "ファステストラップ。マシンがいいの。…あんたも悪くないけど。",
+    "pt": "Volta mais rápida. O carro é bom. ...Você também não é ruim."
+   }
+  },
+  {
+   "id": "lap_01",
+   "category": "informacao",
+   "event": "lap_complete",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Pace is good. Keep this rhythm.",
+    "ja": "ペースはいい。このリズムで。",
+    "pt": "Ritmo bom. Mantenha assim."
+   }
+  },
+  {
+   "id": "lap_02",
+   "category": "comico",
+   "event": "lap_complete",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Tyres look fine. Consistent laps, please.",
+    "ja": "タイヤは問題なし。安定したラップで。",
+    "pt": "Pneus em ordem. Voltas consistentes, por favor."
+   }
+  },
+  {
+   "id": "lap_03",
+   "category": "informacao",
+   "event": "lap_complete",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Lap times are stable. Stay off the kerbs.",
+    "ja": "タイムは安定。縁石には乗らないで。",
+    "pt": "Tempos estáveis. Fique longe das zebras."
+   }
+  },
+  {
+   "id": "gap_close_01",
+   "category": "informacao",
+   "event": "gap_closing",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "You're right behind. Look for the opportunity.",
+    "ja": "すぐ後ろよ。チャンスを狙って。",
+    "pt": "Você está colado. Procure a oportunidade."
+   }
+  },
+  {
+   "id": "gap_close_02",
+   "category": "comico",
+   "event": "gap_closing",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Under a second to the car ahead. Pressure them.",
+    "ja": "前の車まで1秒以内。プレッシャーをかけて。",
+    "pt": "Menos de um segundo para o carro da frente. Pressione."
+   }
+  },
+  {
+   "id": "chased_01",
+   "category": "instrucao",
+   "event": "being_chased",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Car behind is close. Defend, but no silly moves.",
+    "ja": "後ろが近い。守って、でも無茶はしないで。",
+    "pt": "O carro de trás está perto. Defenda, mas sem loucura."
+   }
+  },
+  {
+   "id": "chased_02",
+   "category": "instrucao",
+   "event": "being_chased",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Pressure from behind. Hit your marks, no mistakes.",
+    "ja": "後ろからプレッシャー。ミスなく走って。",
+    "pt": "Pressão atrás. Acerte as freadas, sem erros."
+   }
+  },
+  {
+   "id": "lead_01",
+   "category": "parabenizacao",
+   "event": "took_lead",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "You're leading the race! P1. Manage the gap now.",
+    "ja": "トップよ！P1。ここからギャップを管理して。",
+    "pt": "Você lidera a corrida! P1. Agora administre a vantagem."
+   },
+   "tone": "excited"
+  },
+  {
+   "id": "lead_02",
+   "category": "parabenizacao",
+   "event": "took_lead",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "P1. Don't get comfortable. Clean laps.",
+    "ja": "P1。油断しないで。クリーンに。",
+    "pt": "P1. Nada de relaxar. Voltas limpas."
+   }
+  },
+  {
+   "id": "final_01",
+   "category": "instrucao",
+   "event": "final_lap",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Final lap. Bring it home.",
+    "ja": "ファイナルラップ。マシンを持ち帰って。",
+    "pt": "Última volta. Traga o carro pra casa."
+   }
+  },
+  {
+   "id": "final_02",
+   "category": "comico",
+   "event": "final_lap",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Last lap. Everything you've got, no mistakes.",
+    "ja": "最終ラップ。全力で、ミスなしで。",
+    "pt": "Última volta. Tudo o que você tem, sem erros."
+   }
+  },
+  {
+   "id": "pit_call_01",
+   "category": "instrucao",
+   "event": "pit_call",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Box, box. Box this lap.",
+    "ja": "ボックス、ボックス。このラップでピットイン。",
+    "pt": "Box, box. Box nesta volta."
+   }
+  },
+  {
+   "id": "pit_call_02",
+   "category": "comico",
+   "event": "pit_call",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Tyres are done. Box this lap, box.",
+    "ja": "タイヤは限界。このラップでボックス。",
+    "pt": "Os pneus acabaram. Box nesta volta, box."
+   }
+  },
+  {
+   "id": "pit_reminder_01",
+   "category": "instrucao",
+   "event": "pit_mandatory_reminder",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Reminder: mandatory stop still to do.",
+    "ja": "リマインド：義務ピットがまだよ。",
+    "pt": "Lembrete: a parada obrigatória ainda falta."
+   }
+  },
+  {
+   "id": "pit_reminder_02",
+   "category": "repreensao",
+   "event": "pit_mandatory_reminder",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "You still need to pit. Miss it and we're disqualified.",
+    "ja": "まだピットしてない。忘れたら失格よ。",
+    "pt": "Você ainda precisa parar. Se esquecer, somos desclassificados."
+   }
+  },
+  {
+   "id": "pit_speed_01",
+   "category": "repreensao",
+   "event": "pit_speeding",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Pit lane speeding. Five-second penalty.",
+    "ja": "ピットレーン速度違反。5秒ペナルティ。",
+    "pt": "Excesso de velocidade nos boxes. Cinco segundos de punição."
+   }
+  },
+  {
+   "id": "pit_speed_02",
+   "category": "comico",
+   "event": "pit_speeding",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Limiter! Five seconds. Use the button next time.",
+    "ja": "リミッター！5秒加算。次はボタンを押して。",
+    "pt": "Limitador! Cinco segundos. Da próxima vez, aperte o botão."
+   }
+  },
+  {
+   "id": "pit_fast_01",
+   "category": "comico",
+   "event": "pit_stop_fast",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "Great stop by the crew. Push now.",
+    "ja": "クルーの最高のピット。プッシュして。",
+    "pt": "Parada excelente da equipe. Acelere agora."
+   }
+  },
+  {
+   "id": "pit_fast_02",
+   "category": "parabenizacao",
+   "event": "pit_stop_fast",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Quick stop. Thank the crew later. Go.",
+    "ja": "速いピット。お礼は後で。行って。",
+    "pt": "Parada rápida. Agradeça a equipe depois. Vai."
+   }
+  },
+  {
+   "id": "pit_slow_01",
+   "category": "informacao",
+   "event": "pit_stop_slow",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Slow stop, sorry. We'll make it back on track.",
+    "ja": "ピットが遅れた、ごめん。コースで取り返そう。",
+    "pt": "Parada lenta, desculpe. A gente recupera na pista."
+   }
+  },
+  {
+   "id": "pit_slow_02",
+   "category": "informacao",
+   "event": "pit_stop_slow",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Lost time in the stop. Our fault. Push now.",
+    "ja": "ピットでロス。こっちのミス。プッシュして。",
+    "pt": "Perdemos tempo na parada. Culpa nossa. Acelere."
+   }
+  },
+  {
+   "id": "pit_repair_01",
+   "category": "informacao",
+   "event": "pit_repair",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Repairs done. Car is good. Go.",
+    "ja": "修理完了。マシンは大丈夫。行って。",
+    "pt": "Reparo feito. Carro em ordem. Vai."
+   }
+  },
+  {
+   "id": "tyre_soft_01",
+   "category": "comico",
+   "event": "tyre_soft",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Softs fitted. Push, but watch the rears.",
+    "ja": "ソフト装着。プッシュして、でもリアに注意。",
+    "pt": "Macios colocados. Acelere, mas cuide da traseira."
+   }
+  },
+  {
+   "id": "tyre_medium_01",
+   "category": "informacao",
+   "event": "tyre_medium",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Mediums on. Bring them in gently, then push.",
+    "ja": "ミディアム装着。最初は優しく、それからプッシュ。",
+    "pt": "Médios colocados. Aqueça com calma, depois acelere."
+   }
+  },
+  {
+   "id": "tyre_hard_01",
+   "category": "informacao",
+   "event": "tyre_hard",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Hards on. Long stint. Manage the pace.",
+    "ja": "ハード装着。長いスティント。ペースを管理して。",
+    "pt": "Duros colocados. Stint longo. Administre o ritmo."
+   }
+  },
+  {
+   "id": "tyre_worn_01",
+   "category": "instrucao",
+   "event": "tyres_worn",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Tyres are going off. Look after the rears.",
+    "ja": "タイヤがタレてきた。リアをいたわって。",
+    "pt": "Os pneus estão caindo. Cuide da traseira."
+   }
+  },
+  {
+   "id": "tyre_worn_02",
+   "category": "comico",
+   "event": "tyres_worn",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Deg is high. Smooth on the exits.",
+    "ja": "デグラデーションが大きい。立ち上がりはスムーズに。",
+    "pt": "Desgaste alto. Suave nas saídas de curva."
+   }
+  },
+  {
+   "id": "tl_warn_01",
+   "category": "repreensao",
+   "event": "track_limits_warning",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Track limits. That's a warning.",
+    "ja": "トラックリミット。警告よ。",
+    "pt": "Limites de pista. Isso é uma advertência."
+   }
+  },
+  {
+   "id": "tl_warn_02",
+   "category": "comico",
+   "event": "track_limits_warning",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Another lap time deleted. Stay inside the white lines.",
+    "ja": "またタイム抹消。白線の内側を走って。",
+    "pt": "Outra volta anulada. Fique dentro da linha branca."
+   }
+  },
+  {
+   "id": "tl_warn_03",
+   "category": "repreensao",
+   "event": "track_limits_last_warning",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Track limits, last warning. One more is a penalty.",
+    "ja": "トラックリミット、最後の警告。次はペナルティ。",
+    "pt": "Limites de pista, última advertência. Mais uma é punição."
+   }
+  },
+  {
+   "id": "tl_pen_01",
+   "category": "repreensao",
+   "event": "track_limits_penalty",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Five-second penalty for track limits. I warned you.",
+    "ja": "トラックリミットで5秒ペナルティ。言ったでしょ。",
+    "pt": "Cinco segundos de punição por limites de pista. Eu avisei."
+   }
+  },
+  {
+   "id": "cut_01",
+   "category": "repreensao",
+   "event": "cut_penalty",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Penalty for leaving the track and gaining an advantage.",
+    "ja": "コース外でアドバンテージを得たとしてペナルティ。",
+    "pt": "Punição por sair da pista e ganhar vantagem."
+   }
+  },
+  {
+   "id": "cut_02",
+   "category": "comico",
+   "event": "cut_penalty",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Five seconds for cutting the track. Don't repeat it.",
+    "ja": "ショートカットで5秒加算。二度としないで。",
+    "pt": "Cinco segundos por cortar a pista. Não repita."
+   }
+  },
+  {
+   "id": "coll_pen_01",
+   "category": "repreensao",
+   "event": "collision_penalty",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Penalty for causing a collision. Give more room.",
+    "ja": "接触を起こしたとしてペナルティ。もっとスペースを残して。",
+    "pt": "Punição por causar colisão. Deixe mais espaço."
+   }
+  },
+  {
+   "id": "coll_pen_02",
+   "category": "repreensao",
+   "event": "collision_penalty",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "The stewards gave us a penalty for that contact.",
+    "ja": "今の接触でペナルティが出た。",
+    "pt": "Os comissários puniram aquele toque."
+   }
+  },
+  {
+   "id": "contact_01",
+   "category": "informacao",
+   "event": "contact_light",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Light contact. Car looks okay. Keep going.",
+    "ja": "軽い接触。マシンは大丈夫そう。続けて。",
+    "pt": "Toque leve. O carro parece bem. Siga."
+   }
+  },
+  {
+   "id": "contact_02",
+   "category": "informacao",
+   "event": "contact_light",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Contact. Checking the data... no damage. Carry on.",
+    "ja": "接触。データ確認…ダメージなし。続行。",
+    "pt": "Toque. Conferindo os dados... sem dano. Siga."
+   }
+  },
+  {
+   "id": "crash_01",
+   "category": "repreensao",
+   "event": "crash_heavy",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Big impact. Are you okay? Talk to me.",
+    "ja": "大きな衝撃。大丈夫？応答して。",
+    "pt": "Batida forte. Você está bem? Fale comigo."
+   }
+  },
+  {
+   "id": "crash_02",
+   "category": "repreensao",
+   "event": "crash_heavy",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Heavy hit. Check the car and report.",
+    "ja": "強い衝撃。マシンを確認して報告して。",
+    "pt": "Pancada forte. Confira o carro e me diga."
+   }
+  },
+  {
+   "id": "crash_03",
+   "category": "repreensao",
+   "event": "crash_heavy",
+   "mood": "tsundere",
+   "expression": "flustered",
+   "text": {
+    "en": "You okay? ...Good. Then what was that?",
+    "ja": "大丈夫？…よかった。で、今のは何？",
+    "pt": "Tudo bem? ...Ótimo. Então, o que foi aquilo?"
+   }
+  },
+  {
+   "id": "crash_04",
+   "category": "repreensao",
+   "event": "crash_heavy",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "That's a big hit. Bring it back carefully.",
+    "ja": "大きなクラッシュ。慎重に戻ってきて。",
+    "pt": "Batida grande. Traga o carro com cuidado."
+   }
+  },
+  {
+   "id": "part_01",
+   "category": "informacao",
+   "event": "part_lost",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "We've lost a part. The car will feel different. Adapt.",
+    "ja": "パーツを失った。挙動が変わるわ。合わせて。",
+    "pt": "Perdemos uma peça. O carro vai se comportar diferente. Adapte-se."
+   }
+  },
+  {
+   "id": "part_02",
+   "category": "repreensao",
+   "event": "part_lost",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Debris off your car. Careful, the balance has changed.",
+    "ja": "マシンからパーツが落ちた。バランスが変わってる、注意して。",
+    "pt": "Peça do seu carro na pista. Cuidado, o equilíbrio mudou."
+   }
+  },
+  {
+   "id": "part_03",
+   "category": "comico",
+   "event": "part_lost_front_wing",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Front wing damage. Box this lap for a new nose.",
+    "ja": "フロントウイング損傷。このラップでボックス、ノーズ交換。",
+    "pt": "Asa dianteira danificada. Box nesta volta para trocar o bico."
+   }
+  },
+  {
+   "id": "dmg_01",
+   "category": "informacao",
+   "event": "damage_report",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Damage on the car. Your call: box, or nurse it home.",
+    "ja": "ダメージあり。ボックスか、いたわって走るか、判断して。",
+    "pt": "O carro tem dano. Você decide: box ou poupar até o fim."
+   }
+  },
+  {
+   "id": "spin_01",
+   "category": "comico",
+   "event": "spin",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Spin. Wait for a gap, then rejoin safely.",
+    "ja": "スピン。隙間を待って、安全に復帰して。",
+    "pt": "Rodou. Espere um espaço e volte com segurança."
+   }
+  },
+  {
+   "id": "spin_02",
+   "category": "repreensao",
+   "event": "spin",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "You spun. Check for flat spots, rejoin carefully.",
+    "ja": "スピンした。フラットスポットを確認して、慎重に復帰。",
+    "pt": "Você rodou. Veja se travou o pneu e volte com cuidado."
+   }
+  },
+  {
+   "id": "yellow_01",
+   "category": "instrucao",
+   "event": "yellow_flag",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "Yellow, yellow. Slow down, no overtaking.",
+    "ja": "イエロー、イエロー。減速、追い越し禁止。",
+    "pt": "Amarela, amarela. Reduza, sem ultrapassar."
+   }
+  },
+  {
+   "id": "yellow_02",
+   "category": "repreensao",
+   "event": "yellow_flag_ignored",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "You passed under yellow. Give the position back. Now.",
+    "ja": "イエロー中に抜いた。順位を返して。今すぐ。",
+    "pt": "Você ultrapassou sob amarela. Devolva a posição. Agora."
+   }
+  },
+  {
+   "id": "sc_out_01",
+   "category": "informacao",
+   "event": "safety_car_out",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Safety car deployed. No overtaking, keep the tyres warm.",
+    "ja": "セーフティカー出動。追い越し禁止、タイヤを温めて。",
+    "pt": "Safety car na pista. Sem ultrapassar, mantenha os pneus quentes."
+   }
+  },
+  {
+   "id": "sc_out_02",
+   "category": "comico",
+   "event": "safety_car_out",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Safety car. Stay positive on the delta.",
+    "ja": "セーフティカー。デルタはプラスをキープ。",
+    "pt": "Safety car. Mantenha o delta positivo."
+   }
+  },
+  {
+   "id": "sc_in_01",
+   "category": "instrucao",
+   "event": "safety_car_in",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Safety car in this lap. Get ready for the restart.",
+    "ja": "このラップでセーフティカーが戻る。リスタートに備えて。",
+    "pt": "O safety car entra nesta volta. Prepare a relargada."
+   }
+  },
+  {
+   "id": "sc_in_02",
+   "category": "instrucao",
+   "event": "safety_car_in",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Restart coming. Tyres and brakes warm. Be sharp.",
+    "ja": "リスタートが来る。タイヤとブレーキを温めて。集中して。",
+    "pt": "Relargada chegando. Pneus e freios quentes. Atenção."
+   }
+  },
+  {
+   "id": "ret_01",
+   "category": "informacao",
+   "event": "retired",
+   "mood": "neutral",
+   "expression": "worried",
+   "text": {
+    "en": "We're retiring the car. Bring it back if you can.",
+    "ja": "リタイアよ。戻れるならマシンを持ち帰って。",
+    "pt": "Vamos abandonar. Traga o carro se puder."
+   }
+  },
+  {
+   "id": "ret_02",
+   "category": "informacao",
+   "event": "retired",
+   "mood": "tsundere",
+   "expression": "flustered",
+   "text": {
+    "en": "That's our race. ...You were driving well until then.",
+    "ja": "レースはここまで。…それまではいい走りだった。",
+    "pt": "Acabou nossa corrida. ...Você estava pilotando bem até ali."
+   }
+  },
+  {
+   "id": "dsq_01",
+   "category": "repreensao",
+   "event": "disqualified",
+   "mood": "angry",
+   "expression": "angry",
+   "text": {
+    "en": "Disqualified. The mandatory stop was missed.",
+    "ja": "失格。義務ピットをしなかった。",
+    "pt": "Desclassificado. A parada obrigatória não foi feita."
+   }
+  },
+  {
+   "id": "win_01",
+   "category": "comico",
+   "event": "finish_win",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "Chequered flag! You win! P1! Great job!",
+    "ja": "チェッカー、優勝！P1！よくやった！",
+    "pt": "Bandeirada! Você venceu! P1! Ótimo trabalho!"
+   },
+   "tone": "excited"
+  },
+  {
+   "id": "win_02",
+   "category": "parabenizacao",
+   "event": "finish_win",
+   "mood": "tsundere",
+   "expression": "flustered",
+   "text": {
+    "en": "P1. You won. ...Fine, I'm proud. Don't repeat that.",
+    "ja": "P1、優勝。…いいわ、誇りに思う。誰にも言わないでよ。",
+    "pt": "P1. Você venceu. ...Tá bom, estou orgulhosa. Não espalhe."
+   }
+  },
+  {
+   "id": "podium_01",
+   "category": "parabenizacao",
+   "event": "finish_podium",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "Podium! Great drive. Well done.",
+    "ja": "表彰台！いい走りだった。お疲れさま。",
+    "pt": "Pódio! Ótima corrida. Muito bem."
+   }
+  },
+  {
+   "id": "podium_02",
+   "category": "parabenizacao",
+   "event": "finish_podium",
+   "mood": "tsundere",
+   "expression": "flustered",
+   "text": {
+    "en": "Podium. Not P1, but I'll take it.",
+    "ja": "表彰台。P1じゃないけど、まあ合格。",
+    "pt": "Pódio. Não foi P1, mas eu aceito."
+   }
+  },
+  {
+   "id": "mid_01",
+   "category": "informacao",
+   "event": "finish_mid",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Chequered flag. Solid result. We build from here.",
+    "ja": "チェッカー。堅実な結果。ここから積み上げよう。",
+    "pt": "Bandeirada. Resultado sólido. A gente evolui daqui."
+   }
+  },
+  {
+   "id": "mid_02",
+   "category": "comico",
+   "event": "finish_mid",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "That's the flag. Decent. Debrief in ten minutes.",
+    "ja": "チェッカーよ。まずまず。10分後にデブリーフ。",
+    "pt": "Bandeirada. Razoável. Reunião em dez minutos."
+   }
+  },
+  {
+   "id": "last_01",
+   "category": "repreensao",
+   "event": "finish_last",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Chequered flag. Last place. We have work to do.",
+    "ja": "チェッカー。最下位。やることは山積みね。",
+    "pt": "Bandeirada. Último lugar. Temos trabalho a fazer."
+   }
+  },
+  {
+   "id": "last_02",
+   "category": "repreensao",
+   "event": "finish_last",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Last, but you finished. We'll go through the data.",
+    "ja": "最下位。でも完走はした。データを見直すわ。",
+    "pt": "Último, mas terminou. Vamos revisar os dados."
+   }
+  },
+  {
+   "id": "quali_start_01",
+   "category": "instrucao",
+   "event": "quali_start",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Qualifying. Out lap, warm the tyres, then one clean lap.",
+    "ja": "予選。アウトラップでタイヤを温めて、それからクリーンな1周を。",
+    "pt": "Classificação. Volta de saída, aqueça os pneus, depois uma volta limpa."
+   }
+  },
+  {
+   "id": "quali_pole_01",
+   "category": "comico",
+   "event": "quali_pole",
+   "mood": "neutral",
+   "expression": "happy",
+   "text": {
+    "en": "Provisional pole. Good lap. Now we wait.",
+    "ja": "暫定ポール。いいラップ。あとは待つだけ。",
+    "pt": "Pole provisória. Boa volta. Agora é esperar."
+   }
+  },
+  {
+   "id": "quali_bad_01",
+   "category": "informacao",
+   "event": "quali_bad",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Not the lap we wanted. We'll work on race pace.",
+    "ja": "狙ったラップじゃない。決勝のペースで勝負しよう。",
+    "pt": "Não foi a volta que queríamos. Vamos trabalhar o ritmo de corrida."
+   }
+  },
+  {
+   "id": "practice_01",
+   "category": "instrucao",
+   "event": "practice_start",
+   "mood": "neutral",
+   "expression": "talking",
+   "text": {
+    "en": "Free practice. Learn the track, build up gradually.",
+    "ja": "フリー走行。コースを覚えて、少しずつペースを上げて。",
+    "pt": "Treino livre. Aprenda a pista e suba o ritmo aos poucos."
+   }
+  },
+  {
+   "id": "idle_01",
+   "category": "comico",
+   "event": "idle",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "All good on our side. Keep it tidy.",
+    "ja": "こっちは問題なし。きれいに走って。",
+    "pt": "Tudo certo do nosso lado. Mantenha limpo."
+   }
+  },
+  {
+   "id": "idle_02",
+   "category": "instrucao",
+   "event": "idle",
+   "mood": "neutral",
+   "expression": "neutral",
+   "text": {
+    "en": "Car looks healthy. Keep this pace.",
+    "ja": "マシンは健康。このペースで。",
+    "pt": "O carro está saudável. Mantenha esse ritmo."
+   }
+  }
+ ]
+}

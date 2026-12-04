@@ -6,8 +6,10 @@ extends CanvasLayer
 ## Controles: clique no botão da tecla (ou do controle) e aperte a nova; Esc cancela, Backspace
 ## apaga. Conflitos com outras ações aparecem em amarelo ao lado.
 
-const TABS := ["JOGO", "CONTROLES", "TELA", "GRÁFICOS", "DESEMPENHO", "ÁUDIO"]
-const SECTION_OF_TAB := ["gameplay", "controls", "display", "graphics", "performance", "audio"]
+const TABS := ["JOGO", "CONTROLES", "TELA", "GRÁFICOS", "DESEMPENHO", "ÁUDIO", "ENGENHEIRO"]
+const RACE_ENGINEER := preload("res://scripts/race/race_engineer.gd")
+const PAD := preload("res://scripts/ui/pad_hints.gd")
+const SECTION_OF_TAB := ["gameplay", "controls", "display", "graphics", "performance", "audio", "engineer"]
 
 var was_paused := false
 var tab := 0
@@ -65,6 +67,10 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	var group := ButtonGroup.new()
+	# Controle: L1/R1 trocam de aba (o desenho dos botões fica nas pontas da barra)
+	var lb := PAD.chip(JOY_BUTTON_LEFT_SHOULDER, 24.0)
+	lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tabs.add_child(lb)
 	for k in TABS.size():
 		var b := Button.new()
 		b.text = TABS[k]
@@ -72,10 +78,13 @@ func _ready() -> void:
 		b.button_group = group
 		b.add_theme_font_override("font", Retro.display(700))
 		b.add_theme_font_size_override("font_size", 13)
-		b.custom_minimum_size = Vector2(150, 38)
+		b.custom_minimum_size = Vector2(128, 38)
 		b.pressed.connect(_show_tab.bind(k))
 		tabs.add_child(b)
 		_tab_buttons.append(b)
+	var rb := PAD.chip(JOY_BUTTON_RIGHT_SHOULDER, 24.0)
+	rb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tabs.add_child(rb)
 	box.add_child(tabs)
 
 	_scroll = ScrollContainer.new()
@@ -163,6 +172,8 @@ func _show_tab(index: int) -> void:
 			_build_performance()
 		5:
 			_build_audio()
+		6:
+			_build_engineer()
 	_scroll.scroll_vertical = 0
 
 
@@ -441,6 +452,62 @@ func _build_performance() -> void:
 	info.theme_type_variation = "RetroMuted"
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(info)
+
+
+## Engenheiro no rádio: para cada engenheiro, se aparece a foto, se toca o áudio, os dois ou nada.
+func _build_engineer() -> void:
+	_header("Rádio do engenheiro")
+	var list := RACE_ENGINEER.engineers()
+	if list.is_empty():
+		var none := Label.new()
+		none.text = "Esta instalação não tem engenheiros."
+		none.theme_type_variation = "RetroMuted"
+		_content.add_child(none)
+		return
+	for e: Dictionary in list:
+		var id := str(e.get("id", ""))
+		var info: Dictionary = RACE_ENGINEER.load_data(e)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		# Retrato pequeno (o rosto) ao lado do nome
+		var face := TextureRect.new()
+		face.custom_minimum_size = Vector2(52, 52)
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		var portrait := str(e.get("portrait", ""))
+		if ResourceLoader.exists(portrait):
+			var atlas := AtlasTexture.new()
+			atlas.atlas = load(portrait)
+			var fr: Array = info.get("face_rect", []) if info.get("face_rect") is Array else []
+			if fr.size() == 4:
+				atlas.region = Rect2(float(fr[0]), float(fr[1]), float(fr[2]), float(fr[3]))
+			face.texture = atlas
+		row.add_child(face)
+		var label := Label.new()
+		label.text = "%s · %s" % [str(e.get("name", id)), str(info.get("role", "Engenheiro"))]
+		label.custom_minimum_size = Vector2(440, 0)
+		label.clip_text = true
+		label.add_theme_color_override("font_color", Retro.c("text_2"))
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(label)
+		var o := OptionButton.new()
+		o.name = "Mode_" + id
+		for name in RACE_ENGINEER.MODE_NAMES:
+			o.add_item(name)
+		o.selected = RACE_ENGINEER.mode_of(id)
+		o.item_selected.connect(func(i: int) -> void: RACE_ENGINEER.set_mode(id, i))
+		o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(o)
+		_content.add_child(row)
+	var note := Label.new()
+	note.text = "Durante a corrida o engenheiro fala pelo rádio nos momentos-chave: o retrato aparece à direita, na expressão da fala, com a legenda em português. Com mais de um ligado, cada corrida sorteia um."
+	note.theme_type_variation = "RetroMuted"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 13)
+	_content.add_child(note)
+	_header("Voz")
+	_option("engineer", "language", "Idioma da voz", ["Inglês", "Japonês"], "a legenda continua em português")
+	_slider("engineer", "volume", "Volume do rádio", 0.0, 1.5, 0.05, _pct)
 
 
 func _build_audio() -> void:

@@ -119,6 +119,11 @@ var _vote_until := -1.0
 var paused := false
 var _pause_since := 0.0
 var _resume_at := -1.0
+## Classificação final de todos os carros (torneio): [{key, name, bot, pos, scored, fastest}], a
+## chave é o id da conta ou "bot:SIGLA". Preenchida no fim, antes do sinal finished.
+var final_rows: Array = []
+## Bots desta corrida ([nome, sigla, nível]), para o torneio repetir nas próximas pistas.
+var bots: Array = []
 
 
 func start(p_server: GameServer, p_room: String, p_settings: Dictionary, p_players: Array, p_spectators := []) -> void:
@@ -145,12 +150,14 @@ func start(p_server: GameServer, p_room: String, p_settings: Dictionary, p_playe
 	manager = scene.get_node("RaceManager") as RaceManager
 	var list := []
 	for p in players:
-		list.append({"id": p["id"], "name": p["name"], "title": p.get("title", ""), "profile": p["profile"]})
+		list.append({"id": p["id"], "name": p["name"], "title": p.get("title", ""), "profile": p["profile"],
+			"behavior": p.get("behavior", 80)})
 	manager.net_setup = {"laps": settings.get("laps", 5), "difficulty": settings.get("difficulty", 1), "drs": settings.get("drs", 0),
 		"pit_collisions": settings.get("pit_collisions", true),
 		"bots": settings.get("bots", true), "cars": settings.get("cars", NetProtocol.MAX_ROOM_PLAYERS),
 		"quali_laps": settings.get("quali_laps", 0), "quali_collisions": settings.get("quali_collisions", true),
-		"quali_time": settings.get("quali_time", 0), "quali_strict": settings.get("quali_strict", true), "players": list}
+		"quali_time": settings.get("quali_time", 0), "quali_strict": settings.get("quali_strict", true), "players": list,
+		"bot_roster": settings.get("bot_roster", [])}
 	manager.net_grid_ready.connect(_on_grid_ready)
 	manager.net_event.connect(_broadcast_event)
 	manager.infraction.connect(_on_infraction)
@@ -195,6 +202,9 @@ func _on_grid_ready() -> void:
 func _race_start_data(me: String) -> Dictionary:
 	var race_settings := {"track": settings.get("track", "monza"), "laps": manager.laps, "drs": settings.get("drs", 0), "time_of_day": settings.get("time_of_day", 0),
 		"biome": settings.get("biome", 0), "difficulty": settings.get("difficulty", 1), "pit_collisions": settings.get("pit_collisions", true)}
+	# Torneio: qual corrida é esta ({round, total})
+	if settings.get("tour") is Dictionary:
+		race_settings["tour"] = settings["tour"]
 	return {"room": room_id, "me": me, "spectator": me == "", "roster": manager.net_roster(), "settings": race_settings}
 
 
@@ -619,7 +629,9 @@ func _finish() -> void:
 	var results := []
 	for acc_id in manager.humans:
 		var e: RaceEntry = manager.humans[acc_id]
-		if _left.has(acc_id) and e.laps_completed() <= 0:
+		# Quem saiu sem completar volta fica sem resultado, a não ser que tenha causado colisões:
+		# essas contam no comportamento mesmo de quem bate e vai embora
+		if _left.has(acc_id) and e.laps_completed() <= 0 and e.faults_humans + e.faults_bots == 0:
 			continue
 		var pos := classification.find(e) + 1
 		results.append({
@@ -630,8 +642,14 @@ func _finish() -> void:
 				"consistency": Progression.consistency_of(Array(e.lap_times)), "online": true,
 				"track": RaceSettings.valid_track(str(settings.get("track", "monza"))),
 				"time_of_day": int(settings.get("time_of_day", 0)), "crashes_caused": e.crashes_caused,
-				"nightmare": 1 if e.nightmare else 0},
+				"nightmare": 1 if e.nightmare else 0, "faults_humans": e.faults_humans, "faults_bots": e.faults_bots},
 		})
+	final_rows = []
+	for k in classification.size():
+		var c: RaceEntry = classification[k]
+		final_rows.append({"key": c.net_id if c.is_human else "bot:" + c.code, "name": c.name, "bot": not c.is_human, "pos": k + 1,
+			"scored": c.finished and not c.retired and not c.disqualified, "fastest": manager.fastest_entry == c})
+	bots = manager.net_bots()
 	for peer in _peers():
 		_net.race.rpc_id(peer, st)
 		_net.race.rpc_id(peer, {"event": "closed"})
