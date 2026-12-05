@@ -5,6 +5,10 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_toon, specular_disabled;
 
 #include "res://shaders/track/terrain_common.gdshaderinc"
+#include "res://shaders/track/weathering.gdshaderinc"
+
+// Estilo realista (posto pelo render_style.gd)
+uniform bool realistic = false;
 
 uniform bool use_instance_custom = false;
 // Folhas no chão ficam um pouco mais escuras/secas.
@@ -41,6 +45,12 @@ void fragment() {
 	base = mix(base, base * (0.8 + 0.4 * pick), 0.5);
 	// Nervura central
 	float vein = (petals < 0.5 && abs(p.x) < 0.04) ? 0.75 : 1.0;
+	// Desgaste: as folhas do chão ficam secas (do amarelo-palha ao marrom), as que caem ficam
+	// um pouco mais variadas
+	if (weathering > 0.0) {
+		vec3 dry = mix(vec3(0.32, 0.2, 0.06), vec3(0.16, 0.09, 0.04), fract(pick * 5.7));
+		base = mix(base, mix(base, dry, 0.35 + 0.5 * step(0.001, ground_darken)), weathering * (1.0 - petals));
+	}
 	ALBEDO = base * vein * (1.0 - ground_darken * (0.3 + 0.3 * pick));
 	ALPHA = inside;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;

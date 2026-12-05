@@ -152,6 +152,9 @@ func rebuild(staged := false) -> void:
 	TrackMaterials.shine = "sky" if layout.sky else ("neon" if TrackMaterials.neon else ("riviera" if city != null else "circuit"))
 	if TrackMaterials.stone:
 		TrackMaterials.shine = "royal"
+	# Desgaste do tempo nos shaders do cenário (shaders/track/weathering.gdshaderinc): nas pistas
+	# reais e na Vale Real; as de fantasia (céu, fundo do mar, nuvens) continuam com o desenho limpo
+	RenderingServer.global_shader_parameter_set(&"weathering", 0.0 if layout.sky or layout.undersea or layout.clouds else 1.0)
 	_compute_profile()
 	# [nome no log, texto na tela de carregamento, peso (≈ ms), etapa]
 	var steps := [

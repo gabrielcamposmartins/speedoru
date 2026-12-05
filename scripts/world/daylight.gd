@@ -20,7 +20,8 @@ signal mood_changed(time_of_day: int, biome: int)
 
 ## Quanto é noite agora (0 = dia, 0.35 = entardecer, 1 = noite), para scripts (luzes do carro).
 static var current_night := 0.0
-## Pista molhada agora (0 = seca, 1 = chuva), para scripts (spray dos carros, efeito de chuva).
+## Pista molhada agora (0 = seca, 1 = toda molhada), para scripts (spray dos carros, efeito de
+## chuva). Posta por set_wet (o RaceManager, a cada mudança).
 static var current_wet := 0.0
 
 @export var time_of_day: DaylightPresets.TimeOfDay = DaylightPresets.TimeOfDay.DAY:
@@ -33,11 +34,33 @@ static var current_wet := 0.0
 		_apply_mood()
 
 ## Chuva (o clima da corrida, scripts/race/weather.gd): céu encoberto, mais neblina, sol fraco e o
-## chão molhado refletindo (uniform global `rain_wet`, lido pelo shader do asfalto).
+## chão molhado refletindo (uniform global `rain_wet`, lido pelo shader do asfalto). Ligar ou
+## desligar por aqui é de uma vez (céu de chuva fechado e chão todo molhado, ou tempo seco); a
+## corrida usa `rain_amount` e `set_wet`, que mudam aos poucos.
 @export var rain := false:
 	set(value):
 		rain = value
-		_apply_mood()
+		if _syncing:
+			return
+		rain_amount = 1.0 if value else 0.0
+		set_wet(rain_amount)
+
+var _syncing := false
+## Quanto chove agora (0 = o céu do horário, 1 = o céu de chuva fechado), em degraus de 1%: o céu
+## fecha e abre aos poucos quando a chuva começa e para durante a corrida. Só mexe em luz, céu e
+## neblina (_apply_sky); as paletas e quem está no grupo "mood_aware" não dependem da chuva.
+var rain_amount := 0.0:
+	set(value):
+		value = clampf(value, 0.0, 1.0)
+		if value > 0.0 and value < 1.0:
+			value = clampf(snappedf(value, 0.01), 0.01, 0.99)
+		var changed := not is_equal_approx(value, rain_amount)
+		rain_amount = value
+		_syncing = true
+		rain = rain_amount >= 0.5
+		_syncing = false
+		if changed:
+			_apply_sky()
 
 ## Altura do sol acima do horizonte (graus).
 @export_range(2.0, 90.0) var sun_elevation := 42.0:
@@ -75,7 +98,15 @@ const FOG_SCALE := 0.72
 
 func _ready() -> void:
 	add_to_group("daylight")
+	# (o uniform é global: uma cena nova começa com o chão do clima dela)
+	set_wet(1.0 if rain else 0.0)
 	_apply_mood()
+
+
+## Pista molhada (0 a 1): guarda para os scripts e põe o uniform global lido pelo shader do asfalto.
+static func set_wet(value: float) -> void:
+	current_wet = clampf(value, 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set(&"rain_wet", current_wet)
 
 
 ## N/B trocam horário e ambiente na pista (o modo corrida desliga: lá eles são escolhidos antes).
@@ -97,7 +128,31 @@ func _unhandled_input(event: InputEvent) -> void:
 func _apply_mood() -> void:
 	if not is_inside_tree():
 		return
-	var t: Dictionary = DaylightPresets.rainy(time_of_day) if rain else DaylightPresets.TIMES[time_of_day]
+	_apply_sky()
+	var b: Dictionary = DaylightPresets.BIOMES[biome]
+	var night := DaylightPresets.night_amount(time_of_day)
+	var names := ["grass_lush", "grass_warm", "grass_cool", "grass_deep"]
+	for k in 4:
+		_global_color(names[k], b.grass[k])
+	var leaf_names := ["leaf_a", "leaf_b", "leaf_c"]
+	for k in 3:
+		_global_color(leaf_names[k], b.leaves[k])
+	RenderingServer.global_shader_parameter_set(&"leaf_mix", b.leaf_mix)
+	RenderingServer.global_shader_parameter_set(&"conifer_mix", b.conifer_mix)
+	RenderingServer.global_shader_parameter_set(&"petals", b.petals)
+	RenderingServer.global_shader_parameter_set(&"night", night)
+	current_night = night
+	CarEffectsCore.set_night(night)
+	if not Engine.is_editor_hint():
+		get_tree().call_group("mood_aware", "apply_mood", time_of_day, biome)
+	mood_changed.emit(time_of_day, biome)
+
+
+## Luz, céu e neblina do horário, do ambiente e de quanto chove (rain_amount).
+func _apply_sky() -> void:
+	if not is_inside_tree():
+		return
+	var t: Dictionary = DaylightPresets.rainy(time_of_day, rain_amount) if rain_amount > 0.0 else DaylightPresets.TIMES[time_of_day]
 	var b: Dictionary = DaylightPresets.BIOMES[biome]
 	sun_elevation = t.sun_elevation
 	sun_azimuth = t.sun_azimuth
@@ -106,7 +161,6 @@ func _apply_mood() -> void:
 	sun_energy = t.sun_energy
 	fill_energy = t.fill
 	rim_energy = t.rim
-	var night := DaylightPresets.night_amount(time_of_day)
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if we and we.environment:
 		var env := we.environment
@@ -124,14 +178,15 @@ func _apply_mood() -> void:
 			if b.has("sky"):
 				# (com chuva o céu próprio do ambiente fica só como um tom no cinza)
 				var custom: Array = b.sky[time_of_day]
-				var keep := 0.25 if rain else 1.0
+				var keep := lerpf(1.0, 0.25, rain_amount)
 				top = top.lerp(custom[0], keep)
 				horizon = horizon.lerp(custom[1], keep)
 				fog = fog.lerp(custom[2], 0.7 * keep)
 				env.fog_light_color = fog
-			elif b.has("horizon_tint") and time_of_day == DaylightPresets.TimeOfDay.DAY and not rain:
-				horizon = horizon.lerp(b.horizon_tint, 0.5)
-				env.fog_light_color = fog.lerp(b.horizon_tint, 0.4)
+			elif b.has("horizon_tint") and time_of_day == DaylightPresets.TimeOfDay.DAY and rain_amount < 1.0:
+				var dry := 1.0 - rain_amount
+				horizon = horizon.lerp(b.horizon_tint, 0.5 * dry)
+				env.fog_light_color = fog.lerp(b.horizon_tint, 0.4 * dry)
 			sky.set_shader_parameter("top_color", top)
 			sky.set_shader_parameter("horizon_color", horizon)
 			sky.set_shader_parameter("ground_color", t.sky_ground)
@@ -143,24 +198,7 @@ func _apply_mood() -> void:
 	if mist and mist.material is FogMaterial:
 		(mist.material as FogMaterial).albedo = t.mist
 		(mist.material as FogMaterial).density = t.mist_density * FOG_SCALE
-	var names := ["grass_lush", "grass_warm", "grass_cool", "grass_deep"]
-	for k in 4:
-		_global_color(names[k], b.grass[k])
-	var leaf_names := ["leaf_a", "leaf_b", "leaf_c"]
-	for k in 3:
-		_global_color(leaf_names[k], b.leaves[k])
-	RenderingServer.global_shader_parameter_set(&"leaf_mix", b.leaf_mix)
-	RenderingServer.global_shader_parameter_set(&"conifer_mix", b.conifer_mix)
-	RenderingServer.global_shader_parameter_set(&"petals", b.petals)
-	RenderingServer.global_shader_parameter_set(&"night", night)
-	current_night = night
-	current_wet = 1.0 if rain else 0.0
-	RenderingServer.global_shader_parameter_set(&"rain_wet", current_wet)
-	CarEffectsCore.set_night(night)
 	_apply()
-	if not Engine.is_editor_hint():
-		get_tree().call_group("mood_aware", "apply_mood", time_of_day, biome)
-	mood_changed.emit(time_of_day, biome)
 
 
 static func _global_color(param: String, srgb: Color) -> void:

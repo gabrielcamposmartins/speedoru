@@ -53,6 +53,8 @@ static func chapters() -> Array:
 
 [b]Qual pneu[/b]: na pista dos boxes o seletor de pneus abre na parte de baixo da tela. Escolha o composto do próximo jogo: macio (%s), médio (%s), duro (%s) ou chuva (%s). No controle, mova o analógico direito para a direita ou para a esquerda para passar de um cartão a outro enquanto o seletor está aberto; com o mouse, clique no cartão. No grid, antes da largada, o mesmo seletor escolhe o pneu com que você larga.
 
+[b]Chuva[/b]: com o clima no padrão, cada corrida tem 10%% de chance de chuva. Ela pode começar no meio da corrida e parar antes do fim, ou não parar mais. A pista molha e seca aos poucos: de pneu de seco a aderência vai caindo conforme a pista molha, e o pneu de chuva esquenta e se gasta depressa quando ela seca. Quando o tempo vira aparece o aviso (COMEÇOU A CHOVER ou A CHUVA PAROU) e o pneu marcado para o seu próximo pit stop já muda; você pode escolher outro. Com o clima em Chuva, chove da largada ao fim.
+
 [b]Carro quebrado[/b]: %s (com confirmação) leva o carro direto ao box para o conserto. A volta em que você estava recomeça."""],
 		["REGRAS E PENALIDADES", """[b]Limites de pista[/b]: sair da pista dá aviso; depois de três avisos, cada saída custa +5 s. Cortar a pista e ganhar tempo: +5 s.
 

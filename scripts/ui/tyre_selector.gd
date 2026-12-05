@@ -280,19 +280,22 @@ func _draw() -> void:
 	var advice := ""
 	var advice_col := Retro.c("text_2")
 	var wet_sel := Weather.is_wet_tyre(selected)
+	# (a chuva começa e para durante a corrida: a pista molha e seca aos poucos)
+	var rain_track := "CHUVA · PISTA MOLHADA" if m.wet >= Weather.WET_LINE else "CHUVA · PISTA MOLHANDO"
+	var dry_track := "PISTA SECA" if m.wet < 0.05 else "A CHUVA PAROU · PISTA SECANDO"
 	if rain and wet_sel:
-		advice = "CHUVA · PISTA MOLHADA: o pneu de chuva é o certo"
+		advice = "%s: o pneu de chuva é o certo" % rain_track
 		advice_col = RAIN_COLOR
 	elif rain:
-		advice = "CHUVA · PISTA MOLHADA: pneu de seco quase não segura"
+		advice = "%s: pneu de seco quase não segura" % rain_track
 		advice_col = Retro.c("warn")
 	elif wet_sel:
-		advice = "PISTA SECA: o pneu de chuva esquenta e acaba depressa"
+		advice = "%s: o pneu de chuva esquenta e acaba depressa" % dry_track
 		advice_col = Retro.c("warn")
-	elif limited:
+	elif limited and m.wet < 0.05:
 		advice = "TORNEIO: o jogo é gasto quando as luzes apagam" if grid else "TORNEIO: cada jogo novo é descontado do seu estoque"
 	else:
-		advice = "PISTA SECA"
+		advice = dry_track
 	draw_string(small, Vector2(0, bar_y + 24.0), advice, HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, advice_col)
 	# Como escolher
 	var parts := PackedStringArray()

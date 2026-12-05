@@ -95,6 +95,8 @@ static func surface(kind: String) -> Material:
 				if param != "tones":
 					mat.set_shader_parameter(param, look[param])
 			mat.set_shader_parameter("neon_tones", PackedVector3Array(look["tones"]))
+		# Tipo de piso para o desgaste (track_surface_common.gdshaderinc, surface_wear)
+		mat.set_shader_parameter("wear_kind", float(["asphalt", "kerb", "gravel", "paint", "concrete"].find(kind)) if kind != "asphalt" else 0.0)
 		match kind:
 			"asphalt":
 				mat.set_shader_parameter("grain_strength", 0.07)
@@ -368,18 +370,12 @@ static func ads() -> Material:
 		return TrackAds.holo_material(false)
 	# Pista medieval: o mesmo atlas com panos de brasão no lugar das marcas (RoyalLook)
 	var royal := stone
+	# (shaders/track/ad_board.gdshader: o atlas × cor de vértice com um pouco de brilho próprio e o
+	# desgaste das pistas reais)
 	return _cached("ads_royal" if royal else "ads", func() -> Material:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = RoyalLook.heraldry_atlas() if royal else TrackAds.load_atlas()
-		mat.vertex_color_use_as_albedo = true
-		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mat.emission_enabled = true
-		mat.emission_texture = mat.albedo_texture
-		mat.emission_energy_multiplier = 0.25
-		mat.roughness = 0.0
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/track/ad_board.gdshader")
+		mat.set_shader_parameter("atlas", RoyalLook.heraldry_atlas() if royal else TrackAds.load_atlas())
 		return mat)
 
 static func grass() -> Material:

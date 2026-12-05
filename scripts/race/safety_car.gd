@@ -10,6 +10,11 @@ extends Node3D
 ## materiais do .glb são slots (SC_Paint, SC_Stripe, SC_BarAmberL...) trocados aqui por materiais toon
 ## da pintura. Como na F1, que alterna dois safety cars, são duas pinturas (prata e verde),
 ## escolhidas pela pista. Sem janela (servidor) o modelo não é montado.
+##
+## Montar o modelo, os ~30 materiais e os shaders deles custa caro (um quadro de mais de 1 s na
+## primeira vez, medido): por isso o RaceControl monta um safety car no carregamento da corrida,
+## aquece (warm_up: desenhado alguns quadros, minúsculo, na frente da câmera, para o motor compilar
+## shaders e pipelines ali) e o deixa guardado (park). Quando a amarela entra é só mostrar (deploy).
 
 ## Velocidade nas retas; nas curvas segue o perfil de velocidade da linha ideal (CORNER_FACTOR).
 const SPEED := 180.0 / 3.6
@@ -53,6 +58,12 @@ var _glow_r: OmniLight3D
 var _heads: Array[SpotLight3D] = []
 var _phase := -1
 var _t := 0.0
+## Aquecimento (warm_up): quadros que ainda faltam desenhar e quadros de espera pela câmera.
+const WARM_FRAMES := 6
+const WARM_WAIT := 600
+const WARM_SCALE := 0.002
+var _warming := 0
+var _warm_wait := 0
 
 
 func setup(p_track: RaceTrack, p_line: RacingLine, start_progress: float) -> void:
@@ -204,8 +215,64 @@ func apply_mood(time_of_day: int, _biome: int) -> void:
 		spot.light_energy = 4.0 * night
 
 
+## Guardado: montado, invisível e parado, pronto para entrar.
+func park() -> void:
+	_warming = 0
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = false
+	set_process(false)
+
+
+func is_parked() -> bool:
+	return not visible
+
+
+## Entra na pista em `at` (metros ao longo da pista).
+func deploy(at: float) -> void:
+	_warming = 0
+	process_mode = Node.PROCESS_MODE_INHERIT
+	progress = at
+	speed = SPEED
+	_steer = 0.0
+	visible = true
+	set_process(true)
+	_place()
+
+
+## Aquecimento: desenha o modelo por WARM_FRAMES quadros, minúsculo (menor que um pixel), logo à
+## frente da câmera, e guarda. É o desenho que faz o motor compilar os shaders e pipelines dos
+## materiais; feito aqui, no carregamento, não trava a corrida quando o safety car entra.
+func warm_up() -> void:
+	if _model == null:
+		park()
+		return
+	_warming = WARM_FRAMES
+	_warm_wait = WARM_WAIT
+	visible = true
+	# (o carregamento deixa a cena em pausa)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(true)
+	_warm_place()
+
+
+func _warm_place() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		_warm_wait -= 1
+		if _warm_wait <= 0:
+			park()
+		return
+	global_transform = Transform3D(Basis.from_scale(Vector3.ONE * WARM_SCALE), cam.global_position - cam.global_basis.z * 3.0)
+	_warming -= 1
+	if _warming <= 0:
+		park()
+
+
 func _process(delta: float) -> void:
 	if _model == null:
+		return
+	if _warming > 0:
+		_warm_place()
 		return
 	_t += delta
 	_flash(int(_t * FLASH_RATE) % 2)

@@ -236,3 +236,7 @@ petals={
 "type": "float",
 "value": 0.0
 }
+weathering={
+"type": "float",
+"value": 0.0
+}

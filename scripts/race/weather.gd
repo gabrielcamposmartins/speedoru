@@ -2,15 +2,23 @@ extends RefCounted
 ## Clima da corrida: um eixo próprio, ao lado do horário e do ambiente (combina com qualquer um).
 ##
 ## A opção escolhida (corrida local, sala online, cada pista do torneio) é uma de Setting:
-## * AUTO ("Padrão"): qualquer corrida tem RAIN_CHANCE (10%) de chance de chover;
-## * RAIN ("Chuva"): chove sempre.
-## O resultado do sorteio (chove ou não nesta corrida) fica em RaceSettings.rain no jogo local e no
-## RaceManager.rain em qualquer modo; em rede quem sorteia é o servidor e todos recebem o mesmo.
+## * AUTO ("Padrão"): qualquer corrida tem RAIN_CHANCE (10%) de chance de chuva. Quando o sorteio
+##   dá chuva, ela não vale a corrida inteira: começa num ponto sorteado do percurso e pode parar
+##   antes do fim, ou não parar (timing);
+## * RAIN ("Chuva"): chove da largada ao fim.
+## O resultado do sorteio (há chuva nesta corrida ou não) fica em RaceSettings.rain no jogo local e
+## no RaceManager.rain_planned em qualquer modo; em rede quem sorteia é o servidor, e o estado do
+## clima (chove agora, quanto, pista molhada) vem no pacote da prova, igual para todos.
+##
+## O clima de agora tem três números no RaceManager: `rain` (está chovendo), `rain_level` (0 a 1:
+## quanto chove: céu, riscos, som) e `wet` (0 a 1: quanto a pista está molhada: física, asfalto e
+## spray). A chuva engrossa e afina aos poucos e a pista molha e seca aos poucos (next_level,
+## next_wet).
 ##
 ## Pistas onde chuva não faz sentido ficam fora do sorteio e da opção (NO_RAIN): a Atlantis Abyss é
 ## debaixo d'água, a Sky Aerobase fica acima das nuvens e a Rainbow Raceway é feita de nuvens.
 ##
-## Na chuva (wet = 1 no carro, F1Car.track_wet):
+## Na pista molhada (wet de 0 a 1 no carro, F1Car.track_wet; os efeitos crescem com ele):
 ## * os compostos de seco perdem bastante aderência (GRIP_WET) e não esquentam; o pneu de chuva é
 ##   claramente o melhor;
 ## * no seco o pneu de chuva é lento, esquenta demais e se gasta depressa (DRY_HEAT, DRY_WEAR);
@@ -46,6 +54,30 @@ const WET_TRACK_WEAR := 0.55
 ## têm (freiam um pouco antes e contornam um pouco mais devagar do que a pista molhada permite).
 const BOT_PACE := 0.95
 
+## Chuva durante a corrida (clima no padrão, quando o sorteio dá chuva). O plano é [início, fim]
+## em fração do percurso da corrida (pelo carro mais adiantado): a chuva começa entre START_MIN e
+## START_MAX; com STOP_CHANCE ela para depois de SPELL_MIN a SPELL_MAX do percurso (se isso ainda
+## cai antes de LAST_STOP), senão vai até o fim (NEVER).
+const START_MIN := 0.05
+const START_MAX := 0.6
+const STOP_CHANCE := 0.5
+const SPELL_MIN := 0.2
+const SPELL_MAX := 0.45
+const LAST_STOP := 0.95
+const NEVER := 2.0
+## Treino livre (não tem distância): o plano corre sobre este tempo (s).
+const PRACTICE_SPAN := 600.0
+## A chuva engrossa ou afina por inteiro em RAIN_FADE s. Com chuva forte a pista seca fica toda
+## molhada em WET_TIME s; sem chuva, a pista molhada seca em DRY_TIME s (bem mais devagar do que
+## molha: dá mais ou menos uma volta para trocar o pneu de chuva, que numa pista seca esquenta e
+## acaba depressa).
+const RAIN_FADE := 12.0
+const WET_TIME := 25.0
+const DRY_TIME := 90.0
+## Pista "molhada" para a escolha do pneu: acima disto o pneu de chuva anda mais que os de seco
+## (com os valores de GRIP_WET as aderências se cruzam perto de 0,46).
+const WET_LINE := 0.5
+
 
 ## A pista pode ter chuva?
 static func allows(track_id: String) -> bool:
@@ -70,6 +102,39 @@ static func resolve(setting: int, track_id: String, roll: float) -> bool:
 ## Sorteia o clima de uma corrida (com `rng` para sorteios que se repetem; sem ele, o global).
 static func draw(setting: int, track_id: String, rng: RandomNumberGenerator = null) -> bool:
 	return resolve(setting, track_id, rng.randf() if rng else randf())
+
+
+## Plano de uma corrida com chuva: [início, fim] em fração do percurso. Clima "Chuva": da largada
+## ao fim. No padrão: começa durante a corrida e pode parar antes do fim, ou não parar.
+static func timing(setting: int, rng: RandomNumberGenerator = null) -> Array:
+	if setting == Setting.RAIN:
+		return [0.0, NEVER]
+	var start := lerpf(START_MIN, START_MAX, rng.randf() if rng else randf())
+	var stops := (rng.randf() if rng else randf()) < STOP_CHANCE
+	var spell := lerpf(SPELL_MIN, SPELL_MAX, rng.randf() if rng else randf())
+	if stops and start + spell <= LAST_STOP:
+		return [start, start + spell]
+	return [start, NEVER]
+
+
+## Pelo plano, chove no ponto `fraction` do percurso?
+static func raining_at(plan: Array, fraction: float) -> bool:
+	return plan.size() >= 2 and fraction >= float(plan[0]) and fraction < float(plan[1])
+
+
+## O plano tem um fim (a chuva para antes da bandeirada)?
+static func stops(plan: Array) -> bool:
+	return plan.size() >= 2 and float(plan[1]) <= 1.0
+
+
+## Quanto chove depois de `delta` s: vai para 1 (chovendo) ou 0 em RAIN_FADE s.
+static func next_level(level: float, raining: bool, delta: float) -> float:
+	return move_toward(level, 1.0 if raining else 0.0, delta / RAIN_FADE)
+
+
+## Pista molhada depois de `delta` s: a chuva molha (na medida de quanto chove) e a falta dela seca.
+static func next_wet(wet: float, level: float, delta: float) -> float:
+	return clampf(wet + delta * (level / WET_TIME - (1.0 - level) / DRY_TIME), 0.0, 1.0)
 
 
 ## Texto curto do clima escolhido para uma pista ("Padrão", "Chuva" ou "Sem chuva" onde não chove).

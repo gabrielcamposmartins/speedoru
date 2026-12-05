@@ -6,6 +6,10 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_toon, specular_disabled;
 
 #include "res://shaders/track/terrain_common.gdshaderinc"
+#include "res://shaders/track/weathering.gdshaderinc"
+
+// Estilo realista (posto pelo render_style.gd)
+uniform bool realistic = false;
 
 uniform sampler2D heightmap : filter_linear, repeat_disable;
 uniform vec2 hm_origin;
@@ -22,6 +26,8 @@ uniform vec2 wind_dir = vec2(0.8, 0.6);
 
 varying float tip;
 varying vec3 base_color;
+// Desgaste: lâmina seca (pontas palha) e tufo morto
+varying float dead;
 varying float is_flower;
 varying vec3 flower_color;
 
@@ -56,6 +62,8 @@ void vertex() {
 	float steep = length(vec2(hx, hz)) / 2.0;
 	s *= 1.0 - smoothstep(0.55, 0.8, steep);
 	s *= 1.0 - smoothstep(100.0, 130.0, h);
+	// Desgaste: nas manchas de terra exposta do terreno a grama some (mesma conta do terreno)
+	s *= 1.0 - smoothstep(0.3, 0.8, wx_soil(xz, 0.0));
 
 	// Flor no topo de alguns tufos (mais nas campinas)
 	is_flower = COLOR.g * step(0.965 - 0.12 * tc_meadow(xz), h4);
@@ -76,11 +84,15 @@ void vertex() {
 	v.xz += wind_dir * (0.04 + 0.1 * gust) * COLOR.r * s;
 	VERTEX = v + vec3(jitter.x, h, jitter.y);
 	tip = COLOR.r;
-	base_color = tc_grass_color_lite(xz);
+	base_color = wx_grass(tc_grass_color_lite(xz), xz, 0.0);
+	dead = step(0.86, fract(h4 * 7.31 + COLOR.a * 3.1)) * weathering;
 }
 
 void fragment() {
 	vec3 c = mix(base_color * 0.55, base_color * 1.08 + vec3(0.006, 0.008, 0.0), tip);
+	// Desgaste: pontas um pouco secas e algumas lâminas mortas (palha)
+	c = mix(c, c * vec3(1.25, 1.08, 0.6), tip * tip * 0.35 * weathering);
+	c = mix(c, vec3(0.3, 0.24, 0.12) * (0.6 + 0.5 * tip), dead * 0.85);
 	if (is_flower > 0.5 && COLOR.g > 0.5 && COLOR.b < 0.5) {
 		c = flower_color;
 	}

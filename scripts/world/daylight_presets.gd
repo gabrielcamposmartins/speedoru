@@ -88,28 +88,31 @@ const RAIN_SUN := Color(0.82, 0.86, 0.94)
 
 
 ## O preset do horário com chuva: sol fraco e difuso atrás das nuvens, céu e neblina cinza, mais
-## neblina e nuvens fechadas. Devolve uma cópia (o preset do horário não muda).
-static func rainy(time_of_day: int) -> Dictionary:
+## neblina e nuvens fechadas. `amount` (0 a 1) é quanto chove: 1 = o céu de chuva fechado; no meio
+## do caminho, o céu fechando ou abrindo (a chuva começa e para durante a corrida). Devolve uma
+## cópia (o preset do horário não muda).
+static func rainy(time_of_day: int, amount := 1.0) -> Dictionary:
 	var t: Dictionary = (TIMES[time_of_day] as Dictionary).duplicate()
+	var a := clampf(amount, 0.0, 1.0)
 	var light: float = RAIN_LIGHT[clampi(time_of_day, 0, RAIN_LIGHT.size() - 1)]
 	var night := time_of_day == TimeOfDay.NIGHT
 	# (à noite o luar já é fraco: as nuvens tiram menos dele, para a pista não sumir)
-	t["sun_energy"] = float(t["sun_energy"]) * (0.7 if night else 0.42)
-	t["sun_color"] = (t["sun_color"] as Color).lerp(RAIN_SUN, 0.7)
-	t["ambient_color"] = (t["ambient_color"] as Color).lerp(RAIN_AMBIENT, 0.6)
-	t["ambient_energy"] = float(t["ambient_energy"]) * (1.0 if night else 1.18)
-	t["exposure"] = float(t["exposure"]) * 0.96
-	t["fog_color"] = (t["fog_color"] as Color).lerp(RAIN_FOG * light, 0.8)
-	t["fog_density"] = float(t["fog_density"]) * 2.3
-	t["mist"] = (t["mist"] as Color).lerp(RAIN_FOG * light, 0.7)
-	t["mist_density"] = float(t["mist_density"]) * 1.5
-	t["sky_top"] = (t["sky_top"] as Color).lerp(RAIN_SKY_TOP * light, 0.9)
-	t["sky_horizon"] = (t["sky_horizon"] as Color).lerp(RAIN_SKY_HORIZON * light, 0.9)
-	t["cloud_lit"] = (t["cloud_lit"] as Color).lerp(RAIN_CLOUD_LIT * light, 0.9)
-	t["cloud_shade"] = (t["cloud_shade"] as Color).lerp(RAIN_CLOUD_SHADE * light, 0.9)
-	t["cloud_coverage"] = 0.97
-	t["fill"] = float(t["fill"]) * 1.3
-	t["rim"] = float(t["rim"]) * 0.55
+	t["sun_energy"] = float(t["sun_energy"]) * lerpf(1.0, 0.7 if night else 0.42, a)
+	t["sun_color"] = (t["sun_color"] as Color).lerp(RAIN_SUN, 0.7 * a)
+	t["ambient_color"] = (t["ambient_color"] as Color).lerp(RAIN_AMBIENT, 0.6 * a)
+	t["ambient_energy"] = float(t["ambient_energy"]) * lerpf(1.0, 1.0 if night else 1.18, a)
+	t["exposure"] = float(t["exposure"]) * lerpf(1.0, 0.96, a)
+	t["fog_color"] = (t["fog_color"] as Color).lerp(RAIN_FOG * light, 0.8 * a)
+	t["fog_density"] = float(t["fog_density"]) * lerpf(1.0, 2.3, a)
+	t["mist"] = (t["mist"] as Color).lerp(RAIN_FOG * light, 0.7 * a)
+	t["mist_density"] = float(t["mist_density"]) * lerpf(1.0, 1.5, a)
+	t["sky_top"] = (t["sky_top"] as Color).lerp(RAIN_SKY_TOP * light, 0.9 * a)
+	t["sky_horizon"] = (t["sky_horizon"] as Color).lerp(RAIN_SKY_HORIZON * light, 0.9 * a)
+	t["cloud_lit"] = (t["cloud_lit"] as Color).lerp(RAIN_CLOUD_LIT * light, 0.9 * a)
+	t["cloud_shade"] = (t["cloud_shade"] as Color).lerp(RAIN_CLOUD_SHADE * light, 0.9 * a)
+	t["cloud_coverage"] = lerpf(float(t["cloud_coverage"]), 0.97, a)
+	t["fill"] = float(t["fill"]) * lerpf(1.0, 1.3, a)
+	t["rim"] = float(t["rim"]) * lerpf(1.0, 0.55, a)
 	return t
 
 

@@ -398,7 +398,13 @@ static func next_mood_text(d: Dictionary, me: String) -> String:
 	if mood is Dictionary:
 		parts.append(str(DaylightPresets.TIME_NAMES[clampi(int(mood.get("time_of_day", 0)), 0, DaylightPresets.TIME_NAMES.size() - 1)]))
 		parts.append(str(DaylightPresets.BIOME_NAMES[clampi(int(mood.get("biome", 0)), 0, DaylightPresets.BIOME_NAMES.size() - 1)]))
-		parts.append("VAI CHOVER: pista molhada, pneu de chuva" if bool(mood.get("rain", false)) else "tempo seco")
+		# (clima "Chuva": chove da largada ao fim; no padrão, a chuva sorteada vem durante a corrida)
+		if not bool(mood.get("rain", false)):
+			parts.append("tempo seco")
+		elif int(mood.get("weather", 0)) == 1:
+			parts.append("VAI CHOVER: pista molhada, pneu de chuva")
+		else:
+			parts.append("PREVISÃO DE CHUVA durante a corrida")
 	for r: Variant in d.get("rows", []):
 		if r is Dictionary and str(r.get("key", "")) == me and me != "":
 			var stock := TyreStock.clean(r.get("tyres"))

@@ -39,10 +39,13 @@ static var biome := 0
 ## Clima escolhido (scripts/race/weather.gd: 0 = padrão, 10% de chance de chuva; 1 = chuva) e o
 ## resultado para a corrida que está na pista (o RaceManager sorteia ao carregar a cena; em rede
 ## vem do servidor). `force_rain` fixa o resultado sem sorteio (testes e capturas: -1 = sorteia,
-## 0 = seco, 1 = chuva).
+## 0 = seco, 1 = chuva da largada ao fim). `rain_plan` fixa quando a chuva começa e para, em fração
+## do percurso ([início, fim]; fim acima de 1 = não para), para os testes de chuva no meio da
+## corrida (vale com force_rain = 1; vazio = o plano normal).
 static var weather := 0
 static var rain := false
 static var force_rain := -1
+static var rain_plan: Array = []
 ## Jogo local: estoque de pneus do jogador ([macios, médios, duros]); vazio = sem limite, o normal
 ## (os pneus limitados são do torneio online). Só os testes e as capturas mudam.
 static var tyre_stock: Array = []

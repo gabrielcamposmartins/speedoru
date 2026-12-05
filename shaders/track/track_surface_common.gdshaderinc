@@ -11,6 +11,17 @@
 // completo — asfalto mais escuro, poças lisas que refletem o céu e as luzes, gotas caindo nas poças
 // — só aparece na chuva, em qualquer horário. Seco: de dia o asfalto é fosco (não reflete); à noite
 // fica metade do reflexo que havia até a 0.18.0 (riscos de luz, brilho e escurecimento pela metade).
+//
+// Desgaste (weathering.gdshaderinc, pistas reais e Vale Real), pelo tipo de piso (wear_kind):
+//   0 asfalto: tons de asfalto velho e remendado, brita aparecendo, manchas de óleo e trincas
+//              seladas com piche;
+//   1 zebra: tinta gasta e lascada, borracha preta dos pneus e terra;
+//   2 cascalho: poeira e pedras de tons diferentes;
+//   3 faixa pintada: tinta gasta, falhando;
+//   4 cimento dos boxes: manchas de óleo maiores e marcas de pneu.
+
+#include "res://shaders/track/weathering.gdshaderinc"
+uniform float wear_kind = 0.0;
 
 uniform float grain_scale = 6.0;
 uniform float grain_strength : hint_range(0.0, 0.5) = 0.06;
@@ -75,6 +86,68 @@ float value_noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+// Desgaste do piso (veja o começo do arquivo). oil = 0..1 onde há mancha de óleo (fica mais lisa).
+vec3 surface_wear(vec3 c, vec2 xz, float fine, out float oil) {
+	oil = 0.0;
+	if (weathering <= 0.0) {
+		return c;
+	}
+	int kind = int(wear_kind + 0.5);
+	vec3 o = c;
+	if (kind == 0 || kind == 4) {
+		// Asfalto (e cimento) envelhecido: tons largos de remendo e de piso mais gasto (cinza claro)
+		float age = wx_fbm2(xz * 0.025 + 3.0);
+		o = mix(o * 0.78, o * 1.28 + 0.014, smoothstep(0.3, 0.75, age));
+		o *= 0.88 + 0.24 * wx_fbm2(xz * 0.18);
+		// Brita aparecendo: pontinhos claros e escuros redondos, só perto
+		vec2 agp = xz * 7.0;
+		vec2 agc = floor(agp);
+		float ag = wx_hash2(agc);
+		float dot_ag = 1.0 - smoothstep(0.12, 0.2, length(fract(agp) - 0.5 - (vec2(wx_hash2(agc + 1.0), wx_hash2(agc + 2.0)) - 0.5) * 0.5));
+		o *= 1.0 + (step(0.8, ag) * 0.28 - step(ag, 0.12) * 0.2) * dot_ag * fine;
+		// Manchas de óleo: escuras, arredondadas, espalhadas (maiores no cimento)
+		float cellm = kind == 4 ? 4.0 : 6.0;
+		vec2 oc = floor(xz / cellm);
+		float oh = wx_hash2(oc + 11.0);
+		vec2 ocenter = (oc + 0.2 + 0.6 * vec2(wx_hash2(oc + 3.0), wx_hash2(oc + 7.0))) * cellm;
+		float orad = mix(0.25, kind == 4 ? 1.3 : 0.7, wx_hash2(oc + 5.0));
+		float od = length((xz - ocenter) * vec2(1.0, 1.35)) / orad + (wx_noise2(xz * 3.0) - 0.5) * 0.5;
+		oil = step(kind == 4 ? 0.55 : 0.72, oh) * (1.0 - smoothstep(0.6, 1.0, od));
+		o = mix(o, o * 0.45, oil * 0.75);
+		if (kind == 0) {
+			// Trincas seladas com piche: linhas escuras sinuosas, em parte do asfalto
+			float crack_n = wx_noise2(xz * 0.22 + 9.0) * 0.7 + wx_noise2(xz * 0.9) * 0.3;
+			float crack = 1.0 - smoothstep(0.0, 0.018 + fwidth(crack_n) * 1.2, abs(crack_n - 0.5));
+			crack *= smoothstep(0.6, 0.74, wx_noise2(xz * 0.05 + 2.0));
+			o = mix(o, vec3(0.012, 0.012, 0.013), crack * 0.8 * mix(0.35, 1.0, fine));
+		} else {
+			// Marcas de pneu no cimento dos boxes
+			float tyre = smoothstep(0.62, 0.8, wx_noise2(vec2(xz.x * 0.4, xz.y * 0.05)) * wx_noise2(xz * 0.15));
+			o = mix(o, o * 0.6, tyre * 0.6);
+		}
+		o = mix(o, vec3(wx_luma(o)), 0.3);
+	} else if (kind == 1) {
+		// Zebra: tinta lascada (aparece o cimento por baixo), borracha preta e terra
+		o *= mix(1.0, 0.7, smoothstep(0.4, 0.9, wx_luma(o)));
+		float chip = smoothstep(0.56, 0.68, wx_fbm2(xz * 1.6 + 5.0));
+		o = mix(o, vec3(0.16, 0.155, 0.14), chip * 0.7);
+		float rubber = smoothstep(0.4, 0.75, wx_fbm2(xz * vec2(0.6, 0.6) + 2.0));
+		o = mix(o, o * 0.3 + vec3(0.008), rubber * 0.6);
+		o = mix(o, o * vec3(0.7, 0.62, 0.5), wx_blotch(vec3(xz.x, 0.0, xz.y), 4.0) * 0.4);
+		o = mix(o, vec3(wx_luma(o)), 0.15);
+	} else if (kind == 2) {
+		// Cascalho: poeira clara em manchas e pedras de tons diferentes
+		o = mix(o, vec3(wx_luma(o)), 0.25);
+		o *= 0.82 + 0.36 * wx_fbm2(xz * 0.3);
+		o = mix(o, o * vec3(1.15, 1.08, 0.95) + 0.02, smoothstep(0.55, 0.8, wx_noise2(xz * 0.12)) * 0.4);
+	} else {
+		// Faixa pintada: tinta gasta, falhando (aparece o escuro do asfalto)
+		float worn = smoothstep(0.55, 0.75, wx_fbm2(xz * 2.2 + 1.0));
+		o = mix(o * (0.85 + 0.15 * wx_noise2(xz * 0.4)), vec3(0.07, 0.07, 0.075), worn * 0.7);
+	}
+	return mix(c, o, weathering);
+}
+
 #ifdef SURFACE_NEON
 // Cor de uma luz distante pela coluna `id` (uma das 8 de neon_tones: letreiros, refletores, janelas).
 vec3 neon_tone(float id) {
@@ -115,6 +188,8 @@ void fragment() {
 		float pebble = smoothstep(0.22, 0.12, length(f)) * clamp(1.0 - length(fwidth(pp)) * 0.8, 0.0, 1.0);
 		c *= 1.0 + (hash(cell + 3.0) - 0.45) * pebble * pebble_strength;
 	}
+	float oil;
+	c = surface_wear(c, world_pos.xz, fade, oil);
 #ifdef SURFACE_GLOSS
 	// (a cor do vértice lida como sRGB: a cor escrita no código é a que aparece na tela)
 	c = pow(c, vec3(2.2));
@@ -187,8 +262,8 @@ void fragment() {
 	// Seco: o acabamento de dia (fosco no asfalto). Molhado: liso nas poças, que na chuva viram espelho
 	// (o piso da rugosidade segura o clarão dos refletores numa poça: brilho largo, sem estourar)
 	float wet_rough = mix(1.0, neon_roughness, mix(pool, 1.0, rain_wet * 0.65)) * mix(1.0, mix(0.85, 0.5, puddle), rain_wet);
-	ROUGHNESS = clamp(mix(min(day_roughness + 0.1 * (1.0 - puddle), 1.0), wet_rough, shine) + drops * 0.15, 0.12, 1.0);
-	SPECULAR = mix(day_specular, mix(0.1, neon_specular, mix(pool, 1.0, rain_wet * 0.65)) + 0.08 * rain_wet, shine);
+	ROUGHNESS = clamp(mix(min(day_roughness + 0.1 * (1.0 - puddle), 1.0), wet_rough, shine) + drops * 0.15 - oil * 0.35, 0.12, 1.0);
+	SPECULAR = mix(day_specular, mix(0.1, neon_specular, mix(pool, 1.0, rain_wet * 0.65)) + 0.08 * rain_wet, shine) + oil * 0.15;
 #elif defined(SURFACE_HEX)
 	ROUGHNESS = hex_roughness;
 	SPECULAR = hex_specular;

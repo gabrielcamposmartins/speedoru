@@ -3,10 +3,17 @@
 // use_heightmap: os vértices (PlaneMesh) são deslocados pela textura de altura (TrackTerrain: R =
 // altura, G = relevo de base, a altura da parte plana); sem ela (anel de montanhas, topo dos muros
 // do corte) a altura já vem na malha e base_height faz o papel do relevo de base.
+// Com desgaste (weathering.gdshaderinc: pistas reais e Vale Real) o chão fica de verdade: grama
+// menos saturada com manchas secas e variação de tom, terra exposta e lama em manchas, faixas de
+// corte mais discretas, rocha com escorridos e musgo no alto dos penhascos.
 shader_type spatial;
 render_mode diffuse_toon, specular_disabled;
 
 #include "res://shaders/track/terrain_common.gdshaderinc"
+#include "res://shaders/track/weathering.gdshaderinc"
+
+// Estilo realista (posto pelo render_style.gd)
+uniform bool realistic = false;
 
 uniform bool use_heightmap = true;
 uniform sampler2D heightmap : filter_nearest, repeat_disable;
@@ -59,12 +66,13 @@ void fragment() {
 	float y = world_pos.y;
 	float slope = 1.0 - clamp(world_normal.y, 0.0, 1.0);
 	float dist = length(world_pos - CAMERA_POSITION_WORLD);
-	vec3 c = tc_grass_color(xz);
+	float fine = 1.0 - smoothstep(30.0, 120.0, dist);
+	vec3 c = wx_grass(tc_grass_color(xz), xz, fine);
 
 	// Faixas do cortador de grama só na área plana do parque
 	float flat_area = 1.0 - smoothstep(0.05, 0.6, rise);
 	float stripe = mod(floor(xz.x / stripe_width), 2.0);
-	c *= 1.0 - 0.07 * stripe * flat_area;
+	c *= 1.0 - 0.07 * (1.0 - 0.45 * weathering) * stripe * flat_area;
 
 	// Florzinhas e trevos (somem com a distância)
 	vec2 fp = xz * 1.4;
@@ -76,6 +84,10 @@ void fragment() {
 		float spot = smoothstep(0.16, 0.1, length(fract(fp) - o));
 		c = mix(c, tc_flower_color(tc_hash(cell + 5.3)), spot * near);
 	}
+
+	// Desgaste: terra exposta e lama em manchas (grama gasta), mais nas encostas suaves
+	float soil = wx_soil(xz, slope) * (1.0 - smoothstep(0.42, 0.55, slope));
+	c = mix(c, wx_soil_color(xz, fine), soil * 0.9);
 
 	// Montanhas: faixa de floresta, rocha e neve (bordas irregulares)
 	float n = tc_fbm(xz / 140.0);
@@ -91,6 +103,14 @@ void fragment() {
 	rock *= 0.9 + 0.2 * tc_noise(xz / 5.0 + y / 4.0);
 	float high_rock = smoothstep(320.0, 380.0, y + n * 80.0);
 	float cliff = smoothstep(0.42, 0.58, slope);
+	// Rocha velha: menos colorida, escorridos escuros descendo e musgo nas bordas de cima
+	if (weathering > 0.0) {
+		vec3 rn = normalize(world_normal);
+		vec3 rock_w = wx_desat(rock, 0.25) * (0.82 + 0.36 * wx_fbm3(world_pos * 0.18));
+		rock_w = mix(rock_w, rock_w * vec3(0.55, 0.54, 0.5), wx_streaks(world_pos * 0.6, rn, fine) * 0.7);
+		rock_w = wx_moss(rock_w, world_pos, rn, fine, 0.0, 0.6);
+		rock = mix(rock, rock_w, weathering);
+	}
 	c = mix(c, rock, max(cliff, high_rock));
 	// Borda de grama mais clara no alto dos penhascos
 	float lip = smoothstep(0.25, 0.4, slope) * (1.0 - cliff);

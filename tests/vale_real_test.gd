@@ -73,9 +73,9 @@ func _run() -> void:
 	_check(track.layout.medieval and TrackMaterials.stone, "pista medieval: construções em pedra de castelo")
 	var barrier_mat := TrackMaterials.barrier() as ShaderMaterial
 	_check(barrier_mat != null and barrier_mat.shader.resource_path.ends_with("castle_stone.gdshader"), "barreiras com o shader de pedra")
-	var ads := TrackMaterials.ads() as StandardMaterial3D
-	_check(ads != null and ads.albedo_texture != null and ads.albedo_texture.resource_path.ends_with("heraldry_atlas.png"),
-		"anúncios trocados pelos panos de brasão")
+	var ads := TrackMaterials.ads() as ShaderMaterial
+	var atlas: Texture2D = ads.get_shader_parameter("atlas") if ads else null
+	_check(atlas != null and atlas.resource_path.ends_with("heraldry_atlas.png"), "anúncios trocados pelos panos de brasão")
 	_check(TrackMaterials.shine == "royal", "asfalto com o reflexo do reino")
 	var fence := gen.get_node_or_null("Barriers/Fence") as MeshInstance3D
 	_check(fence == null or fence.mesh == null or fence.mesh.get_surface_count() == 0, "sem alambrado sobre as barreiras")
@@ -182,7 +182,7 @@ func _run() -> void:
 
 	# Construções
 	for path: String in ["MineTunnel/Rock", "MineTunnel/Hill", "MineTunnel/Timber", "MineTunnel/Floor", "Castle/Keep", "Castle/Gate",
-			"Village", "Village/Paving", "Royal/Props", "Royal/Windmill", "Royal/Windmill/Sails"]:
+			"Village", "Village/Paving", "Royal/Props", "Royal/Details", "Royal/Windmill", "Royal/Windmill/Sails"]:
 		_check(gen.get_node_or_null(path) != null, "nó %s" % path)
 	_check(gen.get_node_or_null("Scenery/Blimp0") == null, "sem dirigíveis de anúncio")
 	var lights := 0

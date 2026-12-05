@@ -4,7 +4,10 @@ extends RefCounted
 ## largada), estandartes vermelhos com o leão ao longo da volta, as estátuas dos cavaleiros na Reta
 ## dos Cavaleiros (armadura, lança, escudo e capa, sobre pedestais, com braseiros), braseiros nas
 ## chegadas das curvas, o moinho de vento no Grampo do Moinho (as pás giram) e os fardos de feno na
-## Reta da Colheita.
+## Reta da Colheita. Os lugares com a cara de cada trecho (lenhador, forja, fazenda, torneio, a
+## Coroa...) ficam em royal_details.gd.
+
+const RoyalDetails := preload("res://scripts/track/royal_details.gd")
 
 ## Estandartes: intervalo (m) ao longo da volta e afastamento além da barreira.
 const BANNER_EVERY := 46.0
@@ -42,6 +45,7 @@ static func build(track: RaceTrack, terrain: TrackTerrain, parent: Node3D) -> vo
 	_hay(track, world, terrain, kit)
 	kit.commit(root, "Props")
 	_windmill(track, world, terrain, root)
+	RoyalDetails.build(track, world, terrain, root)
 
 
 ## Lugar livre para um objeto logo atrás da barreira em s, do lado `side`: fora dos boxes, das

@@ -3,6 +3,9 @@ extends SceneTree
 ##   godot --headless --path . -s res://tests/weather_test.gd
 ## * sorteio: com o clima no padrão chove em ~10% das corridas (sorteio com semente), "Chuva" chove
 ##   sempre, e nas pistas sem chuva (Atlantis Abyss, Sky Aerobase, Rainbow Raceway) nunca;
+## * plano da chuva (Weather.timing): no padrão ela começa durante a corrida e para antes do fim em
+##   parte das vezes; com "Chuva" vai da largada ao fim; a chuva engrossa e a pista molha e seca
+##   aos poucos (next_level, next_wet); o céu de chuva em qualquer ponto do caminho (rainy);
 ## * física: na pista molhada o pneu de chuva é claramente o melhor e os de seco perdem muita
 ##   aderência; no seco o pneu de chuva é o mais lento, esquenta e se gasta mais depressa;
 ## * estoque do torneio (TyreStock): N jogos de cada composto, gasto na largada e no pit stop,
@@ -64,6 +67,7 @@ func _mean(a: PackedFloat32Array) -> float:
 
 func _run() -> void:
 	_draws()
+	_timing()
 	_stock()
 	_tournament()
 	await _physics()
@@ -221,6 +225,93 @@ func _tournament() -> void:
 	st["round"] = 2
 	_check(Tournament.tyres_of(st, "conta_b") == [1, 1, 1], "quem entra com uma pista pela frente recebe um jogo de cada")
 	_check(Tournament.tyres_of(st, "conta_a") == [2, 3, 3], "e quem já estava continua com o que tinha")
+
+
+func _timing() -> void:
+	print("== Chuva que começa e para durante a corrida ==")
+	_check(Weather.timing(Weather.Setting.RAIN) == [0.0, Weather.NEVER], "clima \"Chuva\": chove da largada ao fim")
+	var rng := _rng(20261205)
+	var n := 4000
+	var stop_count := 0
+	var first := 1.0
+	var last := 0.0
+	var shortest := 9.0
+	var longest := 0.0
+	var late_stop := 0.0
+	var bad := 0
+	for k in n:
+		var plan: Array = Weather.timing(Weather.Setting.AUTO, rng)
+		var start := float(plan[0])
+		first = minf(first, start)
+		last = maxf(last, start)
+		if plan.size() != 2 or start <= 0.0 or float(plan[1]) <= start:
+			bad += 1
+		if Weather.stops(plan):
+			stop_count += 1
+			shortest = minf(shortest, float(plan[1]) - start)
+			longest = maxf(longest, float(plan[1]) - start)
+			late_stop = maxf(late_stop, float(plan[1]))
+		elif float(plan[1]) != Weather.NEVER:
+			bad += 1
+	_check(bad == 0, "todo plano tem início e fim em ordem (%d sorteios)" % n)
+	_check(first >= Weather.START_MIN and first < Weather.START_MIN + 0.02 and last <= Weather.START_MAX and last > Weather.START_MAX - 0.02,
+		"no padrão a chuva começa durante a corrida: entre %.0f%% e %.0f%% do percurso" % [first * 100.0, last * 100.0])
+	var share := float(stop_count) / n
+	_check(share > 0.3 and share < 0.5, "ela para antes do fim em %.0f%% das vezes e nas outras vai até a bandeirada" % (share * 100.0))
+	_check(shortest >= Weather.SPELL_MIN - 0.001 and longest <= Weather.SPELL_MAX + 0.001 and late_stop <= Weather.LAST_STOP + 0.001,
+		"quando para, chove por %.0f%% a %.0f%% do percurso (para no máximo aos %.0f%%)" % [shortest * 100.0, longest * 100.0, late_stop * 100.0])
+	_check(not Weather.raining_at([0.3, 0.6], 0.29) and Weather.raining_at([0.3, 0.6], 0.3) and Weather.raining_at([0.3, 0.6], 0.59)
+		and not Weather.raining_at([0.3, 0.6], 0.6) and Weather.raining_at([0.3, Weather.NEVER], 1.0) and not Weather.raining_at([], 0.5),
+		"chove só entre o início e o fim do plano (sem fim: até a bandeirada)")
+	# Transição: a chuva engrossa em RAIN_FADE e a pista molha e seca aos poucos
+	var level := 0.0
+	var wet := 0.0
+	var t := 0.0
+	var t_level := -1.0
+	var t_wet := -1.0
+	var half_wet := -1.0
+	while t < 120.0 and t_wet < 0.0:
+		level = Weather.next_level(level, true, 0.1)
+		wet = Weather.next_wet(wet, level, 0.1)
+		t += 0.1
+		if t_level < 0.0 and level >= 1.0:
+			t_level = t
+		if half_wet < 0.0 and wet >= Weather.WET_LINE:
+			half_wet = t
+		if wet >= 1.0:
+			t_wet = t
+	_check(absf(t_level - Weather.RAIN_FADE) < 0.3, "a chuva chega ao máximo em %.0f s" % t_level)
+	_check(half_wet > 10.0 and t_wet > Weather.WET_TIME and t_wet < Weather.WET_TIME + Weather.RAIN_FADE,
+		"a pista molha aos poucos: passa do ponto do pneu de chuva em %.0f s e fica toda molhada em %.0f s" % [half_wet, t_wet])
+	t = 0.0
+	var t_dry := -1.0
+	while t < 200.0 and t_dry < 0.0:
+		level = Weather.next_level(level, false, 0.1)
+		wet = Weather.next_wet(wet, level, 0.1)
+		t += 0.1
+		if wet <= 0.0:
+			t_dry = t
+	_check(is_zero_approx(level) and t_dry > Weather.DRY_TIME and t_dry < Weather.DRY_TIME + Weather.RAIN_FADE,
+		"sem chuva a pista seca em %.0f s" % t_dry)
+	_check(Weather.surface_grip(MEDIUM, 0.5) < 1.0 and Weather.surface_grip(MEDIUM, 0.5) > Weather.surface_grip(MEDIUM, 1.0)
+		and Weather.compound_pace(WET, Weather.WET_LINE) > Weather.compound_pace(MEDIUM, Weather.WET_LINE)
+		and Weather.compound_pace(WET, 0.3) < Weather.compound_pace(MEDIUM, 0.3),
+		"com a pista meio molhada a aderência fica no meio: o pneu de chuva passa a valer a pena perto de %.0f%% de pista molhada" % (Weather.WET_LINE * 100.0))
+	# Céu: no meio do caminho entre o céu do horário e o de chuva
+	for time in DaylightPresets.TIME_NAMES.size():
+		var base: Dictionary = DaylightPresets.TIMES[time]
+		var full := DaylightPresets.rainy(time)
+		var none := DaylightPresets.rainy(time, 0.0)
+		var half := DaylightPresets.rainy(time, 0.5)
+		var same := true
+		var between := true
+		for key in ["sun_energy", "fog_density", "cloud_coverage", "fill", "rim"]:
+			same = same and is_equal_approx(float(none[key]), float(base[key]))
+			var lo := minf(float(base[key]), float(full[key]))
+			var hi := maxf(float(base[key]), float(full[key]))
+			between = between and float(half[key]) >= lo - 0.0001 and float(half[key]) <= hi + 0.0001
+		_check(same and between and (none["sky_top"] as Color).is_equal_approx(base["sky_top"]),
+			"céu (%s): sem chuva é o do horário; com meia chuva fica entre ele e o céu fechado" % DaylightPresets.TIME_NAMES[time])
 
 
 func _rng(seed_value: int) -> RandomNumberGenerator:

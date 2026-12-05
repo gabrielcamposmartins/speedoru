@@ -537,11 +537,32 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   - Testes: `tests/tyre_model_test.gd`.
 - **Clima e chuva** (`scripts/race/weather.gd`): o clima é uma opção ao lado do horário e do
   ambiente (corrida local, tela dividida, sala online e cada pista do torneio). **Padrão** = 10% de
-  chance de chover em qualquer corrida (`RAIN_CHANCE`); **Chuva** = chove sempre. Na Atlantis
-  Abyss, na Sky Aerobase e na Rainbow Raceway nunca chove (`NO_RAIN`). O `RaceManager` sorteia uma
-  vez por corrida (`_draw_weather`; online quem sorteia é o servidor e todos recebem o mesmo) e
-  liga a chuva com `set_rain`: `F1Car.track_wet` em todos os carros, `Daylight.rain` (céu e chão) e
-  o efeito (`scripts/world/rain_fx.gd`).
+  chance de chuva em qualquer corrida (`RAIN_CHANCE`); **Chuva** = chove da largada ao fim. Na
+  Atlantis Abyss, na Sky Aerobase e na Rainbow Raceway nunca chove (`NO_RAIN`). O `RaceManager`
+  sorteia uma vez por corrida (`_draw_weather`; online quem sorteia é o servidor e todos recebem o
+  mesmo).
+  - **Chuva que começa e para durante a corrida:** no padrão, quando o sorteio dá chuva ela não
+    vale a corrida inteira. `Weather.timing` faz o plano `[início, fim]` em fração do percurso
+    (pelo carro mais adiantado; no treino livre, sobre 10 min): começa entre 5% e 60% e, em metade
+    das vezes, para depois de 20% a 45% do percurso (se isso ainda cai antes dos 95%); nas outras
+    vai até a bandeirada. O clima de agora são três números do `RaceManager`: `rain` (está
+    chovendo), `rain_level` (0 a 1: quanto chove — céu, riscos e som; vai ao máximo ou a zero em
+    12 s, `RAIN_FADE`) e `wet` (0 a 1: quanto a pista está molhada — física de todos os carros,
+    `F1Car.track_wet`, brilho do asfalto e spray; com chuva forte a pista fica toda molhada em
+    ~33 s, e seca ~100 s depois de a chuva parar — dá mais ou menos uma volta para trocar o pneu
+    de chuva, que na pista seca esquenta e acaba depressa: `WET_TIME`, `DRY_TIME`). A aderência de cada
+    composto acompanha o `wet`; o pneu de chuva passa a valer a pena perto de 50% (`WET_LINE`).
+    `_update_weather` anda isso a cada passo de física; `set_rain(true/false)` põe de uma vez
+    (testes e capturas). Online o plano é só do servidor: o estado da prova leva `wx` = [chove,
+    quanto chove, pista molhada] 5 vezes por segundo, o cliente acerta o dele por aí
+    (`_net_weather`) e anda sozinho entre um estado e outro; `settings.rain` diz só que há chuva
+    naquela corrida. Quando o tempo vira, cada piloto recebe o aviso (COMEÇOU A CHOVER / A CHUVA
+    PAROU) e o pneu marcado para o próximo pit stop já muda (o de chuva, ou o de seco; ele pode
+    escolher outro); no grid de uma corrida com chuva no plano aparece PREVISÃO DE CHUVA. O céu
+    fecha e abre aos poucos (`Daylight.rain_amount`, em degraus de 1%, só luz, céu e neblina:
+    `_apply_sky`) e o chão por `Daylight.set_wet`. O efeito de chuva (`scripts/world/rain_fx.gd`)
+    é montado no carregamento de toda corrida com chuva no plano e fica invisível e calado até ela
+    chegar (`level`, `wet`), para não travar na hora.
   - **Física** (`tyre_model.gd`, sem mexer na biblioteca nativa): na pista molhada a aderência de
     cada composto é multiplicada por `Weather.GRIP_WET` (macio 0,62, médio 0,61, duro 0,59, chuva
     1,12): os pneus de seco perdem quase 40% e não esquentam (a água esfria), e o **pneu de chuva**
@@ -549,13 +570,24 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
     de chuva é o mais lento (0,78), esquenta 2,4× e se gasta 2,2× mais depressa (`DRY_HEAT`,
     `DRY_WEAR`); na pista molhada ele se gasta 0,55× (`WET_TRACK_WEAR`: dura mais ou menos como um
     duro no seco). O intermediário existe no modelo, mas não é oferecido ao jogador.
-  - **Bots:** na chuva largam e param com o pneu de chuva; o ritmo sai do mesmo recálculo pela
-    aderência (`_update_bot_tyres`), com 5% de folga (`Weather.BOT_PACE`), porque com o pneu de
-    chuva gasto eles erravam a freada da Parabolica. Em Monza, 3 voltas com 5 bots: a corrida na
-    chuva levou de 5:58 a 6:24 e a seca de 5:41 a 6:19 (`tests/rain_race_test.gd` e
-    `tests/race_test.gd`). Safety car, pit stop obrigatório e penalidades não mudam.
-  - **Jogador:** quando chove o carro já vem com o pneu de chuva (e o pit stop também) e o aviso
-    CHUVA aparece no grid; no seco, um carro configurado com pneu de chuva larga de médio.
+  - **Bots:** com chuva desde a largada, largam e param com o pneu de chuva; o ritmo sai do mesmo
+    recálculo pela aderência (`_update_bot_tyres`), com até 5% de folga conforme a pista molha
+    (`Weather.BOT_PACE`), porque com o pneu de chuva gasto eles erravam a freada da Parabolica. Em
+    Monza, 3 voltas com 5 bots: a corrida na chuva levou de 5:58 a 6:24 e a seca de 5:41 a 6:19
+    (`tests/rain_race_test.gd` e `tests/race_test.gd`). Quando o tempo vira no meio da corrida, o
+    plano de parada do código nativo (uma parada só, na volta `pit_lap`) não basta: o
+    `RaceManager` marca o composto certo e manda o bot ao box na próxima passagem pela entrada
+    (`_review_weather_pits`, `_send_weather_pits`: põe o bot no modo de entrada, como o código
+    nativo faz na volta planejada), inclusive quem já tinha parado. Com chuva vão buscar o pneu de
+    chuva já (uma parte só na volta seguinte); sem chuva voltam ao de seco assim que a pista cai
+    abaixo de 70% (`BOT_DRY_LINE`: macio, médio ou duro pelo que falta de corrida), todos na
+    primeira passagem pela entrada — o pneu de chuva numa pista que seca esquenta e acaba em uma
+    volta — e nunca na última volta. Enquanto andam com o pneu errado (de seco na pista molhada, de
+    chuva na pista seca), o ritmo cai junto com a aderência, com a mesma folga (o perfil de
+    velocidade desce até 0,4 da aderência de um médio no seco). Safety car, pit stop obrigatório e penalidades não mudam.
+  - **Jogador:** quando chove desde a largada o carro já vem com o pneu de chuva (e o pit stop
+    também) e o aviso CHUVA aparece no grid; no seco, um carro configurado com pneu de chuva larga
+    de médio. O seletor de pneus diz o estado da pista (MOLHANDO, MOLHADA, SECANDO, SECA).
 - **Seletor de pneus** (`scripts/ui/tyre_selector.gd`, um por HUD; o mesmo no grid e nos boxes),
   **na parte de baixo da tela**, no centro (`RaceModeHud.TYRE_SELECTOR_BOTTOM`; os avisos "AGUARDE
   AS LUZES APAGAREM", "BOXES · LIMITE 80 KM/H" e a distância até a vaga continuam em cima, com os
@@ -1356,6 +1388,15 @@ a tela dividida e o servidor não têm) e `scripts/ui/engineer_radio.gd` (o pain
 
 `scripts/race/race_control.gd` (direção de prova) e `scripts/race/safety_car.gd`.
 
+- **Safety car pronto desde o carregamento:** montar o modelo, os ~30 materiais e os shaders dele
+  na hora em que a amarela entrava travava o jogo por um instante em quem o recebia (medido no
+  laptop: um quadro de 1,37 s na primeira vez e 80 ms nas seguintes; agora 21 ms). O
+  `RaceControl` monta um safety car ao criar a direção de prova (`_prepare_safety_car`, só com
+  janela), o `SafetyCar.warm_up` desenha o modelo por alguns quadros, menor que um pixel, na frente
+  da câmera (é o desenho que faz o motor compilar shaders e pipelines) e ele fica guardado,
+  invisível (`park`); quando a amarela entra é só mostrar (`deploy`), no jogo local e no cliente
+  online, e ao sair ele volta a ficar guardado para a próxima.
+
 - **Limitador** (P / D-pad ←): corta a tração acima de 80 km/h (indicador LIM no painel). Nos
   boxes é você quem aciona e só você desliga (o pit stop não mexe nele); passar de 80 km/h na pista
   dos boxes continua dando +5 s.
@@ -1646,7 +1687,8 @@ outras (personagem em cel sobre cenário pintado):
   entre 0,04 e 0,96: a pintura **Fosca** (rugosidade 1) deixava a carroceria sem contorno, só com as
   outras peças contornadas.
 - **Luz toon no que é sólido.** Construções, objetos, árvores e chão usam `diffuse_toon` (dois
-  degraus de luz, com `RIM` claro na borda). Fogem disso de propósito, por material: a **pelúcia**,
+  degraus de luz, com `RIM` claro na borda; no estilo realista viram Burley, e nas pistas com
+  desgaste a borda some: veja "Desgaste do tempo" abaixo). Fogem disso de propósito, por material: a **pelúcia**,
   a **lã** e o **leito/rocha de Atlantis** (`diffuse_lambert_wrap`, luz envolvente, sem degrau), o
   **metal da Sky Aerobase** (`diffuse_burley` + reflexo), a **água** e o **vidro transparente**
   (reflexo de verdade). Neon, LED, telões, feixes e hologramas são `unshaded` (só acendem).
@@ -1659,6 +1701,58 @@ outras (personagem em cel sobre cenário pintado):
 
 Postes e pilares continuam em `MeshBuilder.posts()` / `TrackMaterials.plain()` (material liso, sem
 juntas de painel).
+
+### Desgaste do tempo (pistas reais e Vale Real)
+
+Nas pistas reais (**Monza, Suzuka, Mônaco, Las Vegas**) e no **Circuito Vale Real** o cenário deixa
+a cara de pintado à mão: os shaders misturam ruídos (em espaço de mundo, então nada se repete de
+uma peça para outra) para simular sujeira, limo e defeitos do tempo, cada material com o seu tipo.
+As outras pistas de fantasia (Rainbow Raceway, Atlantis Abyss, Sky Aerobase) continuam com o desenho
+limpo.
+
+- **Como liga:** o uniform global `weathering` (declarado no `project.godot`, 0 a 1) é posto pelo
+  `RaceTrack` ao gerar cada pista: 1, menos no céu, no fundo do mar e nas nuvens. As funções ficam
+  em `shaders/track/weathering.gdshaderinc` (prefixo `wx_`) e com 0 devolvem a cor sem mexer.
+- **O que cada material recebe:**
+  - **Concreto, reboco, pintura** (`building_common`: barreiras, boxes, arquibancadas, objetos,
+    casas): menos saturação, os brancos de papel escurecem para tom de concreto, variação de tom
+    larga, poros, manchas de umidade, **escorridos de chuva** nas faces de pé, terra acumulada no
+    que olha para cima e respingo de terra no pé das paredes (`wx_aged`).
+  - **Pedra da Vale Real** (`castle_stone`): o mesmo, mais **limo e musgo** nas juntas, no alto dos
+    blocos e em manchas, e pintas de líquen (`wx_moss`); a **madeira** acinzenta e mancha nas pontas
+    (`wx_wood`); os **telhados** ganham musgo entre as telhas.
+  - **Ferro, aço e ouro da Vale Real** (`royal_iron.gdshader`, no lugar do StandardMaterial3D de
+    `RoyalLook.metal()`): o ferro escuro enferruja em pintas e escorridos (`wx_rust`); o aço claro e
+    o ouro só embaçam.
+  - **Prédios da cidade** (`city_building`): o desgaste do concreto fora do vidro, mais um
+    escorrido escuro debaixo de cada janela.
+  - **Chão da cidade** (`city_ground`): pisos mais escuros, manchados, com chiclete, óleo, juntas
+    sujas e faixas mais pisadas; jardins com grama de verdade e terra aparecendo; muros de arrimo
+    com limo nas juntas.
+  - **Terreno** (`terrain`): grama menos saturada, com variação de tom e **manchas de grama seca**
+    (`wx_grass`), **terra exposta e lama** em manchas (`wx_soil`, mais nas encostas suaves), faixas
+    de corte mais discretas, rocha com escorridos e musgo no alto dos penhascos. A **grama 3D**
+    usa as mesmas contas (some onde o chão é terra) e ganha pontas secas e lâminas mortas.
+  - **Árvores e pinheiros** (`tree`, `tree_leafy`, `pine_fill`): sem a borda dura dos tufos de cel,
+    tufos em duas escalas, a parte de baixo da copa mais escura, **folhas e agulhas secas** em
+    manchas; casca irregular com musgo no pé do tronco. **Folhas no chão** (`leaf`) ficam secas.
+  - **Piso da pista** (`track_surface_common`, pelo `wear_kind` que o `TrackMaterials.surface()`
+    põe): **asfalto** com tons de remendo e de piso gasto, brita aparecendo, **manchas de óleo**
+    (mais lisas, brilham um pouco) e **trincas seladas com piche**; **zebras** com a tinta lascada,
+    borracha preta e terra; **cascalho** com poeira; **faixas pintadas** falhando; **cimento dos
+    boxes** com óleo e marcas de pneu.
+  - **Anúncios e panos de brasão** (`ad_board.gdshader`, no lugar do StandardMaterial3D de
+    `TrackMaterials.ads()`): impressão desbotada, encardida e com escorridos.
+  - **Vidro** sem as faixas diagonais de desenho, com película de poeira e marcas de chuva;
+    **alambrado** com manchas e pontos de ferrugem; **bandeiras** e **estandartes** desbotados, a
+    barra de baixo dos panos encardida; **barcos** de Mônaco com limo na linha d'água.
+- **No estilo realista**, nessas pistas, a borda de luz (`RIM`, coisa de desenho) some e o relevo
+  do normal map fica também à noite (no toon ele vira manchas). No estilo anime o desgaste aparece
+  igual, com a luz toon.
+- **Custo:** medido no laptop (RTX 3050), mesmas câmeras alternando `weathering` 0 e 1: Monza 13,9
+  → 14,3 ms de GPU, Mônaco 7,4 → 7,3, Vale Real 14,1 → 14,0 (dentro da variação da máquina).
+- **Como conferir:** `tests/style_shots.gd` (as mesmas vistas em qualquer pista) e, para a Vale Real,
+  `tests/vale_real_shots.gd`.
 
 ### Asfalto com reflexo
 
@@ -1719,15 +1813,18 @@ os presets ficam em `scripts/world/daylight_presets.gd`. Trocar é instantâneo,
   (0,43 em vez de 0,3), preenchimento e contorno um pouco mais fortes e o céu um tom acima; a
   exposição quase não mudou (1,18), para neons e refletores não estourarem. As pistas com luz
   própria (Atlantis, por exemplo) subiram junto.
-- **Clima (chuva):** `Daylight.rain` troca o preset do horário pelo `DaylightPresets.rainy(horário)`
-  (céu encoberto e cinza, sol fraco e difuso, mais neblina) e põe o uniform global `rain_wet` em 1
-  (asfalto molhado, veja "Asfalto com reflexo"). O efeito da chuva é o `scripts/world/rain_fx.gd`,
+- **Clima (chuva):** `Daylight.rain_amount` (0 a 1: quanto chove) mistura o preset do horário com
+  o `DaylightPresets.rainy(horário, quanto)` (céu encoberto e cinza, sol fraco e difuso, mais
+  neblina), e `Daylight.set_wet` põe o uniform global `rain_wet` (asfalto molhado, veja "Asfalto
+  com reflexo") em quanto a pista está molhada; `Daylight.rain = true/false` liga ou desliga os
+  dois de uma vez. A chuva pode começar e parar durante a corrida (veja "Clima e chuva"). O efeito da chuva é o `scripts/world/rain_fx.gd`,
   feito para custar pouco: **uma malha só** (um cilindro em volta da câmera, desenhado em espaço de
   câmera pelo `shaders/track/rain_streaks.gdshader`, com três camadas de riscos calculadas no
   shader: nenhuma partícula de gota), os anéis das gotas no próprio shader do asfalto, um **spray**
   de poucas partículas atrás de cada carro acima de 9 m/s (reusa a malha da fumaça dos pneus) e um
   laço de 2 s de ruído de chuva sintetizado, baixo. Funciona na tela dividida (a malha segue a
-  câmera de cada tela). Fora da chuva nada disso existe na cena.
+  câmera de cada tela). Numa corrida sem chuva no plano nada disso existe na cena; numa com chuva
+  o efeito nasce no carregamento, invisível e calado até ela chegar.
 
 ## Sons do carro
 
@@ -2931,12 +3028,22 @@ o relevo em `relief`).
   com quebra-mares, torreões nos quatro cantos, estandartes pendurados e tochas; o parapeito é a
   barreira (muro com ameias a 2 m da pista) e o **tabuleiro** entre o asfalto e o parapeito tem
   colisão (piso de escape) — embaixo dele o terreno está cavado.
-- **Castelo e Portão** (`royal_castle.gd`): no morro, muralha de 10 lados com torres redondas, a
-  torre de menagem com torreões, a grande torre (o conjunto passa de 80 m sobre o morro), torres
-  finas, o salão, janelas acesas e flâmulas. Dele desce uma muralha com torres de vigia até o **Portão
-  do Castelo** sobre a pista: duas torres quadradas com ameias e telhado, o arco (vão de 8,4 m no
-  meio), a grade de ferro levantada, o escudo do leão, estandartes, tochas e braseiros. Sem colisão
-  sobre a pista (as torres ficam atrás do muro).
+- **Castelo e Portão** (`royal_castle.gd`): no morro, muralha de 10 lados com torres redondas (todas
+  com flâmula), **contrafortes** e, pano sim pano não, um **grande pano de brasão**; no pano virado
+  para o Grampo do Castelo fica a **casa do portão** (corpo saliente com ameias entre duas torres de
+  ardósia, arco com a grade meio descida, o escudo do leão entre panos roxos, tochas) e dela sai uma
+  **calçada** entre muretas, estandartes e braseiros. Dentro: a torre de menagem com torreões, cordões
+  de pedra e dois panos de 11 m na face virada para a pista, a grande torre (o conjunto passa de 80 m
+  sobre o morro), torres finas de **ardósia** (`SLATE`), o salão com rosácea acesa nos oitões e um
+  campanário, janelas acesas. Fora da muralha, no alto do morro, os oito casebres do **burgo**
+  (`_burgh`). Do castelo desce uma muralha com torres de vigia (uma a cada três panos) até o **Portão
+  do Castelo** sobre a pista: duas torres quadradas de **dois corpos** (embasamento, cordão a meia
+  altura, **mata-cães** sob a cornija, o segundo corpo recuado com ameias e o telhado, **guaritas**
+  redondas de ardósia nos cantos de fora), o arco (vão de 8,4 m no meio) com mísulas sob as ameias, a
+  grade de ferro descida até 5,6 m, o escudo do leão entre dois panos roxos, estandartes, tochas e
+  braseiros; o muro do lado de dentro leva panos de brasão. Na chegada (`_gate_guard`), dos dois
+  lados, atrás do muro: uma **estátua de cavaleiro** de guarda (a 30 m do portão), um braseiro e um
+  estandarte roxo alto. Sem colisão sobre a pista (as torres ficam atrás do muro).
 - **Túnel da Mina** (`mine_tunnel.gd`): galeria escavada num **morro de rocha que é uma malha** (o
   terreno embaixo é plano; grama no alto e rocha nas encostas, o shader do terreno): paredes e teto de
   rocha irregular, pórticos de madeira a cada 8 m, lanternas penduradas com luz quente, chão de terra
@@ -2945,17 +3052,72 @@ o relevo em `relief`).
   picaretas cruzadas, tochas, pedras e o corte de rocha na chegada. Sondas de reflexo com ambiente
   escuro deixam o interior na penumbra de dia.
 - **Vila do Mercado** (`market_village.gd`): dos dois lados da Rua do Mercado e da chicane, atrás do
-  muro: calçamento de pedra, **barracas de feira** (toldo listrado, balcão, cestos de frutas, pães e
-  abóboras), caixotes e barris, e as **casas de enxaimel** (térreo de pedra, reboco claro com vigas
-  escuras, andar de cima saliente, telhado de duas águas, chaminé, tabuleta, janelas acesas à noite);
-  a **Torre do Relógio** (quatro mostradores acesos) na saída da chicane. O lado de dentro das curvas
-  fechadas fica sem casas.
+  muro. O **calçamento** vai em três faixas que acompanham o terreno (antes era um plano só na
+  inclinação da pista: de um lado afundava no chão e não aparecia). **Feira**: barracas de toldo
+  listrado com a saia em bicos, fundo de pano, balcão e uma de quatro mercadorias sorteadas (frutas
+  e legumes, pães, rolos de pano, potes), réstias e panos pendurados na trave, lanterna, sacos, cestos
+  e barril; entre elas, carroças, pilhas de barris e caixotes. **Casas** de quatro tipos sorteados,
+  com recuos, larguras, alturas e cores de reboco diferentes: a de enxaimel (andar de cima saliente
+  sobre mísulas), a **casa-torre** (estreita, quatro andares, oitão para a rua), a **de pedra** (oitão
+  em degraus, telhado de ardósia) e a **estalagem** (larga, com balcão, tabuleta com emblema dourado,
+  lanterna, banco e barris). Todas com janelas de caixilho (`_window`: moldura, travessas, venezianas
+  coloridas, floreira em parte delas), porta com verga, ombreiras e degrau (`_door`), cumeeira,
+  **águas-furtadas** (telhado ao longo da rua) ou oitão com tabeiras, pendural e janelinha de sótão
+  (telhado de frente), chaminé com capelo; algumas com um pano de brasão na fachada, tabuleta e vasos
+  na porta. Atrás delas, nos trechos retos, uma **segunda fila** esparsa (`_back_lot`): casebres,
+  celeiros de palha, telheiros de pedra, hortas e cercas. A **Torre do Relógio** (quatro mostradores
+  acesos com as marcas das horas, cordões, contrafortes, o escudo, panos e tochas) na saída da
+  chicane, com a **pracinha do chafariz** ao lado (tanque octogonal, coluna com duas bacias, o leão
+  dourado, bancos); mais adiante, do outro lado da rua, o **poço coberto** e a **capela** (nave de
+  pedra com o oitão para a rua, porta em arco, rosácea acesa, cruz, janelas altas e contrafortes,
+  torre do sino com flecha de ardósia, cemitério murado). O lado de dentro das curvas fechadas fica
+  sem casas; a rua dos pedestres (entre as barracas e as casas) fica livre.
 - **Objetos do reino** (`royal_props.gd`): o **Arco da Largada** de pedra (torre do lado da
   arquibancada, pilar sobre o muro dos boxes, viga com ameias e o escudo; segura as luzes de largada
   do `TrackProps`), estandartes com o leão a cada ~46 m, as **estátuas dos cavaleiros** na Reta dos
   Cavaleiros (armadura, elmo com penacho, capa, lança com flâmula e o escudo do leão, sobre pedestais,
   com braseiros e estandartes entre elas), braseiros na chegada das curvas fechadas, o **moinho de
   vento** ao lado da Subida do Moinho (as pás giram) e medas e fardos de feno na Reta da Colheita.
+- **Detalhes do tema ao longo da volta** (`royal_details.gd`, sem `class_name`: o `RoyalProps`
+  carrega com `preload` e a vila e o castelo com `load`; nó `Royal/Details`): cada trecho tem um
+  lugar com a cara do nome dele, atrás da barreira, só cenário (sem colisão). A lista é
+  `RoyalDetails.SITES` — `[nome, s, lado, afastamento além do que já está construído]` —, na ordem da
+  volta: nos **Esses da Floresta**, pilhas de toras com carroça, tocos com machado e cavalete de
+  serrar; a **cabana do lenhador** com telheiro de lenha; uma **capelinha** de beira de estrada; uma
+  **torre de vigia** de madeira (há outras na Descida do Vale e no Grampo do Moinho). Na **Descida do
+  Vale**, o **círculo de pedras** erguidas (dois trílitos, a pedra do altar). Na **Curva do
+  Lenhador**, o acampamento (toras, barracas, fogueira, tronco derrubado). Na **Curva da Muralha**, os
+  restos da **muralha velha** acompanhando a curva (panos quebrados, torre em ruína, blocos caídos,
+  hera) e as barracas de uma guarda. No **Grampo do Castelo**, o **acampamento do cerco**: trabuco
+  (~21 m com o braço), munição empilhada, tenda e barracas da guarda, fogueira, cavaletes de lanças e
+  de escudos, estacas. Na **Descida da Mina**, o **garimpo**: trilhos com vagonetes de minério e
+  cristais azuis acesos, guincho sobre o poço, monte de minério, escoras, o cavalete das picaretas
+  cruzadas. Nos **Esses do Vale**, o **cercado das ovelhas** com o abrigo do pastor, a **ruína de uma
+  torre** e outra capelinha. Na **Reta da Colheita** (do lado sem público), a **fazenda** (celeiro de
+  palha, carroça de feno, medas, galinheiro, cercas) e dois **trigais** de 76 m (leiras douradas em
+  cunha) com espantalhos e fardos. Na **Curva do Ferreiro** (por fora, no fim da reta), a **forja**:
+  telheiro, fornalha com chaminé e brasa acesa (uma luz à noite), fole, bigorna com martelo, tina,
+  rebolo, espadas, escudos e ferraduras, a tabuleta da bigorna e a casa do ferreiro. Na **Subida do
+  Moinho**, a **casa do moleiro**, sacos de farinha, a carroça e a mó. Na **Reta das Bandeiras**, o
+  **campo do torneio**: uma fileira de mastros de 11,5 a 13 m com bandeiras compridas a reta inteira,
+  a **liça** de 68 m com pano vermelho e dourado, o estafermo, cavaletes de lanças e escudos, o
+  **camarote** (tablado, toldo listrado, dois tronos), oito **pavilhões** redondos listrados e
+  barracas, fogueiras, carroças. Na **Curva da Coroa**, no fim da reta, a **Coroa do Reino**: coroa
+  dourada de quatro arcos com pedras e forro vermelho sobre um pedestal octogonal com os escudos do
+  leão (~18 m ao todo, `CROWN_SCALE`), numa praça calçada com braseiros e estandartes.
+  As peças são funções estáticas reaproveitadas (toras, toco, cerca, casebre, carroça, tendas,
+  mastro, fogueira, torre de vigia, anel, cavaletes, ovelha, espantalho, trigal, trabuco, vagonete,
+  cristal); as grandes saem ampliadas pelo referencial (`_at(..., escala)`) para serem lidas de
+  dentro do carro. Cada lugar **abre uma clareira** (`_clear`: a faixa da pista de 30 a 40 m antes
+  dele até o fundo dele, da barreira para fora, com `track.add_wide_footprint`), senão a linha de
+  árvores junto da cerca o esconde. Tudo vai num `RoyalLook.Kit` só (poucos nós) e são sete luzes de
+  fogo novas na pista inteira (lenhador, cerco, forja, torneio, Coroa e duas no portão do castelo).
+  Custo medido (laptop, câmeras fixas, antes/depois alternados duas vezes): as construções do reino
+  (vila, castelo, objetos) foram de 128.688 para 275.748 triângulos e de 44 para 57 nós, num quadro
+  que já desenha de 6,5 a 9,6 milhões de primitivas; o tempo de quadro ficou igual na vila (7,2 →
+  7,4 ms e 7,8 → 7,8 ms) e na largada (10,1 → 10,0 ms) e caiu onde as clareiras tiraram árvores
+  (floresta 13,5 → 9,5 ms, portão 13,0 → 8,1 ms, Reta das Bandeiras 11,4 → 9,1 ms, Coroa 12,2 → 9,2
+  ms).
 - **Noite**: asfalto molhado refletindo o fogo; janelas do castelo, das casas e das torres todas
   acesas (de dia, só algumas: alfa da cor de vértice no `royal_glow`); braseiros, tochas e lanternas com
   luz (251 luzes no grupo `night_lights`, dosadas pelo `NightLightBalance`).
@@ -2969,6 +3131,7 @@ o relevo em `relief`).
   grid e boxes, as construções, as áreas sem árvores, o chão plano sob a vila e o portão, e um carro
   parado na ponte, no túnel e na subida do portão); capturas em `tests/vale_real_shots.gd` (com
   janela, `--offline`).
+- Capturas (`tests/vale_real_shots.gd`): além das de antes, há as da vila de perto (`vila_feira`, `vila_casas`, `vila_chafariz`, `vila_poco`, `vila_capela`, `vila_capela_alto`, `vila_fundos`), do castelo (`castelo_portao`, `castelo_burgo`), da guarda do portão (`portao_guarda`) e duas de cada lugar de `RoyalDetails.SITES` (`d_<nome>` de quem chega pela pista e `d_<nome>_alto`), mais `d_torneio_reta`, `d_torneio_lica`, `d_torneio_tendas`, `d_coroa_reta`, `d_trigal_reta` e `d_forja_reta`. O 4º argumento aceita `d_*` (todos os que começam assim). O HUD e o rádio do engenheiro ficam escondidos nas capturas. `tests/vale_real_test.gd` confere também o nó `Royal/Details`.
 
 ## Vitrine: balões de personagem, outdoors e murais
 
@@ -3185,6 +3348,8 @@ liberada pelo nível) e paga.
   - **Protocolo 14** (`NetProtocol.VERSION`): clima, moods por pista, pneu escolhido no grid
     (`race_cmd` `start_compound`) e estoque de pneus. O servidor precisa ser atualizado junto com
     o cliente.
+  - **Protocolo 15**: chuva que começa e para durante a corrida (o clima de agora vem no estado
+    da prova, `wx`). O servidor precisa ser atualizado junto com o cliente.
 - **Comportamento** (`scripts/net/behavior.gd`): pontuação de 0 a 100 por conta (começa em 80; fica
   em `counters.behavior`, só o servidor escreve). Cada colisão em que o jogador é o culpado
   (penalidade COLISÃO do diretor de prova) tira 6 se a vítima é outro jogador ou 2 se é um bot, e
@@ -3440,7 +3605,9 @@ godot --headless --path . -s res://tests/ccd_probe.gd       # carro não "para d
 godot --headless --path . -s res://tests/highspeed_probe.gd # pneus em alta velocidade: carga, aderência, boost, toque de direção, batente
 godot --headless --path . -s res://tests/engineer_test.gd   # engenheiro no rádio: falas de início/fim/colisão sempre e alternadas, intervalo de 10 a 30 s, fila, configurações e uma corrida
 godot --headless --path . -s res://tests/tournament_test.gd # torneio (pontos, placar entre corridas, intervalo, horário/ambiente/clima por pista, pneus limitados), comportamento (variação e grid) e card de jogador; abre o próprio servidor
-godot --headless --path . -s res://tests/weather_test.gd -- --offline    # clima: sorteio de 10% com semente, pistas sem chuva, aderência por composto, estoque de pneus, moods do torneio e carros na pista molhada e seca
+godot --headless --path . -s res://tests/rain_change_test.gd -- --offline  # chuva que começa aos 17% e para aos 55% de uma corrida de 6 voltas: avisos, pista molhando e secando aos poucos, bots indo buscar o pneu de chuva e voltando ao de seco, estado para os clientes
+godot --headless --path . -s res://tests/online_rain_test.gd -- --offline  # o mesmo num servidor hospedado com um cliente de verdade: a chuva chega e vai embora no cliente pelo estado da prova
+godot --headless --path . -s res://tests/weather_test.gd -- --offline    # clima: sorteio de 10% com semente, plano da chuva (começa durante a corrida, para ou não), transição da chuva e da pista, pistas sem chuva, aderência por composto, estoque de pneus, moods do torneio e carros na pista molhada e seca
 godot --headless --path . -s res://tests/tyre_grid_test.gd -- --offline  # pneu escolhido no grid e pneus limitados numa corrida: gasto na largada e no pit stop, esgotado recusado, jogo usado
 godot --headless --path . -s res://tests/rain_race_test.gd -- --offline  # corrida de 3 voltas na chuva: bots com pneu de chuva, pit stop obrigatório, ritmo recalculado
 godot --path . -s res://tests/capture_tyre_selector.gd -- <pasta> [clima 0/1] [estoque "a,b,c"] [prefixo] [telas 1/2] --offline # seletor de pneus no grid e nos boxes

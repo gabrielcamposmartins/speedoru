@@ -88,10 +88,19 @@ var local_entries: Array[RaceEntry] = []
 var line: RacingLine
 var race_time := 0.0
 var laps := 10
-## Chove nesta corrida? Sorteado ao carregar a cena pelo clima escolhido (Weather); em rede vem do
-## servidor. Vale para a física de todos os carros (F1Car.track_wet), o céu e o chão (Daylight.rain)
-## e o efeito de chuva (RainFx).
+## Clima da corrida (scripts/race/weather.gd); em rede o servidor decide e todos recebem o mesmo.
+## * `rain_planned`: o sorteio deu chuva nesta corrida (em algum momento dela), feito ao carregar a
+##   cena pelo clima escolhido;
+## * `rain_plan`: [início, fim] da chuva em fração do percurso (vazio sem chuva e no cliente);
+## * `rain`: está chovendo agora;
+## * `rain_level` (0 a 1): quanto chove agora (céu, riscos de chuva e som);
+## * `wet` (0 a 1): quanto a pista está molhada agora. É o que vale para a física de todos os
+##   carros (F1Car.track_wet), o brilho do asfalto e o spray.
 var rain := false
+var rain_planned := false
+var rain_plan: Array = []
+var rain_level := 0.0
+var wet := 0.0
 var fastest_lap := 0.0
 var fastest_entry: RaceEntry
 var leader_finished := false
@@ -249,31 +258,64 @@ func _exit_tree() -> void:
 
 ## Decide o clima desta corrida, uma vez: no jogo local sorteia pelo clima escolhido (o padrão tem
 ## 10% de chance de chuva; "Chuva" força; RaceSettings.force_rain fixa); em rede usa o que o
-## servidor sorteou. Aplica em tudo: física dos carros, céu e chão, efeito de chuva.
+## servidor sorteou. Com chuva, faz o plano dela (Weather.timing: no padrão ela começa durante a
+## corrida e pode parar antes do fim; com "Chuva" vai da largada ao fim) e deixa o efeito de chuva
+## pronto (montado no carregamento, para não travar quando ela chega).
 func _draw_weather() -> void:
 	if _weather_done:
 		return
 	_weather_done = true
-	var wet := false
+	var drawn := false
+	var setting := int(Weather.Setting.AUTO)
+	# Plano fixado (testes): RaceSettings.rain_plan no jogo local, SPEEDORU_RAIN_PLAN no servidor
+	var fixed: Array = []
 	match net:
 		Net.OFF:
-			wet = RaceSettings.force_rain == 1 if RaceSettings.force_rain >= 0 else Weather.draw(RaceSettings.weather, "")
+			fixed = RaceSettings.rain_plan
+			drawn = RaceSettings.force_rain == 1 if RaceSettings.force_rain >= 0 else Weather.draw(RaceSettings.weather, "")
+			# (chuva fixada por testes e capturas: da largada ao fim, salvo RaceSettings.rain_plan)
+			setting = int(Weather.Setting.RAIN) if RaceSettings.force_rain == 1 else RaceSettings.weather
 		Net.SERVER:
-			wet = bool(net_setup.get("rain", false))
+			drawn = bool(net_setup.get("rain", false))
+			setting = int(net_setup.get("weather", 0))
+			fixed = net_setup.get("rain_plan", []) if net_setup.get("rain_plan") is Array else []
 		Net.CLIENT:
-			wet = bool((net_setup.get("settings", {}) as Dictionary).get("rain", false))
-	set_rain(wet and rain_allowed())
+			var st := net_setup.get("settings", {}) as Dictionary
+			drawn = bool(st.get("rain", false))
+			setting = int(st.get("weather", 0))
+	rain_planned = drawn and rain_allowed()
+	rain_plan = []
+	if rain_planned and net != Net.CLIENT:
+		rain_plan = [float(fixed[0]), float(fixed[1])] if fixed.size() >= 2 else Weather.timing(setting)
+	if net != Net.SERVER:
+		RaceSettings.rain = rain_planned
+	# Chove desde a largada: já começa com tudo molhado. No cliente o plano é do servidor: com o
+	# clima "Chuva" ele já começa molhado; no padrão, seco até o estado da prova dizer outra coisa.
+	var from_start := rain_planned and (setting == Weather.Setting.RAIN if net == Net.CLIENT else float(rain_plan[0]) <= 0.0)
+	set_weather(from_start, 1.0 if from_start else 0.0, 1.0 if from_start else 0.0)
 
 
 var _weather_done := false
+var _rain_fx: Node
 
 
-## Liga ou desliga a chuva nesta corrida (também usado pelos testes e capturas).
+## Põe o clima de uma vez, sem transição: chuva forte com a pista toda molhada, ou tempo seco. O
+## plano de chuva da corrida deixa de valer (usado pelos testes e capturas).
 func set_rain(on: bool) -> void:
-	rain = on
-	if net != Net.SERVER:
-		RaceSettings.rain = rain
-	var wet := 1.0 if rain else 0.0
+	rain_plan = []
+	set_weather(on, 1.0 if on else 0.0, 1.0 if on else 0.0)
+
+
+## O clima de agora: chove?, quanto chove (0 a 1) e quanto a pista está molhada (0 a 1).
+func set_weather(raining: bool, level: float, wetness: float) -> void:
+	rain = raining
+	rain_level = clampf(level, 0.0, 1.0)
+	wet = clampf(wetness, 0.0, 1.0)
+	_apply_weather()
+
+
+## Leva o clima de agora para tudo: física dos carros, céu, asfalto e efeito de chuva.
+func _apply_weather() -> void:
 	if player:
 		player.track_wet = wet
 	for e in roster:
@@ -282,16 +324,146 @@ func set_rain(on: bool) -> void:
 	if net == Net.SERVER or not is_inside_tree():
 		return
 	var daylight := get_tree().get_first_node_in_group("daylight") as Daylight
-	if daylight and daylight.rain != rain:
-		daylight.rain = rain
-	var scene := get_parent()
-	var fx := scene.get_node_or_null("RainFx")
-	if rain and fx == null and DisplayServer.get_name() != "headless":
-		fx = RainFx.new()
-		fx.name = "RainFx"
-		scene.add_child.call_deferred(fx)
-	elif not rain and fx:
-		fx.queue_free()
+	if daylight:
+		daylight.rain_amount = rain_level
+	Daylight.set_wet(wet)
+	var needed := rain_planned or rain_level > 0.0 or wet > 0.0
+	if not is_instance_valid(_rain_fx):
+		_rain_fx = null
+	if _rain_fx == null and needed and DisplayServer.get_name() != "headless":
+		_rain_fx = RainFx.new()
+		_rain_fx.name = "RainFx"
+		get_parent().add_child.call_deferred(_rain_fx)
+	elif _rain_fx and not needed:
+		_rain_fx.queue_free()
+		_rain_fx = null
+	if _rain_fx:
+		_rain_fx.set("level", rain_level)
+		_rain_fx.set("wet", wet)
+
+
+## Quanto da corrida já passou (0 a 1, pelo carro mais adiantado); no treino livre, pelo tempo.
+## -1 fora da corrida (grid, classificatória, depois da bandeirada): o clima fica como está.
+func _race_fraction() -> float:
+	if state == State.PRACTICE:
+		return minf(race_time / Weather.PRACTICE_SPAN, 1.0)
+	if state != State.RACING or track == null or laps <= 0:
+		return -1.0
+	var lead := 0.0
+	for e in entries:
+		if not e.retired:
+			lead = maxf(lead, e.progress)
+	return clampf(lead / (laps * track.path.length), 0.0, 1.0)
+
+
+## A cada passo de física. No jogo local e no servidor a chuva começa e para pelo plano; em todos
+## (o cliente também, entre um estado e outro do servidor) a chuva engrossa ou afina e a pista
+## molha ou seca aos poucos.
+func _update_weather(delta: float) -> void:
+	if net != Net.CLIENT and rain_plan.size() >= 2:
+		var fraction := _race_fraction()
+		if fraction >= 0.0 and Weather.raining_at(rain_plan, fraction) != rain:
+			rain = not rain
+			_weather_turned()
+	var level := Weather.next_level(rain_level, rain, delta)
+	var wetness := Weather.next_wet(wet, level, delta)
+	if level != rain_level or wetness != wet:
+		rain_level = level
+		wet = wetness
+		_apply_weather()
+	elif net != Net.SERVER and not is_equal_approx(Daylight.current_wet, wet):
+		# (o Daylight da cena ainda não estava pronto quando o clima foi posto)
+		_apply_weather()
+
+
+## A chuva começou ou parou: avisa os pilotos (em rede o aviso chega do servidor) e troca o pneu
+## marcado para o próximo pit stop de cada um (o de chuva, ou o de seco; ele pode escolher outro).
+## Os bots reveem a parada em _review_weather_pits.
+func _weather_turned() -> void:
+	for e in entries:
+		if not e.is_player or e.finished or e.retired:
+			continue
+		if net != Net.CLIENT:
+			if rain:
+				_notify(e, "COMEÇOU A CHOVER", "A pista vai molhar: pneus de chuva no próximo pit stop", false)
+			else:
+				_notify(e, "A CHUVA PAROU", "A pista vai secar: pneus de seco no próximo pit stop", false)
+		_set_pit_compound(e, _default_pit_compound(e))
+
+
+## Cliente: o clima que veio no estado da prova. Entre um estado e outro o cliente anda sozinho
+## (_update_weather); aqui só acerta o que estiver diferente.
+func _net_weather(raining: bool, level: float, wetness: float) -> void:
+	var turned := raining != rain
+	rain = raining
+	if absf(level - rain_level) > 0.04 or absf(wetness - wet) > 0.04 or ((level <= 0.0 or level >= 1.0) and level != rain_level) \
+			or ((wetness <= 0.0 or wetness >= 1.0) and wetness != wet):
+		rain_level = clampf(level, 0.0, 1.0)
+		wet = clampf(wetness, 0.0, 1.0)
+		_apply_weather()
+	if turned:
+		_weather_turned()
+
+
+## Bots e a mudança do tempo. O plano de parada do bot (uma parada, na volta pit_lap) é do código
+## nativo e só vale para a primeira parada. Quando o tempo vira quem manda o bot ao box é o
+## RaceManager: marca o composto certo (pit_compound) e, na aproximação da entrada dos boxes, põe
+## o bot no modo de entrada, como o código nativo faz na volta planejada. Com chuva vão buscar o
+## pneu de chuva já (uma parte só na volta seguinte, para não irem todos juntos: de pneu de seco na
+## pista molhada o bot anda devagar, mas anda). Sem chuva voltam ao de seco assim que a pista cai
+## abaixo de BOT_DRY_LINE, todos na primeira passagem pela entrada: o pneu de chuva numa pista que
+## seca esquenta e acaba em uma volta, e o de seco numa pista ainda úmida só perde um pouco.
+## _weather_pits: RaceEntry → cruzamentos da linha a partir dos quais ele entra.
+const BOT_DRY_LINE := 0.7
+var _weather_pits := {}
+
+
+func _review_weather_pits() -> void:
+	if state != State.RACING or track == null:
+		return
+	# (a chuva parou e a pista ainda está molhada: quem está de pneu de chuva espera secar)
+	var drying := not rain and wet >= BOT_DRY_LINE
+	for e in entries:
+		if e.bot == null or e.car == null or e.car.config == null or e.finished or e.retired:
+			_weather_pits.erase(e)
+			continue
+		var compound: int = CarConfig.TyreCompound.WET if rain else _bot_dry_compound(e)
+		# O pneu da parada que o bot ainda vai fazer acompanha o tempo
+		if Weather.is_wet_tyre(int(e.bot.pit_compound)) != rain:
+			e.bot.pit_compound = compound
+		if Weather.is_wet_tyre(e.car.config.tyre_compound) == rain or drying:
+			_weather_pits.erase(e)
+		elif not _weather_pits.has(e):
+			_weather_pits[e] = e.crossings + (0 if not rain or randf() < 0.65 else 1)
+
+
+## Pneu de seco para um bot que para agora: pelo que falta de corrida.
+func _bot_dry_compound(e: RaceEntry) -> int:
+	var left := 1.0 - clampf(e.progress / (maxf(laps, 1.0) * track.path.length), 0.0, 1.0)
+	if left < 0.35:
+		return CarConfig.TyreCompound.SOFT
+	return CarConfig.TyreCompound.MEDIUM if left < 0.65 else CarConfig.TyreCompound.HARD
+
+
+## A cada passo de física: os bots marcados entram nos boxes na próxima passagem pela entrada.
+func _send_weather_pits() -> void:
+	if _weather_pits.is_empty() or state != State.RACING:
+		return
+	var length := track.path.length
+	for e: RaceEntry in _weather_pits.keys():
+		if e.bot == null or e.finished or e.retired:
+			_weather_pits.erase(e)
+			continue
+		# Na última volta não adianta mais parar
+		if laps - e.laps_completed() <= 1:
+			_weather_pits.erase(e)
+			continue
+		if int(e.bot.mode) != BotDriver.Mode.RACE or e.crossings < int(_weather_pits[e]) or e.in_pit or (control and control.is_involved(e)):
+			continue
+		var to_entry := fposmod(track.layout.pit_entry_s - e.s, length)
+		if to_entry > 30.0 and to_entry < 260.0:
+			e.bot.mode = BotDriver.Mode.PIT_IN
+			_weather_pits.erase(e)
 
 
 ## Esta pista pode ter chuva? As de fantasia que ficam debaixo d'água, acima das nuvens ou em cima
@@ -625,7 +797,7 @@ func _make_entry(car: F1Car, is_player: bool, slot: int, garage: int) -> RaceEnt
 	e.is_player = is_player
 	e.grid_slot = slot
 	e.garage = garage
-	car.track_wet = 1.0 if rain else 0.0
+	car.track_wet = wet
 	if is_player:
 		e.name = "Você"
 		# Conectado ao servidor: o título equipado da conta
@@ -727,6 +899,7 @@ func _update_bot_tyres(delta: float) -> void:
 	if _tyre_timer > 0.0 or not (state == State.RACING or state == State.GRID) or line == null:
 		return
 	_tyre_timer = TYRE_CHECK
+	_review_weather_pits()
 	for e in entries:
 		if e.bot == null or e.car == null or e.finished or e.retired:
 			continue
@@ -734,9 +907,13 @@ func _update_bot_tyres(delta: float) -> void:
 		var level := int(e.bot.difficulty)
 		if not BotDriver.PRESETS.has(level):
 			continue
-		# (na chuva, com uma folga: Weather.BOT_PACE)
-		var pace_grip: float = F1Car.TYRES.car_grip(e.car) * (Weather.BOT_PACE if rain else 1.0)
-		var step := clampi(roundi(pace_grip / TYRE_STEP), roundi(0.5 / TYRE_STEP), roundi(1.1 / TYRE_STEP))
+		# (na pista molhada, ou de pneu de chuva numa pista que secou, com uma folga: Weather.BOT_PACE.
+		# Sem ela, com a aderência baixa, eles erravam a freada da Parabolica)
+		var odd := 1.0 if e.car.config and Weather.is_wet_tyre(e.car.config.tyre_compound) else wet
+		var pace_grip: float = F1Car.TYRES.car_grip(e.car) * lerpf(1.0, Weather.BOT_PACE, odd)
+		# (o piso é 0,4: de pneu de seco na chuva, ou de chuva gasto no seco, a aderência passa de 0,5
+		# para baixo, e com o perfil preso em 0,5 o bot errava as freadas)
+		var step := clampi(roundi(pace_grip / TYRE_STEP), roundi(0.4 / TYRE_STEP), roundi(1.1 / TYRE_STEP))
 		if int(_tyre_step_of.get(e, roundi(1.0 / TYRE_STEP))) == step:
 			continue
 		_tyre_step_of[e] = step
@@ -819,7 +996,9 @@ func _physics_process(delta: float) -> void:
 	if net == Net.SERVER and state == State.RACING and not leader_finished and _final_leader == null:
 		_track_final_straight()
 	Slipstream.update_all(_cars(), delta)
+	_update_weather(delta)
 	_update_bot_tyres(delta)
+	_send_weather_pits()
 	if control:
 		control.physics_update(delta)
 	_restored.clear()
@@ -1541,8 +1720,8 @@ func _set_pit_compound(e: RaceEntry, compound: int) -> void:
 		pit_compound = e.pit_compound
 
 
-## O pneu de pit stop com que o piloto começa: o de chuva se chove; no seco, o duro (ou o melhor
-## que ele ainda tem no torneio).
+## O pneu de pit stop com que o piloto começa (e o que fica marcado quando o tempo vira): o de
+## chuva se está chovendo; sem chuva, o duro (ou o melhor que ele ainda tem no torneio).
 func _default_pit_compound(e: RaceEntry) -> int:
 	if rain:
 		return CarConfig.TyreCompound.WET
@@ -1570,11 +1749,16 @@ func _grid_tyres() -> void:
 
 ## Chove: avisa cada jogador no grid (ou ao sair para o treino), antes de ele escolher o pneu.
 func _announce_rain() -> void:
-	if not rain:
+	if not rain and not rain_planned:
 		return
 	for e in entries:
-		if e.is_player:
+		if not e.is_player:
+			continue
+		if rain:
 			_notify(e, "CHUVA", "Pista molhada: o carro está com pneus de chuva", false)
+		else:
+			# (o sorteio deu chuva, mas ela só chega durante a corrida)
+			_notify(e, "PREVISÃO DE CHUVA", "Pode chover durante a corrida", false)
 
 
 ## As luzes apagaram: o jogo de pneus que está em cada carro passa a valer. No torneio, gasta um
@@ -1977,6 +2161,8 @@ func net_state() -> Dictionary:
 		"fastest": fastest_entry.index if fastest_entry else -1, "fastest_lap": fastest_lap, "leader_finished": leader_finished, "podium_done": podium_done,
 		"yellow": control.yellow if control else false, "involved": inv,
 		"sc": [control.safety_car.progress, control.safety_car.speed, control.yellow_min_left()] if control and control.safety_car else [],
+		# Clima de agora: chove?, quanto chove e quanto a pista está molhada
+		"wx": [1 if rain else 0, snappedf(rain_level, 0.01), snappedf(wet, 0.01)],
 	}
 
 
@@ -2088,6 +2274,8 @@ func _client_physics(delta: float) -> void:
 	# Sem colisões no box: o carro previsto também atravessa os outros nos boxes (como no servidor)
 	if not pit_collisions:
 		_native_update_ghosts()
+	if not net_paused:
+		_update_weather(delta)
 	if control:
 		control.mirror_update(delta)
 	if _box_marker and player_entry:
@@ -2156,6 +2344,9 @@ func apply_net_state(d: Dictionary) -> void:
 	entries.assign(sorted)
 	if control:
 		control.apply_mirror(d, roster)
+	var wx: Array = d.get("wx", [])
+	if wx.size() >= 3:
+		_net_weather(int(wx[0]) != 0, float(wx[1]), float(wx[2]))
 	# Quem já terminou vê a corrida como encerrada (resultado) mesmo com outros ainda correndo
 	if player_entry and player_entry.finished and new_state == State.RACING:
 		new_state = State.FINISHED

@@ -162,7 +162,12 @@ func start(p_server: GameServer, p_room: String, p_settings: Dictionary, p_playe
 		"quali_time": settings.get("quali_time", 0), "quali_strict": settings.get("quali_strict", true), "players": list,
 		"bot_roster": settings.get("bot_roster", []),
 		# Clima sorteado pelo servidor e, no torneio, os pneus que restam a cada conta
-		"rain": bool(settings.get("rain", false)), "tyres": settings.get("tyres", {})}
+		"rain": bool(settings.get("rain", false)), "weather": int(settings.get("weather", 0)), "tyres": settings.get("tyres", {})}
+	# (testes: SPEEDORU_RAIN_PLAN="início,fim" fixa quando a chuva começa e para, em fração do
+	# percurso, nas corridas em que o sorteio deu chuva)
+	var plan := OS.get_environment("SPEEDORU_RAIN_PLAN").split_floats(",", false)
+	if plan.size() >= 2:
+		manager.net_setup["rain_plan"] = [plan[0], plan[1]]
 	manager.net_grid_ready.connect(_on_grid_ready)
 	manager.net_event.connect(_broadcast_event)
 	manager.infraction.connect(_on_infraction)
@@ -208,9 +213,10 @@ func _race_start_data(me: String) -> Dictionary:
 	var race_settings := {"track": settings.get("track", "monza"), "laps": manager.laps, "drs": settings.get("drs", 0), "time_of_day": settings.get("time_of_day", 0),
 		"biome": settings.get("biome", 0), "difficulty": settings.get("difficulty", 1), "pit_collisions": settings.get("pit_collisions", false),
 		"formation": settings.get("formation", false), "line_guide": settings.get("line_guide", true)}
-	# Clima: o que foi escolhido e o que o servidor sorteou (igual para todos)
+	# Clima: o que foi escolhido e o que o servidor sorteou (há chuva nesta corrida?), igual para
+	# todos. Quando chove e quanto vem depois, no estado da prova ("wx").
 	race_settings["weather"] = int(settings.get("weather", 0))
-	race_settings["rain"] = manager.rain
+	race_settings["rain"] = manager.rain_planned
 	# Torneio: qual corrida é esta ({round, total}) e os pneus que restam a este piloto
 	if settings.get("tour") is Dictionary:
 		race_settings["tour"] = settings["tour"]

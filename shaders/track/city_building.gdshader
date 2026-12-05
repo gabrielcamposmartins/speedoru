@@ -12,8 +12,14 @@
 // noite, cada prédio tem a sua luz — janelas em tons diferentes e em quantidades diferentes, a
 // fachada lavada de cor de baixo para cima e no alto, filetes de LED nas quinas e na laje — e
 // algumas paredes grandes viram telões de LED com shows que se alternam.
+// Desgaste (weathering.gdshaderinc, Mônaco e Las Vegas): manchas, escorridos de chuva descendo
+// das janelas e da cornija, sujeira no pé das paredes e poeira nas lajes; o vidro fica limpo.
 shader_type spatial;
 render_mode diffuse_toon, specular_disabled;
+
+#include "res://shaders/track/weathering.gdshaderinc"
+// Estilo realista (posto pelo render_style.gd)
+uniform bool realistic = false;
 
 uniform sampler2D detail_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grime_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -130,6 +136,10 @@ void fragment() {
 	vec2 aa = fwidth(UV) * 0.75 + 0.002;
 	float rough = 0.75;
 	vec3 emission_out = vec3(0.0);
+	// Quanto do pixel é vidro (não envelhece) e a sujeira no pé da parede
+	float glass_amt = 0.0;
+	float dirt_low = 0.0;
+	float under_sill = 0.0;
 	if (style < 0.9 && wall > 0.5) {
 		// Sombra de contato com o chão (o chão costuma estar na base da parede)
 		c *= mix(0.62, 1.0, smoothstep(-0.2, 1.8, UV.y));
@@ -237,6 +247,13 @@ void fragment() {
 			c = mix(c, c * mix(1.16, 0.92, block) + 0.02, corner * step(UV.y, UV2.y - 0.7) * 0.85);
 		}
 		rough = mix(0.75, 0.35, clamp(win, 0.0, 1.0));
+		glass_amt = clamp(win, 0.0, 1.0);
+		dirt_low = 1.0 - smoothstep(0.0, 1.6, UV.y);
+		// Escorrido escuro debaixo de cada janela (a água desce do peitoril)
+		if (style < 0.9) {
+			float drip = wx_noise2(vec2(UV.x * 5.0, UV.y * 0.6)) * (1.0 - smoothstep(0.0, 0.5, abs(f.x - 0.5) * 2.0 - 0.4));
+			under_sill = inside * (1.0 - smoothstep(0.0, 0.22, f.y)) * smoothstep(0.35, 0.75, drip) * step(1.0, fl);
+		}
 		// Telão de LED em algumas paredes grandes das torres (o mesmo de dia, mais fraco)
 		float screen = 0.0;
 		vec3 screen_col = vec3(0.0);
@@ -301,6 +318,12 @@ void fragment() {
 			c *= 0.92 + 0.12 * vnoise(world_pos.xz * 0.35);
 		}
 	}
+	// Desgaste (fora do vidro)
+	if (weathering > 0.0) {
+		vec3 aged = wx_aged(c, world_pos, world_normal, near, dirt_low * wall);
+		aged = mix(aged, aged * vec3(0.6, 0.58, 0.55), under_sill * 0.6 * weathering);
+		c = mix(c, aged, 1.0 - glass_amt * 0.85);
+	}
 	ALBEDO = c;
 	NORMAL_MAP = texture(normal_tex, tuv * normal_scale + vec2(0.57, 0.23)).rgb;
 	float facing_light = dot(normalize(NORMAL), normalize((VIEW_MATRIX * vec4(sun_dir_world, 0.0)).xyz));
@@ -310,6 +333,6 @@ void fragment() {
 	ROUGHNESS = 0.0;
 	SPECULAR = (0.75 - rough) * 0.75;
 	EMISSION = emission_out * 2.2;
-	RIM = 0.15;
+	RIM = 0.15 * (realistic ? 1.0 - weathering : 1.0);
 	RIM_TINT = 0.6;
 }

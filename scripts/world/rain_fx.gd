@@ -1,6 +1,10 @@
 extends Node3D
-## Efeito de chuva de uma corrida (criado pelo RaceManager quando chove; nunca no servidor nem sem
-## janela). Feito para custar o mínimo:
+## Efeito de chuva de uma corrida (criado pelo RaceManager no carregamento de uma corrida que tem
+## chuva no plano; nunca no servidor nem sem janela). A chuva pode começar e parar durante a
+## corrida: `level` (0 a 1) é quanto chove agora (riscos e som) e `wet` (0 a 1) quanto a pista
+## está molhada (spray), postos pelo RaceManager. Com os dois em zero nada aparece nem soa; o nó
+## fica pronto (malha, shader, som e emissores já montados) para a chuva chegar sem travar.
+## Feito para custar o mínimo:
 ##
 ## * **Riscos de chuva**: UMA malha (um cilindro de 24 lados) com o shader rain_streaks, que se põe
 ##   sozinho em volta da câmera de quem desenha. Três camadas de riscos saem da conta do próprio
@@ -31,6 +35,16 @@ const SPRAY_EVERY := 0.2
 ## Volume (dB) do som de chuva ao ar livre e dentro do túnel.
 const SOUND_DB := -15.0
 const TUNNEL_DB := -30.0
+## Pista molhada a partir da qual os carros levantam spray.
+const SPRAY_WET := 0.3
+## Quadros em que os riscos são desenhados ao nascer mesmo sem chuva (invisíveis: quantidade zero),
+## para o motor compilar o shader no carregamento.
+const WARM_FRAMES := 8
+
+## Quanto chove agora (0 a 1) e quanto a pista está molhada (0 a 1).
+var level := 1.0
+var wet := 1.0
+var _warm := WARM_FRAMES
 
 var material: ShaderMaterial
 var _mesh: MeshInstance3D
@@ -65,6 +79,8 @@ func _ready() -> void:
 	_sound.bus = &"Crowd" if AudioServer.get_bus_index("Crowd") >= 0 else &"Master"
 	add_child(_sound)
 	_sound.play()
+	_sound.stream_paused = level <= 0.0
+	material.set_shader_parameter("amount", 1.0 if level >= 1.0 else 0.0)
 	_apply_tint()
 	var daylight := get_tree().get_first_node_in_group("daylight") as Daylight
 	if daylight:
@@ -155,9 +171,15 @@ func _process(delta: float) -> void:
 			_cover = 1.0 if _under_cover(pos) else 0.0
 	material.set_shader_parameter("speed", _speed)
 	var amount := float(material.get_shader_parameter("amount")) if material.get_shader_parameter("amount") != null else 1.0
-	amount = move_toward(amount, 1.0 - _cover, delta * 2.5)
+	amount = move_toward(amount, (1.0 - _cover) * level, delta * 2.5)
 	material.set_shader_parameter("amount", amount)
-	_sound.volume_db = lerpf(TUNNEL_DB, SOUND_DB, amount)
+	if _warm > 0:
+		_warm -= 1
+	_mesh.visible = amount > 0.001 or level > 0.0 or _warm > 0
+	# Som: mais baixo com a chuva fina e no túnel; calado sem chuva
+	var open_air := clampf(amount / maxf(level, 0.01), 0.0, 1.0)
+	_sound.volume_db = lerpf(TUNNEL_DB, SOUND_DB, open_air) + linear_to_db(clampf(level, 0.02, 1.0))
+	_sound.stream_paused = level <= 0.0 and amount <= 0.001
 	_spray_timer -= delta
 	if _spray_timer <= 0.0:
 		_spray_timer = SPRAY_EVERY
@@ -187,7 +209,7 @@ func _update_sprays() -> void:
 		if spray == null or not is_instance_valid(spray):
 			spray = _make_spray(car)
 			_sprays[car] = spray
-		spray.emitting = car.is_visible_in_tree() and absf(car.forward_speed) > SPRAY_SPEED and not e.in_pit_stop
+		spray.emitting = wet > SPRAY_WET and car.is_visible_in_tree() and absf(car.forward_speed) > SPRAY_SPEED and not e.in_pit_stop
 
 
 ## Emissor de spray atrás do carro, com a malha e o material da fumaça de pneu que ele já tem.

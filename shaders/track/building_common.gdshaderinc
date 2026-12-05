@@ -7,6 +7,12 @@
 // Também: juntas de painéis opcionais, sujeira perto do chão e borda iluminada (toon).
 // Sem contorno anime, como todo o cenário: grava rugosidade 0, que o outline_post não desenha (o
 // shader não tem reflexo, a rugosidade não muda a luz).
+// Desgaste (weathering.gdshaderinc, só nas pistas reais e na Vale Real): manchas, escorridos de
+// chuva, poeira em cima e respingo de terra embaixo no concreto e na pintura; na pedra da Vale Real
+// também limo e musgo nas juntas e em cima, madeira acinzentada e telhados com musgo. No estilo
+// realista essas pistas perdem a borda de luz (desenho) e o relevo fica também à noite.
+
+#include "res://shaders/track/weathering.gdshaderinc"
 
 uniform sampler2D detail_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grime_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -21,6 +27,8 @@ uniform float normal_strength = 0.55;
 uniform float panel_size = 0.0;
 uniform float ground_dirt : hint_range(0.0, 1.0) = 0.3;
 uniform float rim_amount = 0.2;
+// Estilo realista (posto pelo render_style.gd em todo ShaderMaterial que tem este uniform)
+uniform bool realistic = false;
 #ifdef ROYAL_STONE
 // Pista medieval: força da cantaria (0 = pedra lisa: postes, pilares) e altura (m) de um bloco.
 uniform float masonry : hint_range(0.0, 1.0) = 1.0;
@@ -33,11 +41,13 @@ global uniform float night;
 varying vec3 local_pos;
 varying vec3 local_normal;
 varying vec3 world_pos;
+varying vec3 world_n;
 
 void vertex() {
 	local_pos = VERTEX;
 	local_normal = NORMAL;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	// Base tangente do plano de projeção escolhido (mesmo eixo usado no fragment)
 	vec3 an = abs(NORMAL);
 	if (an.y >= an.x && an.y >= an.z) {
@@ -83,6 +93,10 @@ void fragment() {
 	// Sujeira/umidade subindo do chão nas paredes
 	float wall = 1.0 - abs(normalize(local_normal).y);
 	c *= 1.0 - ground_dirt * (1.0 - smoothstep(0.0, 1.4, world_pos.y)) * wall;
+	vec3 wn = normalize(world_n);
+	// Desgaste: respingo de terra no pé das paredes (o chão do parque fica perto de y = 0)
+	float dirt_low = (1.0 - smoothstep(0.0, 1.2, world_pos.y)) * wall;
+	vec3 wx_c = wx_aged(c, world_pos, wn, near, dirt_low);
 
 #ifdef ROYAL_STONE
 	{
@@ -102,8 +116,12 @@ void fragment() {
 		float baa = fwidth(bu.x) * 1.5;
 		float bseam = smoothstep(0.5 - 0.03 - baa, 0.5 - 0.008, max(bg.x, bg.y));
 		float btone = fract(sin(dot(floor(bu), vec2(12.9898, 78.233))) * 43758.5453);
-		vec3 stone_c = c * vec3(1.0, 0.985, 0.94) * (0.9 + 0.2 * btone) * (1.0 - 0.34 * bseam * near);
+		vec3 stone_c = wx_c * vec3(1.0, 0.985, 0.94) * (0.9 + 0.2 * btone) * (1.0 - 0.34 * bseam * near);
+		// Pedra velha: limo e musgo nas juntas, no alto dos blocos e em manchas
+		stone_c = wx_moss(stone_c, world_pos, wn, near, bseam * masonry, 0.85);
 		c = mix(c, stone_c, is_stone * masonry);
+		// Pedra lisa (postes, pilares) e o que não é pedra: só o desgaste comum
+		c = mix(c, wx_c, (1.0 - is_stone * masonry) * (1.0 - is_wood));
 		// Madeira: tábuas de 26 cm (deitadas nas paredes), cada uma num tom, com um veio fino
 		float pv = uv.y / 0.26;
 		float pg = abs(fract(pv) - 0.5);
@@ -111,14 +129,18 @@ void fragment() {
 		float ptone = fract(sin(floor(pv) * 91.7) * 4375.85);
 		float grain = sin(uv.x * 9.0 + ptone * 40.0 + sin(uv.x * 2.3) * 2.0) * 0.5 + 0.5;
 		vec3 wood_c = c * (0.86 + 0.24 * ptone) * (1.0 - 0.3 * pseam * near) * (0.95 + 0.07 * grain * near);
+		wood_c = wx_wood(wood_c, world_pos, wn, near);
 		c = mix(c, wood_c, is_wood);
 		// Telhas: fiadas a cada 42 cm de altura nas faces inclinadas de cor forte
 		float ny = abs(normalize(local_normal).y);
 		float sloped = smoothstep(0.2, 0.3, ny) * (1.0 - smoothstep(0.93, 0.98, ny));
 		float tile = fract(world_pos.y / 0.42);
 		c *= 1.0 - (1.0 - is_stone) * (1.0 - is_wood) * sloped * 0.22 * (1.0 - smoothstep(0.0, 0.45, tile)) * mix(0.4, 1.0, near);
+		// Telhados velhos: musgo e manchas escuras entre as telhas
+		c = mix(c, wx_moss(c, world_pos, wn, near, 1.0 - smoothstep(0.0, 0.45, tile), 0.6), (1.0 - is_stone) * (1.0 - is_wood) * sloped);
 	}
 #else
+	c = wx_c;
 	if (panel_size > 0.0) {
 #ifdef SEA_STONE
 		// Cantaria (pedra de Atlântida): blocos mais largos que altos em fiadas desencontradas, cada
@@ -147,9 +169,12 @@ void fragment() {
 	// À noite quem ilumina são os refletores, de perto e de lado (a lua de sun_dir_world quase não
 	// conta): com o degrau do toon o relevo virava manchas de luz e sombra na parede ("camuflagem").
 	// À noite o relevo some.
-	NORMAL_MAP_DEPTH = normal_strength * mix(0.3, 1.0, near) * stable * (1.0 - down) * (1.0 - night);
+	// (no estilo realista não há degrau de luz: nas pistas com desgaste o relevo fica também à noite)
+	float keep_relief = realistic ? weathering : 0.0;
+	NORMAL_MAP_DEPTH = normal_strength * (1.0 + 0.5 * weathering) * mix(0.3, 1.0, near) * stable * (1.0 - down) * (1.0 - night * (1.0 - keep_relief));
 	ROUGHNESS = 0.0;
-	RIM = rim_amount;
+	// Borda de luz é desenho: some no estilo realista das pistas com desgaste
+	RIM = rim_amount * (realistic ? 1.0 - weathering : 1.0);
 	RIM_TINT = 0.6;
 #ifdef SEA_STONE
 	// Pedra de Atlântida (sea_stone_common.gdshaderinc): mármore, musgo, coral e cáustica

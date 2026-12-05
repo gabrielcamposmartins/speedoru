@@ -6,7 +6,11 @@ extends SceneTree
 ## Floresta do Vale, Ponte da Cascata, Portão do Castelo, Túnel da Mina, Vila do Mercado e a Reta dos
 ## Cavaleiros com o castelo ao fundo) e de cada peça de perto: o Arco da Largada, a cachoeira, o lago,
 ## o castelo, a boca e o interior da mina, a Torre do Relógio, uma estátua, o moinho, as barreiras e
-## vistas do alto. O 4º argumento (nomes separados por vírgula) captura só esses.
+## vistas do alto; e os detalhes do tema ao longo da volta (RoyalDetails.SITES: "d_<nome>" de quem
+## chega pela pista e "d_<nome>_alto"). O 4º argumento (nomes separados por vírgula; "d_*" = todos
+## os que começam assim) captura só esses.
+
+const RoyalDetails := preload("res://scripts/track/royal_details.gd")
 
 var scene: Node3D
 var track: RaceTrack
@@ -59,18 +63,27 @@ func _look(eye: Vector3, at: Vector3) -> Transform3D:
 
 
 func _shot(shot_name: String, xf: Transform3D, fov := 70.0) -> void:
-	if not only.is_empty() and not shot_name in only:
+	if not _wanted(shot_name):
 		return
 	cam.global_transform = xf
 	cam.fov = fov
-	var hud := scene.get_node_or_null("RaceHud") as CanvasLayer
-	if hud:
-		hud.visible = false
+	# Nada de HUD nem do rádio do engenheiro por cima da imagem
+	for layer in root.find_children("*", "CanvasLayer", true, false):
+		(layer as CanvasLayer).visible = false
 	for k in 25:
 		await process_frame
 	var img := root.get_viewport().get_texture().get_image()
 	img.save_png(out_dir.path_join("%s_%s.png" % [prefix, shot_name]))
 	print("captura: ", shot_name)
+
+
+func _wanted(shot_name: String) -> bool:
+	if only.is_empty():
+		return true
+	for o in only:
+		if o == shot_name or (o.ends_with("*") and shot_name.begins_with(o.trim_suffix("*"))):
+			return true
+	return false
 
 
 func _run() -> void:
@@ -131,6 +144,12 @@ func _run() -> void:
 	await _shot("grampo_castelo", _at_track(w.span("Grampo do Castelo").x - 40.0, 0.0, 2.6, 0.0, 60.0, 0.0, 6.0))
 	await _shot("castelo", _look(p.frame_at(w.span("Grampo do Castelo").x, 0.0, 6.0).origin, castle), 55.0)
 	await _shot("castelo_perto", _look(castle + Vector3(110.0, 26.0, 130.0), castle + Vector3.UP * 8.0), 60.0)
+	# A casa do portão do castelo, a calçada e o burgo (do lado do Grampo do Castelo)
+	var seen := p.frame_at(float(w.data["castle"]["s"]), 0.0, 0.0).origin
+	var to_seen := Vector3(seen.x - castle.x, 0.0, seen.z - castle.z).normalized()
+	await _shot("castelo_portao", _look(castle + to_seen * 120.0 + Vector3.UP * 6.0, castle + to_seen * 50.0), 60.0)
+	await _shot("castelo_burgo", _look(castle + to_seen * 130.0 + to_seen.cross(Vector3.UP) * 60.0 + Vector3.UP * 40.0, castle + to_seen * 55.0), 60.0)
+	await _shot("portao_guarda", _at_track(gate - 62.0, 0.0, 2.6, 0.0, 60.0, 0.0, 6.0), 72.0)
 	await _shot("mina_boca", _at_track(tunnel.x - 60.0, 0.0, 2.8, 0.0, 60.0, 0.0, 4.0), 68.0)
 	await _shot("mina_boca_lado", _look(p.frame_at(tunnel.x - 46.0, 30.0, 12.0).origin, p.frame_at(tunnel.x + 10.0, 0.0, 4.0).origin), 65.0)
 	await _shot("mina_dentro", _at_track(tunnel.x + 40.0, 3.0, 2.2, 0.0, 30.0, -8.0, 1.5), 75.0)
@@ -140,6 +159,15 @@ func _run() -> void:
 	await _shot("relogio", _at_track(w.at("clock") - 46.0, 0.0, 2.6, 0.0, 46.0, 9.0, 14.0), 72.0)
 	await _shot("vila_lado", _look(p.frame_at(village.x + 300.0, -3.0, 2.0).origin, p.frame_at(village.x + 318.0, 12.0, 3.5).origin), 70.0)
 	await _shot("vila_alto", _look(p.frame_at(village.x + 240.0, -40.0, 32.0).origin, p.frame_at(village.x + 310.0, 0.0, 2.0).origin), 65.0)
+	# A feira e as casas de perto, a pracinha do chafariz, o poço, a capela e a segunda fila
+	var clock := w.at("clock")
+	await _shot("vila_feira", _look(p.frame_at(clock + 140.0, 3.0, 2.2).origin, p.frame_at(clock + 152.0, -12.0, 2.4).origin), 75.0)
+	await _shot("vila_casas", _look(p.frame_at(clock + 60.0, -3.0, 2.4).origin, p.frame_at(clock + 78.0, 14.0, 5.0).origin), 75.0)
+	await _shot("vila_chafariz", _look(p.frame_at(clock + 6.0, 0.0, 3.0).origin, p.frame_at(clock + 26.0, 18.0, 2.0).origin), 70.0)
+	await _shot("vila_poco", _look(p.frame_at(clock + 76.0, 2.0, 3.0).origin, p.frame_at(clock + 94.0, -18.0, 2.0).origin), 70.0)
+	await _shot("vila_capela", _look(p.frame_at(clock + 166.0, 4.0, 3.0).origin, p.frame_at(clock + 198.0, -22.0, 8.0).origin), 75.0)
+	await _shot("vila_capela_alto", _look(p.frame_at(clock + 170.0, 16.0, 24.0).origin, p.frame_at(clock + 198.0, -24.0, 5.0).origin), 70.0)
+	await _shot("vila_fundos", _look(p.frame_at(clock + 250.0, 62.0, 16.0).origin, p.frame_at(clock + 290.0, 20.0, 3.0).origin), 70.0)
 	await _shot("esse_vale", _at_track(w.span("Esse do Vale (esq.)").x - 30.0, 0.0, 2.6, 0.0, 120.0, 0.0, 2.0))
 	await _shot("colheita", _at_track(w.span("Reta da Colheita").x + 80.0, 0.0, 2.6, 0.0, 150.0, 4.0, 3.0))
 	await _shot("moinho", _at_track(w.span("Subida do Moinho").x + 40.0, 0.0, 2.6, 0.0, 150.0, 30.0, 10.0))
@@ -150,6 +178,21 @@ func _run() -> void:
 	await _shot("estatua_perto", _look(p.frame_at(statues.x + 50.0, 4.0, 5.0).origin, p.frame_at(statues.x + 58.0, 12.0, 6.5).origin), 62.0)
 	await _shot("muro", _look(p.frame_at(statues.x + 100.0, -3.0, 1.4).origin, p.frame_at(statues.x + 112.0, 10.0, 0.8).origin), 60.0)
 	await _shot("arquibancada", _look(p.frame_at(-40.0, -9.0, 5.0).origin, p.frame_at(20.0, 22.0, 7.0).origin), 70.0)
+	# Os detalhes do tema ao longo da volta: de quem chega pela pista e de cima
+	for e: Array in RoyalDetails.SITES:
+		var ds: float = e[1]
+		var side: int = e[2]
+		var di := p.index_at(ds)
+		var at := p.points[di] + p.lefts[di] * side * (track.structure_extent(di, side) + float(e[3]) + 5.0)
+		await _shot("d_%s" % e[0], _look(p.frame_at(ds - 40.0, -side * 2.0, 2.6).origin, at + Vector3.UP * 2.5), 70.0)
+		await _shot("d_%s_alto" % e[0], _look(p.frame_at(ds - 24.0, -side * 5.0, 15.0).origin, at + Vector3.UP * 1.0), 70.0)
+	var flags := w.span("Reta das Bandeiras")
+	await _shot("d_torneio_reta", _at_track(flags.x + 40.0, 0.0, 2.6, 0.0, 200.0, 0.0, 3.0))
+	await _shot("d_torneio_lica", _look(p.frame_at(4215.0, 3.0, 4.0).origin, p.frame_at(4250.0, -28.0, 2.0).origin), 70.0)
+	await _shot("d_torneio_tendas", _look(p.frame_at(4300.0, 2.0, 3.0).origin, p.frame_at(4335.0, -30.0, 2.0).origin), 70.0)
+	await _shot("d_coroa_reta", _at_track(flags.y - 150.0, 0.0, 2.6, 0.0, 150.0, 30.0, 6.0))
+	await _shot("d_trigal_reta", _at_track(w.span("Reta da Colheita").x + 60.0, 0.0, 2.6, 0.0, 150.0, -10.0, 3.0))
+	await _shot("d_forja_reta", _at_track(w.span("Reta da Colheita").y - 60.0, 0.0, 2.6, 0.0, 90.0, -8.0, 3.0))
 	await _shot("alto", _look(center + Vector3(-900.0, 1300.0, 500.0), center), 65.0)
 	await _shot("alto_norte", _look(castle + Vector3(260.0, 260.0, 700.0), castle + Vector3(0.0, -40.0, 200.0)), 65.0)
 	await _shot("alto_sul", _look(p.frame_at(village.x + 200.0, 0.0, 0.0).origin + Vector3(420.0, 320.0, 60.0), p.frame_at(village.x + 200.0, 0.0, 0.0).origin), 65.0)

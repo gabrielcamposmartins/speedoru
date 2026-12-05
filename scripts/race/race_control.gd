@@ -35,7 +35,13 @@ const YELLOW_PASS_PENALTY := 10.0
 
 var manager: RaceManager
 var yellow := false
+## O safety car na pista (null fora da amarela).
 var safety_car: SafetyCar
+## O safety car guardado: montado e aquecido no carregamento da corrida (SafetyCar.warm_up), fica
+## invisível até a amarela. Montar na hora travava o jogo por um instante (mais de 1 s na primeira
+## vez), em todos os jogadores que o recebiam. Sem janela (servidor, testes) não há o que montar e
+## ele é criado na hora, como antes.
+var _parked: SafetyCar
 ## Envolvidos: RaceEntry -> {"time_left": s, "bot_delay": s, "in_box": bool}
 var involved := {}
 
@@ -56,6 +62,7 @@ var _order := {}
 
 func setup(p_manager: RaceManager) -> void:
 	manager = p_manager
+	_prepare_safety_car()
 	if mirror:
 		return
 	for e in manager.entries:
@@ -66,6 +73,50 @@ func _watch(e: RaceEntry) -> void:
 	var damage := e.car.get_node_or_null("Damage") as CarDamage
 	if damage and not damage.part_detached.is_connected(_on_part_detached):
 		damage.part_detached.connect(_on_part_detached.bind(e))
+
+
+func _exit_tree() -> void:
+	if _parked and is_instance_valid(_parked):
+		_parked.queue_free()
+	_parked = null
+
+
+func _new_safety_car(at: float) -> SafetyCar:
+	var sc := SafetyCar.new()
+	sc.name = "SafetyCar"
+	manager.get_parent().add_child(sc)
+	sc.setup(manager.track, manager.line, at)
+	return sc
+
+
+## Deixa um safety car montado, aquecido e guardado (só com janela).
+func _prepare_safety_car() -> void:
+	if manager.line == null or manager.track == null or DisplayServer.get_name() == "headless":
+		return
+	_parked = _new_safety_car(0.0)
+	_parked.warm_up()
+
+
+## Põe o safety car na pista em `at`: o guardado (só aparece) ou, sem ele, um novo.
+func _deploy_safety_car(at: float) -> SafetyCar:
+	var sc := _parked
+	_parked = null
+	if sc and is_instance_valid(sc):
+		sc.deploy(at)
+		return sc
+	return _new_safety_car(at)
+
+
+## Tira o safety car da pista: volta a ficar guardado para a próxima amarela.
+func _retire_safety_car() -> void:
+	if safety_car == null:
+		return
+	if DisplayServer.get_name() == "headless":
+		safety_car.queue_free()
+	else:
+		safety_car.park()
+		_parked = safety_car
+	safety_car = null
 
 
 ## O safety car só é chamado por aqui: quando uma batida arranca uma peça do carro (pancadas que
@@ -98,11 +149,8 @@ func _start_yellow() -> void:
 	_order.clear()
 	var leader := _leader()
 	if leader and manager.line:
-		safety_car = SafetyCar.new()
-		safety_car.name = "SafetyCar"
-		manager.get_parent().add_child(safety_car)
+		safety_car = _deploy_safety_car(leader.progress + 60.0)
 		safety_car.profile = manager._profile(BotDriver.Difficulty.EASY)
-		safety_car.setup(manager.track, manager.line, leader.progress + 60.0)
 		sc_end = safety_car.progress + manager.track.path.length
 	for e in manager.entries:
 		if e.is_player and not involved.has(e):
@@ -114,9 +162,7 @@ func _end_yellow() -> void:
 	yellow = false
 	# As peças que caíram dos carros somem da pista
 	CarDamage.clear_debris()
-	if safety_car:
-		safety_car.queue_free()
-		safety_car = null
+	_retire_safety_car()
 	for e in manager.entries:
 		if e.is_player:
 			manager.notify_entry(e, "BANDEIRA VERDE", "Safety car saiu: pista liberada", false)
@@ -380,17 +426,13 @@ func apply_mirror(d: Dictionary, roster: Array[RaceEntry]) -> void:
 	var sc: Array = d.get("sc", [])
 	if sc.size() >= 2 and manager.line:
 		if safety_car == null:
-			safety_car = SafetyCar.new()
-			safety_car.name = "SafetyCar"
-			manager.get_parent().add_child(safety_car)
-			safety_car.setup(manager.track, manager.line, float(sc[0]))
+			safety_car = _deploy_safety_car(float(sc[0]))
 		_sc_target = float(sc[0])
 		safety_car.speed = float(sc[1])
 		if sc.size() >= 3:
 			_mirror_min_left = float(sc[2])
-	elif safety_car:
-		safety_car.queue_free()
-		safety_car = null
+	else:
+		_retire_safety_car()
 	if yellow != was:
 		if not yellow:
 			CarDamage.clear_debris()
