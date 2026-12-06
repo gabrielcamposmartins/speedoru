@@ -26,7 +26,9 @@ extends RefCounted
 ## e campos novos na sala).
 ## 15: chuva que começa e para durante a corrida (o clima de agora vem no estado da prova, "wx":
 ## um cliente antigo ficaria com a pista seca enquanto o servidor a molha).
-const VERSION := 15
+## 16: mais esterço em baixa velocidade (a física mudou: um cliente antigo preveria outro carro),
+## comando "give_up" (desistir depois da bandeirada) e a volta de aquecimento sem segurar ninguém.
+const VERSION := 16
 ## O servidor aceita o carro (skins, peças e engenharia) que o jogador traz do aparelho, sem
 ## conferir se a conta tem os itens.
 ## PENDENTE (produção): desligar e validar no servidor que a conta tem as skins e peças.

@@ -5,9 +5,9 @@
     "en": {
       "tones": {
         "calm": {
-          "n": 57,
+          "n": 67,
           "min": 0.4769,
-          "mean": 0.601,
+          "mean": 0.606,
           "worst": [
             "start_gain_02 0.48",
             "crash_heavy_03 0.48",
@@ -16,9 +16,9 @@
           "below": []
         },
         "firm": {
-          "n": 13,
+          "n": 20,
           "min": 0.2972,
-          "mean": 0.496,
+          "mean": 0.501,
           "worst": [
             "lights_out_03 0.30",
             "lights_out_02 0.31",
@@ -30,9 +30,9 @@
           ]
         },
         "pleased": {
-          "n": 15,
+          "n": 21,
           "min": 0.4542,
-          "mean": 0.537,
+          "mean": 0.535,
           "worst": [
             "pit_stop_fast_02 0.45",
             "fastest_lap_02 0.46",
@@ -60,10 +60,20 @@
           ],
           "below": []
         },
+        "playful": {
+          "n": 2,
+          "min": 0.5587,
+          "mean": 0.578,
+          "worst": [
+            "tutorial_reset 0.56",
+            "tutorial_camera 0.60"
+          ],
+          "below": []
+        },
         "_todas": {
-          "n": 90,
+          "n": 115,
           "min": 0.2972,
-          "mean": 0.575,
+          "mean": 0.574,
           "below": [
             "lights_out_02",
             "lights_out_03"
@@ -78,9 +88,9 @@
     "ja": {
       "tones": {
         "calm": {
-          "n": 57,
+          "n": 67,
           "min": 0.6017,
-          "mean": 0.72,
+          "mean": 0.721,
           "worst": [
             "pit_mandatory_reminder_01 0.60",
             "disqualified_01 0.60",
@@ -89,24 +99,24 @@
           "below": []
         },
         "firm": {
-          "n": 13,
+          "n": 20,
           "min": 0.5378,
-          "mean": 0.656,
+          "mean": 0.658,
           "worst": [
             "yellow_flag_ignored_01 0.54",
             "pit_call_02 0.55",
-            "gap_closing_02 0.59"
+            "tutorial_lap 0.56"
           ],
           "below": []
         },
         "pleased": {
-          "n": 15,
+          "n": 21,
           "min": 0.4505,
-          "mean": 0.643,
+          "mean": 0.633,
           "worst": [
             "finish_podium_02 0.45",
-            "took_lead_02 0.57",
-            "grid_pole_01 0.58"
+            "tutorial_good_02 0.50",
+            "tutorial_good_03 0.52"
           ],
           "below": []
         },
@@ -130,10 +140,20 @@
           ],
           "below": []
         },
+        "playful": {
+          "n": 2,
+          "min": 0.5025,
+          "mean": 0.589,
+          "worst": [
+            "tutorial_reset 0.50",
+            "tutorial_camera 0.68"
+          ],
+          "below": []
+        },
         "_todas": {
-          "n": 90,
+          "n": 115,
           "min": 0.4505,
-          "mean": 0.695,
+          "mean": 0.689,
           "below": []
         }
       },

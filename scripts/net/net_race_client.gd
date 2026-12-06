@@ -512,7 +512,9 @@ func _apply(idx: int, car: F1Car, a: Dictionary, b: Dictionary, w: float, extra:
 	# Colisão aqui com o carro do jogador só com o outro parado (ver o topo)
 	var speed := vel.length()
 	var solid := car.collision_layer != 0
-	if car.visible and prediction != null and (speed < STOPPED_ON or (solid and speed < STOPPED_OFF)):
+	# (na volta de aquecimento ninguém colide: no servidor os carros se atravessam)
+	if car.visible and prediction != null and manager.state != RaceManager.State.FORMATION \
+			and (speed < STOPPED_ON or (solid and speed < STOPPED_OFF)):
 		if not solid:
 			car.collision_layer = 2
 			car.collision_mask = 11

@@ -117,6 +117,7 @@ var _profiles := {}
 var _grid_positions := {}
 const PIT_CREW := preload("res://scripts/race/pit_crew.gd")
 const FORMATION_LAP := preload("res://scripts/race/formation_lap.gd")
+const TUTORIAL := preload("res://scripts/race/tutorial.gd")
 var _crew_cars := {}
 var _box_marker: MeshInstance3D
 ## Lado em que o analógico direito está agora (-1, 0, +1), para valer um toque por movimento.
@@ -151,6 +152,8 @@ var drs_rule := 0
 var quali: Qualifying
 ## Volta de aquecimento em andamento (offline e no servidor; null fora dela).
 var formation: Node
+## Tutorial (scripts/race/tutorial.gd) quando a sessão é o tutorial (RaceSettings.tutorial).
+var tutorial: Node
 ## Pneus de cada carro no fim da volta de aquecimento, guardados para a corrida que recomeça
 ## (Reiniciar / Correr de novo; online, a votação de recomeçar): ela larga direto do grid com eles,
 ## sem repetir a volta. {chave da corrida: {track, rain, cars: {chave do carro: {c: composto, t:
@@ -536,6 +539,8 @@ func restart(skip_menu: bool) -> void:
 		skip_menu = false
 		RaceSettings.return_to = "multiplayer"
 	RaceSettings.skip_menu = skip_menu
+	if not skip_menu:
+		RaceSettings.tutorial = false
 	# Reinício: se houve volta de aquecimento, a corrida nova larga do grid com os pneus dela
 	RaceManager.formation_restore = skip_menu and net == Net.OFF
 	get_tree().paused = false
@@ -601,6 +606,18 @@ func _start_practice() -> void:
 		track.start_lights.run_sequence()
 	state_changed.emit(state)
 	_announce_rain()
+	if RaceSettings.tutorial and net == Net.OFF and not split:
+		_start_tutorial.call_deferred()
+
+
+## Tutorial: o treino livre vira as etapas do tutorial, com o Gerald no rádio.
+func _start_tutorial() -> void:
+	# Sem chuva no tutorial (o clima sorteado do treino fica de fora)
+	set_rain(false)
+	tutorial = TUTORIAL.new()
+	tutorial.name = "Tutorial"
+	add_child(tutorial)
+	tutorial.call("setup", self)
 
 
 func _start_race() -> void:
@@ -731,6 +748,7 @@ func _spawn_local_player(index: int, slot: int, garage: int) -> RaceEntry:
 	var car := car_scene.instantiate() as F1Car
 	car.name = "F1Car%d" % (index + 1)
 	car.player_controlled = false
+	CarSetup.human_steering(car)
 	var cfg := CarConfig.new()
 	cfg.primary_color = Color(0.08, 0.72, 0.95)
 	cfg.secondary_color = Color(0.97, 0.97, 1.0)
@@ -1323,6 +1341,33 @@ func leave_after_podium(e: RaceEntry) -> void:
 		e.disqualified = true
 		e.dsq_reason = "Pit stop obrigatório não cumprido"
 	_park(e)
+
+
+## Desistir da corrida (botão da pausa): só depois que o primeiro recebeu a bandeirada, para quem
+## ainda corre. Conta como chegada com as voltas completadas (como quem leva volta), sem precisar
+## fechar a última volta; o carro sai da pista.
+func can_give_up(e: RaceEntry) -> bool:
+	return e != null and leader_finished and state == State.RACING and not e.finished and not e.retired \
+		and not e.disqualified and not (net == Net.CLIENT and net_paused)
+
+
+func give_up(e: RaceEntry) -> void:
+	if not can_give_up(e):
+		return
+	if net == Net.CLIENT:
+		_net_cmd({"cmd": "give_up"})
+		return
+	leave_after_podium(e)
+	_notify(e, "DESISTIU DA CORRIDA", "Classificado com %d %s" % [e.finish_laps, "volta" if e.finish_laps == 1 else "voltas"], false)
+	if e == player_entry and net == Net.OFF:
+		_pay_player()
+	if not podium_done and _finished_count() >= mini(PODIUM_SIZE, entries.size()):
+		podium_done = true
+		may_leave.emit()
+	if (e.is_player and net == Net.OFF and _locals_done()) or _all_finished() or (net == Net.SERVER and _humans_done()):
+		state = State.FINISHED
+		state_changed.emit(state)
+		race_finished.emit()
 
 
 func retire(e: RaceEntry) -> void:
@@ -1995,6 +2040,9 @@ func net_go() -> void:
 	var q_laps := int(net_setup.get("quali_laps", 0))
 	if q_laps > 0:
 		var q_time := RaceSettings.quali_seconds(q_laps, int(net_setup.get("quali_time", 0)))
+		if q_time <= 0.0:
+			# "Automático": pelo tamanho da pista (o cliente recebe o mesmo relógio)
+			q_time = Qualifying.auto_limit(track.path.length, RaceSettings.quali_lap_count(q_laps))
 		net_event.emit({"event": "quali", "end": q_time})
 		await _run_qualifying(RaceSettings.quali_lap_count(q_laps), bool(net_setup.get("quali_collisions", true)),
 			q_time, bool(net_setup.get("quali_strict", true)))
@@ -2350,10 +2398,14 @@ func apply_net_state(d: Dictionary) -> void:
 	# Quem já terminou vê a corrida como encerrada (resultado) mesmo com outros ainda correndo
 	if player_entry and player_entry.finished and new_state == State.RACING:
 		new_state = State.FINISHED
-	# (a volta de aquecimento acabou: o pneu do carro previsto volta a se gastar)
+	# (a volta de aquecimento acabou: o pneu do carro previsto volta a se gastar, e o carro vai
+	# direto para a vaga, de frente: o servidor já o pôs lá, e a correção aos poucos da predição
+	# podia deixá-lo torto por um tempo)
 	if player_entry and player_entry.car and player_entry.car.formation and new_state != State.FORMATION:
 		player_entry.car.formation = false
 		_mark_grid_slot(false)
+		if net_client and net_client.prediction:
+			net_client.prediction.reset_to(track.get_grid_transform(player_entry.grid_slot))
 	if new_state != state:
 		if new_state == State.RACING:
 			_crowd("start")
@@ -2383,7 +2435,7 @@ func apply_net_event(d: Dictionary) -> void:
 			if player_entry:
 				player_entry.car.formation = true
 				_mark_grid_slot(true)
-				_notify(player_entry, "VOLTA DE AQUECIMENTO", "Aqueça os pneus: limite de 80 km/h, sem ultrapassar, e pare na sua vaga", false)
+				_notify(player_entry, "VOLTA DE AQUECIMENTO", "Aqueça os pneus: limite de 80 km/h; a volta acaba na sua vaga, na linha de largada", false)
 		"grid":
 			if IntroDirector.enabled(get_tree()) and player_entry:
 				_play_intro()
@@ -2590,7 +2642,7 @@ func _run_formation() -> void:
 	_mark_grid_slot(true)
 	for e in entries:
 		if e.is_player or e.is_human:
-			_notify(e, "VOLTA DE AQUECIMENTO", "Aqueça os pneus: limite de 80 km/h, sem ultrapassar, e pare na sua vaga", false)
+			_notify(e, "VOLTA DE AQUECIMENTO", "Aqueça os pneus: limite de 80 km/h; a volta acaba na sua vaga, na linha de largada", false)
 	await formation.call("run")
 	formation.queue_free()
 	formation = null

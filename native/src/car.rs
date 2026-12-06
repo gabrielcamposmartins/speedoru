@@ -217,6 +217,18 @@ pub struct F1CarCore {
     #[export]
     #[init(val = 60.0)]
     pub steer_speed_reference: f64,
+    /// Direção em baixa (grampos, como o do Fairmont em Mônaco): até esta velocidade (m/s) as rodas
+    /// viram o ângulo todo (`max_steer_angle`)...
+    #[export]
+    #[init(val = 0.0)]
+    pub low_speed_steer_full: f64,
+    /// ...e o reforço some aos poucos até esta (m/s). Daí para cima a direção é a de sempre
+    /// (`steer_limit_at`). 0 e 0 (o padrão) = sem reforço: os bots ficam assim (com ele batiam mais
+    /// entre si); os carros dirigidos por gente recebem 5 e 16,7 (60 km/h) pelo ajuste do jogador
+    /// (CarSetup.HUMAN_STEER).
+    #[export]
+    #[init(val = 0.0)]
+    pub low_speed_steer_blend: f64,
     #[export]
     #[init(val = 2.4)]
     pub steer_rate: f64,
@@ -706,6 +718,12 @@ impl F1CarCore {
         self.reset_pending = true;
     }
 
+    /// Ângulo máximo das rodas (rad) a `speed` m/s (veja `steer_limit_at`; para testes e o HUD).
+    #[func]
+    pub fn steer_limit(&self, speed: f64) -> f64 {
+        self.steer_limit_at(speed)
+    }
+
     /// Pneus novos (pit stop); muda o composto se `compound` >= 0.
     #[func]
     pub fn change_tyres(&mut self, #[opt(default = -1)] compound: i64) {
@@ -743,6 +761,22 @@ impl F1CarCore {
 }
 
 impl F1CarCore {
+    /// Ângulo máximo das rodas (rad) a `speed` m/s. A curva de sempre vai de `max_steer_angle`
+    /// parado a `high_speed_steer_angle` em `steer_speed_reference`, pela raiz da velocidade — em
+    /// baixa ela já tirava muito ângulo (a 40 km/h sobravam ~60%) e o carro não fazia os grampos
+    /// de Mônaco. Por cima dela, um reforço de baixa: o ângulo todo até `low_speed_steer_full` e
+    /// voltando à curva de sempre até `low_speed_steer_blend` (60 km/h). O bot usa a mesma conta
+    /// para traduzir o ângulo que quer em comando (bot.rs).
+    pub(crate) fn steer_limit_at(&self, speed: f64) -> f64 {
+        let t = clamp(speed / self.steer_speed_reference.max(0.001), 0.0, 1.0);
+        let base = lerp(self.max_steer_angle, self.high_speed_steer_angle, t.sqrt());
+        let lo = self.low_speed_steer_full;
+        let hi = self.low_speed_steer_blend.max(lo + 0.01);
+        let x = clamp((speed - lo) / (hi - lo), 0.0, 1.0);
+        let s = x * x * (3.0 - 2.0 * x);
+        lerp(self.max_steer_angle, base, s).max(base)
+    }
+
     fn change_gear(&mut self, new_gear: i64) {
         if new_gear == self.gear {
             return;
@@ -1255,8 +1289,7 @@ impl F1CarCore {
         if speed > 5.0 {
             self.body_slip_angle = (vel.dot(basis.col_a()) as f64).atan2((vel.dot(basis.col_c()) as f64).abs());
         }
-        let t = clamp(self.forward_speed.abs() / self.steer_speed_reference, 0.0, 1.0);
-        let mut limit = lerp(self.max_steer_angle, self.high_speed_steer_angle, t.sqrt());
+        let mut limit = self.steer_limit_at(self.forward_speed.abs());
         // Permite contraesterçar quando a traseira escapa, mesmo em alta velocidade.
         limit = clamp(limit.max(self.body_slip_angle.abs() + 0.05), 0.0, self.max_steer_angle);
         let target = self.steer_input * limit;

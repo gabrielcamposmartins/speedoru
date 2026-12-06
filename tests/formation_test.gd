@@ -4,7 +4,8 @@ extends SceneTree
 ## Monza, 5 bots, o jogador no meio do grid e pilotado por um bot (que tenta andar no ritmo de
 ## corrida, para provar que o jogo segura):
 ## * a fila começa bem antes das vagas, na ordem do grid, e o estado é FORMATION;
-## * ninguém passa do limite dos boxes (80 km/h) nem ultrapassa o carro que larga à frente;
+## * ninguém passa do limite dos boxes (80 km/h) e nenhum carro passa o BOT que larga à frente
+##   (jogador não segura ninguém: isso é o formation_free_test);
 ## * o seletor de pneus fica aberto e o jogador pode trocar de composto;
 ## * os pneus esquentam e não se gastam (jogador e bots);
 ## * todos param na sua vaga, o jogador sem ser colocado à força;
@@ -118,8 +119,14 @@ func _run() -> void:
 				var ahead_dir := path.tangent_at(path.project(e.car.global_position).x)
 				worst_yaw = maxf(worst_yaw, rad_to_deg(e.car.global_basis.z.angle_to(ahead_dir)))
 				worst_slide = maxf(worst_slide, absf(e.car.linear_velocity.dot(e.car.global_basis.x)))
-			if k > 0 and not bool(lap.call("parked", e)):
-				worst_gap = minf(worst_gap, float(lap.call("_along", order[k - 1])) - float(lap.call("_along", e)))
+			# (só a distância até o bot da frente: um jogador não segura ninguém)
+			var bot_ahead: RaceEntry = null
+			for j in range(k - 1, -1, -1):
+				if not (order[j] as RaceEntry).is_player:
+					bot_ahead = order[j]
+					break
+			if bot_ahead and not bool(lap.call("parked", e)):
+				worst_gap = minf(worst_gap, float(lap.call("_along", bot_ahead)) - float(lap.call("_along", e)))
 		peak_temp = maxf(peak_temp, _mean(pe.car.tire_temp))
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = 120
@@ -127,7 +134,7 @@ func _run() -> void:
 	_check(t < 140.0 and manager.state != RaceManager.State.FORMATION, "a volta termina sozinha (%.0f s)" % t)
 	_check(top <= 81.5, "ninguém passa de 80 km/h (máxima %.1f km/h)" % top)
 	_check(worst_yaw < 12.0, "os bots andam de frente para a pista, levados pela velocidade (no máximo %.1f° de lado)" % worst_yaw)
-	_check(worst_gap > 2.0, "ninguém ultrapassa nem encosta no carro que larga à frente (mínimo %.1f m)" % worst_gap)
+	_check(worst_gap > 2.0, "ninguém ultrapassa nem encosta no bot que larga à frente (mínimo %.1f m)" % worst_gap)
 	_check(notices.any(func(n: String) -> bool: return n.contains("NA VAGA") and n.contains("aquecidos")),
 		"o jogador parou na vaga sozinho (%s)" % [notices])
 	_check(is_equal_approx(_mean(pe.car.tire_wear), start_wear), "os pneus do jogador não se gastaram (%.2f%%)" % (_mean(pe.car.tire_wear) * 100.0))

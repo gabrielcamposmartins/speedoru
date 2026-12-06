@@ -87,6 +87,32 @@ float value_noise(vec2 p) {
 }
 
 // Desgaste do piso (veja o começo do arquivo). oil = 0..1 onde há mancha de óleo (fica mais lisa).
+// Células de Voronoi: x = distância até a borda da célula (F2 - F1), y = id da célula. As bordas
+// são trechos retos que mudam de direção nas quinas: o desenho das rachaduras (o contorno de um
+// ruído suave faz laços e minhocas, que pareciam riscos desenhados no chão).
+vec2 crack_cells(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	float id = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 r = g + vec2(wx_hash2(i + g), wx_hash2(i + g + 17.0)) * 0.85 + 0.075 - f;
+			float d = dot(r, r);
+			if (d < d1) {
+				d2 = d1;
+				d1 = d;
+				id = wx_hash2(i + g + 5.0);
+			} else if (d < d2) {
+				d2 = d;
+			}
+		}
+	}
+	return vec2(sqrt(d2) - sqrt(d1), id);
+}
+
 vec3 surface_wear(vec3 c, vec2 xz, float fine, out float oil) {
 	oil = 0.0;
 	if (weathering <= 0.0) {
@@ -99,12 +125,14 @@ vec3 surface_wear(vec3 c, vec2 xz, float fine, out float oil) {
 		float age = wx_fbm2(xz * 0.025 + 3.0);
 		o = mix(o * 0.78, o * 1.28 + 0.014, smoothstep(0.3, 0.75, age));
 		o *= 0.88 + 0.24 * wx_fbm2(xz * 0.18);
-		// Brita aparecendo: pontinhos claros e escuros redondos, só perto
-		vec2 agp = xz * 7.0;
+		// Brita aparecendo: pedrinhas claras e escuras de tamanhos variados, só perto (miúdas e
+		// discretas: grandes e iguais pareciam bolinhas pintadas)
+		vec2 agp = xz * 11.0;
 		vec2 agc = floor(agp);
 		float ag = wx_hash2(agc);
-		float dot_ag = 1.0 - smoothstep(0.12, 0.2, length(fract(agp) - 0.5 - (vec2(wx_hash2(agc + 1.0), wx_hash2(agc + 2.0)) - 0.5) * 0.5));
-		o *= 1.0 + (step(0.8, ag) * 0.28 - step(ag, 0.12) * 0.2) * dot_ag * fine;
+		float ag_r = mix(0.07, 0.19, wx_hash2(agc + 4.0));
+		float dot_ag = 1.0 - smoothstep(ag_r * 0.55, ag_r, length(fract(agp) - 0.5 - (vec2(wx_hash2(agc + 1.0), wx_hash2(agc + 2.0)) - 0.5) * 0.6));
+		o *= 1.0 + (step(0.84, ag) * 0.2 - step(ag, 0.12) * 0.15) * dot_ag * fine;
 		// Manchas de óleo: escuras, arredondadas, espalhadas (maiores no cimento)
 		float cellm = kind == 4 ? 4.0 : 6.0;
 		vec2 oc = floor(xz / cellm);
@@ -115,16 +143,52 @@ vec3 surface_wear(vec3 c, vec2 xz, float fine, out float oil) {
 		oil = step(kind == 4 ? 0.55 : 0.72, oh) * (1.0 - smoothstep(0.6, 1.0, od));
 		o = mix(o, o * 0.45, oil * 0.75);
 		if (kind == 0) {
-			// Trincas seladas com piche: linhas escuras sinuosas, em parte do asfalto
-			float crack_n = wx_noise2(xz * 0.22 + 9.0) * 0.7 + wx_noise2(xz * 0.9) * 0.3;
-			float crack = 1.0 - smoothstep(0.0, 0.018 + fwidth(crack_n) * 1.2, abs(crack_n - 0.5));
-			crack *= smoothstep(0.6, 0.74, wx_noise2(xz * 0.05 + 2.0));
-			o = mix(o, vec3(0.012, 0.012, 0.013), crack * 0.8 * mix(0.35, 1.0, fine));
+			// Rachaduras: uma rede de trincas (bordas de células de ~3 m, tortas por um ruído fino
+			// para ficarem serrilhadas) da qual só uma parte aparece, em trechos com falhas; a
+			// largura varia; a borda lascada fica um pouco mais clara; parte delas tem a faixa fosca
+			// do piche velho da selagem; trincas finas de ~1 m saem das grandes; e, em manchas
+			// pequenas, o "couro de jacaré" (placas de ~40 cm). Larguras em metros; longe esmaece.
+			float zone = smoothstep(0.42, 0.62, wx_noise2(xz * 0.045 + 2.0));
+			float tired = smoothstep(0.78, 0.88, wx_noise2(xz * 0.06 + 50.0));
+			if (zone + tired > 0.001) {
+				float near = mix(0.3, 1.0, fine);
+				vec2 jit = (vec2(wx_noise2(xz * 1.2 + 4.0), wx_noise2(xz * 1.2 + 6.0)) - 0.5) * 0.45
+					+ (vec2(wx_noise2(xz * 7.0), wx_noise2(xz * 7.0 + 3.0)) - 0.5) * 0.07;
+				vec2 cell = crack_cells((xz + jit) / 3.2);
+				float px = max(length(fwidth(xz)), 1e-4);
+				float dm = cell.x * 1.6;
+				float width = mix(0.004, 0.018, smoothstep(0.25, 0.85, wx_noise2(xz * 0.8 + 12.0)));
+				float keep = smoothstep(0.48, 0.58, wx_noise2(xz * 0.55 + 30.0)) * zone;
+				float crack = (1.0 - smoothstep(width, width + px, dm)) * keep * min(width / px + 0.25, 1.0);
+				float rim = max((1.0 - smoothstep(width, width + 0.025 + px, dm)) * keep - crack, 0.0);
+				float sealed = smoothstep(0.6, 0.68, wx_noise2(xz * 0.03 + 77.0)) * zone;
+				float bw = mix(0.04, 0.08, wx_noise2(xz * 1.6 + 3.0));
+				float band = (1.0 - smoothstep(bw, bw + 0.015 + px, dm)) * sealed * smoothstep(0.4, 0.5, wx_noise2(xz * 0.4 + 15.0));
+				float branch = 0.0;
+				float bkeep = smoothstep(0.58, 0.68, wx_noise2(xz * 0.9 + 21.0)) * keep;
+				if (bkeep > 0.001) {
+					vec2 bc = crack_cells((xz + jit * 0.5) / 1.1 + 40.0);
+					branch = (1.0 - smoothstep(0.0025, 0.0025 + px, bc.x * 0.55)) * min(0.0025 / px + 0.2, 1.0) * bkeep;
+				}
+				float web = 0.0;
+				if (tired > 0.001) {
+					vec2 tc = crack_cells((xz + jit * 0.3) / 0.42 + 80.0);
+					web = (1.0 - smoothstep(0.003, 0.003 + px, tc.x * 0.21)) * min(0.003 / px + 0.2, 1.0) * tired
+						* smoothstep(0.35, 0.5, wx_noise2(xz * 3.0 + 60.0));
+					o *= 1.0 + (tc.y - 0.5) * 0.06 * tired;
+				}
+				o = mix(o, o * 0.62, band * 0.5 * near);
+				o *= 1.0 + rim * 0.14 * near;
+				o = mix(o, vec3(0.02, 0.019, 0.018), clamp(crack + branch * 0.7 + web * 0.6, 0.0, 1.0) * 0.85 * near);
+			}
 		} else {
-			// Marcas de pneu no cimento dos boxes
-			float tyre = smoothstep(0.62, 0.8, wx_noise2(vec2(xz.x * 0.4, xz.y * 0.05)) * wx_noise2(xz * 0.15));
+			// Marcas de pneu no cimento dos boxes: manchas escuras deformadas (não faixas retas)
+			vec2 tw = (vec2(wx_noise2(xz * 0.3 + 3.0), wx_noise2(xz * 0.3 + 8.0)) - 0.5) * 3.0;
+			float tyre = smoothstep(0.6, 0.8, wx_noise2(xz * 0.22 + tw) * 0.7 + wx_noise2(xz * 1.1) * 0.3);
 			o = mix(o, o * 0.6, tyre * 0.6);
 		}
+		// Marcas do tempo: manchas de umidade e de sujeira, de bordas moles
+		o = mix(o, o * 0.82, wx_blotch(vec3(xz.x, 0.0, xz.y), 3.0) * 0.45);
 		o = mix(o, vec3(wx_luma(o)), 0.3);
 	} else if (kind == 1) {
 		// Zebra: tinta lascada (aparece o cimento por baixo), borracha preta e terra

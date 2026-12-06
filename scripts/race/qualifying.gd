@@ -7,8 +7,11 @@ extends Node
 ## acabar). Vale a melhor volta VÁLIDA: com `strict`, sair da pista (as quatro rodas além da borda e
 ## da zebra) ou levar qualquer penalidade anula a volta em andamento (sem somar segundos na corrida);
 ## sem `strict` as infrações não têm efeito. Com `collisions` falso os carros se atravessam.
-## Tempo limite (`time_limit`, s): quando acaba, ninguém começa volta nova, mas quem já está numa
-## volta cronometrada pode terminá-la (como na F1). No fim, o grid é a ordem das melhores voltas
+## Tempo limite (`time_limit`, s): sempre há um. O da sala/menu ou, em "Automático", o que
+## `auto_limit` calcula pelo tamanho da pista e pelas voltas (volta de saída + as cronometradas a
+## ~137 km/h de média, com folga). Quando ele acaba a sessão acaba NA HORA, mesmo com alguém no
+## meio de uma volta (a volta em andamento não vale; fica a melhor que a pessoa já tinha feito):
+## um piloto parado ou perdido não segura mais a sala. No fim, o grid é a ordem das melhores voltas
 ## (quem não marcou tempo larga atrás, na ordem original) e todos voltam para as posições de
 ## largada com o carro consertado.
 
@@ -19,12 +22,16 @@ const SPACING := 150.0
 ## Quanto o centro do carro pode passar da borda (além da zebra) antes de a volta ser anulada:
 ## ~meia largura do carro, ou seja, as quatro rodas fora da pista (como na F1).
 const OFF_TRACK_MARGIN := 1.05
+## Tempo limite automático: média (m/s) que a conta supõe para cada volta e a folga (s); o
+## resultado é arredondado para cima em blocos de 30 s.
+const AUTO_SPEED := 38.0
+const AUTO_MARGIN := 45.0
 
 var manager: RaceManager
 ## Voltas cronometradas (-1 = livres até o tempo acabar).
 var laps := 1
 var collisions := true
-## Tempo limite da sessão (s; 0 = sem limite) e se infrações anulam a volta.
+## Tempo limite da sessão (s; sempre > 0 depois do setup) e se infrações anulam a volta.
 var time_limit := 0.0
 var strict := true
 ## O tempo acabou (bandeira quadriculada da sessão).
@@ -46,9 +53,18 @@ func setup(p_manager: RaceManager, p_laps: int, p_collisions: bool, p_time_limit
 	strict = p_strict
 	if laps < 0 and time_limit <= 0.0:
 		time_limit = RaceSettings.QUALI_FREE_MINUTES * 60.0
+	if time_limit <= 0.0:
+		time_limit = auto_limit(manager.track.path.length if manager and manager.track else 5000.0, laps)
 
 
-## Segundos que faltam da sessão (-1 = sem limite).
+## Tempo limite "Automático" (s): volta de saída + `p_laps` voltas cronometradas a AUTO_SPEED de
+## média, mais AUTO_MARGIN, em blocos de 30 s (Monza com 1 volta: 6 min; Mônaco: 4 min).
+static func auto_limit(length: float, p_laps: int) -> float:
+	var t := (maxi(p_laps, 1) + 1) * length / AUTO_SPEED + AUTO_MARGIN
+	return ceilf(t / 30.0) * 30.0
+
+
+## Segundos que faltam da sessão.
 func time_left() -> float:
 	return maxf(time_limit - manager.race_time, 0.0) if time_limit > 0.0 else -1.0
 
@@ -85,21 +101,21 @@ func run() -> void:
 	m.state_changed.emit(m.state)
 	var what := "voltas livres" if laps < 0 else ("%d volta cronometrada" % laps if laps == 1 else "%d voltas cronometradas" % laps)
 	var rules := "Sair da pista ou levar penalidade anula a volta" if strict else "Infrações não anulam a volta"
-	var clock := " · %d min" % roundi(time_limit / 60.0) if time_limit > 0.0 else ""
+	var clock := " · %s" % RaceManager.format_time(time_limit).trim_suffix(".000") if time_limit > 0.0 else ""
 	for e in m.entries:
 		if e.is_player or e.is_human:
 			m.notify_entry(e, "CLASSIFICATÓRIA", "Volta de saída + %s%s. %s%s" % [what, clock, rules, "" if collisions else " · sem colisão"], false)
-	# Limite de segurança: com tempo, o tempo + uma volta lenta para terminar a que estava em andamento
-	var lap_guess := p.length / 26.0
-	var hard := time_limit + lap_guess + 30.0 if time_limit > 0.0 else (laps + 1) * lap_guess + 45.0
-	while m.race_time < hard and not _all_done():
-		if time_limit > 0.0 and not time_up and m.race_time >= time_limit:
+	# A sessão acaba quando todos terminaram ou quando o tempo acaba (o que vier antes)
+	while not _all_done():
+		if m.race_time >= time_limit:
 			_on_time_up()
+			break
 		await get_tree().physics_frame
 	_finish()
 
 
-## Acabou o tempo: quem não está numa volta cronometrada válida encerra; os outros terminam a volta.
+## Acabou o tempo: a sessão termina na hora para todos. Quem estava no meio de uma volta não a
+## completa (fica com a melhor volta que já tinha).
 func _on_time_up() -> void:
 	time_up = true
 	for e: RaceEntry in data:
@@ -107,13 +123,9 @@ func _on_time_up() -> void:
 		if d["done"]:
 			continue
 		var running: bool = d["start"] >= 0.0 and not d["invalid"]
-		if not running:
-			d["done"] = true
+		d["done"] = true
 		if e.is_player or e.is_human:
-			if running:
-				manager.notify_entry(e, "TEMPO ESGOTADO", "Termine a volta em andamento: ela ainda vale", false)
-			else:
-				manager.notify_entry(e, "TEMPO ESGOTADO", "Classificatória encerrada · aguarde os outros pilotos", false)
+			manager.notify_entry(e, "TEMPO ESGOTADO", "Classificatória encerrada%s" % (": a volta em andamento não vale" if running else ""), false)
 
 
 func _all_done() -> bool:

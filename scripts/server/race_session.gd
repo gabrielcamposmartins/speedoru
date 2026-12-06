@@ -309,6 +309,10 @@ func command(acc_id: String, cmd: String, data: Dictionary) -> void:
 				manager.choose_start_compound(e, int(data["value"]))
 		"quit":
 			player_left(acc_id)
+		"give_up":
+			# Desistir depois da bandeirada do primeiro (o RaceManager confere se pode)
+			if e and not _left.has(acc_id):
+				manager.give_up(e)
 		"vote":
 			_vote(acc_id, str(data.get("kind", "")), bool(data.get("yes", true)))
 

@@ -2768,6 +2768,756 @@
           "manual": false
         }
       }
+    },
+    {
+      "id": "tutorial_intro",
+      "category": "informacao",
+      "event": "tutorial_intro",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Radio check. Gerald here, on the pit wall. Today, the basics. One step at a time, no rush.",
+        "ja": "無線チェック。ピットウォールのジェラルドだ。今日は基本からだ。一歩ずつ、焦らずにいこう。",
+        "pt": "Teste de rádio. Aqui é o Gerald, no muro dos boxes. Hoje, o básico. Um passo de cada vez, sem pressa."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_intro.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_intro.wav"
+      },
+      "duration": {
+        "en": 9.58,
+        "ja": 7.82
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_throttle",
+      "category": "instrucao",
+      "event": "tutorial_throttle",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "First, the throttle. Squeeze it all the way down. Let the car pull, up to one-fifty.",
+        "ja": "まずはアクセルだ。床まで踏み込め。150キロまで引っ張らせろ。",
+        "pt": "Primeiro, o acelerador. Pé no fundo. Deixar o carro puxar, até 150."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_throttle.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_throttle.wav"
+      },
+      "duration": {
+        "en": 6.62,
+        "ja": 5.1
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_brake",
+      "category": "instrucao",
+      "event": "tutorial_brake",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Now the brakes. Hard and straight, before the corner. Then ease off as the speed drops.",
+        "ja": "次はブレーキだ。コーナーの手前で、まっすぐ強く。速度が落ちたら少しずつ緩めろ。",
+        "pt": "Agora os freios. Forte e em linha reta, antes da curva. Depois aliviar conforme a velocidade cai."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_brake.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_brake.wav"
+      },
+      "duration": {
+        "en": 6.54,
+        "ja": 7.34
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_steer",
+      "category": "instrucao",
+      "event": "tutorial_steer",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Steering next. Smooth hands, no sudden moves. Keep all four wheels on the asphalt.",
+        "ja": "次はステアリングだ。滑らかに、急な動きはなし。四輪ともアスファルトの上に。",
+        "pt": "Agora a direção. Mãos suaves, nada de movimento brusco. As quatro rodas no asfalto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_steer.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_steer.wav"
+      },
+      "duration": {
+        "en": 7.1,
+        "ja": 8.7
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_line",
+      "category": "informacao",
+      "event": "tutorial_line",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Arrows on the track mark the ideal line. Green, more throttle. Red, too fast. Brake.",
+        "ja": "路面の矢印が理想のラインだ。緑ならもっと踏める。赤なら速すぎる。ブレーキだ。",
+        "pt": "As setas na pista marcam a linha ideal. Verde, dá para acelerar mais. Vermelho, rápido demais. Frear."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_line.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_line.wav"
+      },
+      "duration": {
+        "en": 7.38,
+        "ja": 7.98
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_camera",
+      "category": "instrucao",
+      "event": "tutorial_camera",
+      "expression": "happy",
+      "tone": "playful",
+      "text": {
+        "en": "Camera check. Several views of the car. Pick the one that feels natural.",
+        "ja": "カメラの確認だ。視点はいくつかある。一番しっくりくるのを選べ。",
+        "pt": "Câmeras. Várias vistas do carro. Escolher a que parecer mais natural."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_camera.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_camera.wav"
+      },
+      "duration": {
+        "en": 4.7,
+        "ja": 7.18
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_gears",
+      "category": "instrucao",
+      "event": "tutorial_gears",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "The gearbox is automatic. Manual is there for the purists. Try one shift, then back to automatic.",
+        "ja": "ギアボックスはオートだ。マニュアルはこだわり派向けだ。一回シフトして、オートに戻せ。",
+        "pt": "O câmbio está no automático. O manual fica para os puristas. Uma troca de marcha, depois de volta ao automático."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_gears.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_gears.wav"
+      },
+      "duration": {
+        "en": 8.38,
+        "ja": 6.54
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_tc",
+      "category": "informacao",
+      "event": "tutorial_tc",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Traction control keeps the rear in line on the exits. Off is quicker, and riskier. Switch it off, then on again.",
+        "ja": "トラクションコントロールが立ち上がりでリアを抑えてる。切れば速いが危ない。一度切って、また入れろ。",
+        "pt": "O controle de tração segura a traseira nas saídas. Desligado é mais rápido, e mais arriscado. Desligar e ligar de novo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_tc.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_tc.wav"
+      },
+      "duration": {
+        "en": 8.46,
+        "ja": 9.18
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_drs",
+      "category": "informacao",
+      "event": "tutorial_drs",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "DRS. The rear flap opens on the straight for more top speed. It closes by itself on the brakes.",
+        "ja": "DRSだ。ストレートでリアフラップが開いて最高速が伸びる。ブレーキで自動的に閉じる。",
+        "pt": "DRS. A asa traseira abre na reta para ganhar velocidade final. Fecha sozinha na freada."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_drs.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_drs.wav"
+      },
+      "duration": {
+        "en": 6.38,
+        "ja": 7.74
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_boost",
+      "category": "instrucao",
+      "event": "tutorial_boost",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Battery is charged. Boost gives extra power on the corner exits. Use it, and watch the gauge drain.",
+        "ja": "バッテリーは満タンだ。ブーストで立ち上がりにパワーが上乗せされる。使ってゲージが減るのを見ておけ。",
+        "pt": "Bateria carregada. O boost dá potência extra nas saídas de curva. Usar e ver o medidor descer."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_boost.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_boost.wav"
+      },
+      "duration": {
+        "en": 6.3,
+        "ja": 7.42
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_tyres",
+      "category": "informacao",
+      "event": "tutorial_tyres",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Tyres. White and blue are cold, yellow is the window, red is too hot. The grip lives in the yellow.",
+        "ja": "タイヤだ。白と青は冷えてる、黄色が適正、赤は熱すぎだ。グリップは黄色にある。",
+        "pt": "Pneus. Branco e azul, frio. Amarelo, na janela. Vermelho, quente demais. A aderência mora no amarelo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_tyres.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_tyres.wav"
+      },
+      "duration": {
+        "en": 10.38,
+        "ja": 8.62
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_limits",
+      "category": "informacao",
+      "event": "tutorial_limits",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "Track limits. All four wheels over the white line is a warning. Three warnings, and a penalty.",
+        "ja": "トラックリミットだ。四輪とも白線を越えたら警告。警告三回でペナルティだ。",
+        "pt": "Limites de pista. As quatro rodas além da linha branca é advertência. Três advertências, punição."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_limits.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_limits.wav"
+      },
+      "duration": {
+        "en": 6.06,
+        "ja": 6.94
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_bias",
+      "category": "instrucao",
+      "event": "tutorial_bias",
+      "expression": "talking",
+      "tone": "calm",
+      "text": {
+        "en": "Brake balance. Forward is stable. Rearward turns in sharper, but the rear gets light. One click each way.",
+        "ja": "ブレーキバランスだ。前寄りは安定、後ろ寄りはよく曲がるがリアが軽くなる。前後に一段ずつ試せ。",
+        "pt": "Balanço de freio. Para a frente, estável. Para trás, o carro vira mais, mas a traseira fica leve. Um clique para cada lado."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_bias.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_bias.wav"
+      },
+      "duration": {
+        "en": 8.54,
+        "ja": 9.98
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_reset",
+      "category": "instrucao",
+      "event": "tutorial_reset",
+      "expression": "laughing",
+      "tone": "playful",
+      "text": {
+        "en": "Stuck in the gravel, or facing the wall? One button puts the car back on track. Try it now.",
+        "ja": "グラベルにはまったり、壁を向いたりしたら、ボタン一つでコースに戻せる。今試してみろ。",
+        "pt": "Preso na brita, ou de frente para o muro? Um botão recoloca o carro na pista. Testar agora."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_reset.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_reset.wav"
+      },
+      "duration": {
+        "en": 7.42,
+        "ja": 6.94
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_pit_in",
+      "category": "instrucao",
+      "event": "tutorial_pit_in",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Box, box. Pit entry is just before the line. Limiter on in the pit lane. Eighty, no more.",
+        "ja": "ボックス、ボックス。ピット入口はラインの手前だ。ピットレーンではリミッターを入れろ。80キロまでだ。",
+        "pt": "Box, box. A entrada dos boxes fica logo antes da linha. Limitador ligado na faixa dos boxes. Oitenta, no máximo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_pit_in.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_pit_in.wav"
+      },
+      "duration": {
+        "en": 7.98,
+        "ja": 9.18
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_pit_stop",
+      "category": "instrucao",
+      "event": "tutorial_pit_stop",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "Stop on the marks in front of the garage. Pick the tyres on the screen. The crew does the rest.",
+        "ja": "ガレージ前のマークに止めろ。画面でタイヤを選べ。あとはクルーがやる。",
+        "pt": "Parar na marca em frente à garagem. Escolher os pneus na tela. A equipe faz o resto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_pit_stop.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_pit_stop.wav"
+      },
+      "duration": {
+        "en": 6.14,
+        "ja": 6.54
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_pit_exit",
+      "category": "parabenizacao",
+      "event": "tutorial_pit_exit",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Clean stop. Out of the pit lane, still at eighty. Limiter off after the white line, then push.",
+        "ja": "いいピットだ。ピットレーンを出るまで80キロのまま。白線を越えたらリミッターを切って、プッシュだ。",
+        "pt": "Parada limpa. Sair da faixa dos boxes ainda a oitenta. Limitador desligado depois da linha branca, e acelerar."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_pit_exit.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_pit_exit.wav"
+      },
+      "duration": {
+        "en": 7.8,
+        "ja": 7.18
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_lap",
+      "category": "instrucao",
+      "event": "tutorial_lap",
+      "expression": "talking",
+      "tone": "firm",
+      "text": {
+        "en": "Now a full lap. Everything together. Clean first, fast later.",
+        "ja": "次は一周だ。全部まとめて。まずは綺麗に、速さはその後だ。",
+        "pt": "Agora uma volta inteira. Tudo junto. Primeiro limpo, depois rápido."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_lap.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_lap.wav"
+      },
+      "duration": {
+        "en": 6.14,
+        "ja": 6.54
+      },
+      "seed": {
+        "en": {
+          "seed": 62,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_end",
+      "category": "parabenizacao",
+      "event": "tutorial_end",
+      "expression": "laughing",
+      "tone": "pleased",
+      "text": {
+        "en": "That is the tutorial done. Car and driver ready. See the grid soon.",
+        "ja": "チュートリアルは以上だ。マシンもドライバーも準備完了。グリッドで会おう。",
+        "pt": "Tutorial concluído. Carro e piloto prontos. Até o grid."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_end.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_end.wav"
+      },
+      "duration": {
+        "en": 5.34,
+        "ja": 5.5
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_good_01",
+      "category": "parabenizacao",
+      "event": "tutorial_good_01",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Good. Next one.",
+        "ja": "いいぞ。次だ。",
+        "pt": "Boa. Próxima."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_good_01.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_good_01.wav"
+      },
+      "duration": {
+        "en": 1.5,
+        "ja": 1.98
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_good_02",
+      "category": "parabenizacao",
+      "event": "tutorial_good_02",
+      "expression": "happy",
+      "tone": "pleased",
+      "text": {
+        "en": "Nicely done. Moving on.",
+        "ja": "上出来だ。先に進むぞ。",
+        "pt": "Muito bem. Seguindo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_good_02.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_good_02.wav"
+      },
+      "duration": {
+        "en": 2.78,
+        "ja": 2.22
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_good_03",
+      "category": "parabenizacao",
+      "event": "tutorial_good_03",
+      "expression": "laughing",
+      "tone": "pleased",
+      "text": {
+        "en": "That is it. Next step.",
+        "ja": "それでいい。次のステップだ。",
+        "pt": "É isso. Próximo passo."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_good_03.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_good_03.wav"
+      },
+      "duration": {
+        "en": 2.68,
+        "ja": 3.42
+      },
+      "seed": {
+        "en": {
+          "seed": 60,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_hint_offtrack",
+      "category": "repreensao",
+      "event": "tutorial_hint_offtrack",
+      "expression": "worried",
+      "tone": "firm",
+      "text": {
+        "en": "Wide there. Ease off and bring it back to the asphalt.",
+        "ja": "膨らんだな。アクセルを緩めてアスファルトに戻せ。",
+        "pt": "Abriu demais. Aliviar e voltar para o asfalto."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_hint_offtrack.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_hint_offtrack.wav"
+      },
+      "duration": {
+        "en": 5.5,
+        "ja": 4.38
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 60,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_hint_limiter",
+      "category": "repreensao",
+      "event": "tutorial_hint_limiter",
+      "expression": "angry",
+      "tone": "firm",
+      "text": {
+        "en": "Too quick in the pit lane. Limiter on.",
+        "ja": "ピットレーンで速すぎる。リミッターを入れろ。",
+        "pt": "Rápido demais nos boxes. Limitador ligado."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_hint_limiter.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_hint_limiter.wav"
+      },
+      "duration": {
+        "en": 2.54,
+        "ja": 4.06
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
+    },
+    {
+      "id": "tutorial_hint_slow",
+      "category": "informacao",
+      "event": "tutorial_hint_slow",
+      "expression": "neutral",
+      "tone": "calm",
+      "text": {
+        "en": "No rush. The task is on the screen, top left.",
+        "ja": "焦るな。やることは画面の左上に出てる。",
+        "pt": "Sem pressa. A tarefa está na tela, no canto de cima, à esquerda."
+      },
+      "audio": {
+        "en": "res://assets/engineers/genzo/voice/en/tutorial_hint_slow.wav",
+        "ja": "res://assets/engineers/genzo/voice/ja/tutorial_hint_slow.wav"
+      },
+      "duration": {
+        "en": 3.98,
+        "ja": 4.86
+      },
+      "seed": {
+        "en": {
+          "seed": 560,
+          "manual": false
+        },
+        "ja": {
+          "seed": 560,
+          "manual": false
+        }
+      }
     }
   ]
 }

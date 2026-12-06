@@ -16,8 +16,11 @@ const RESULT_ENGINE := 0.1
 const MARGIN := 24.0
 ## Seletor de pneus (grid e boxes): fica embaixo, no centro, a esta distância da borda da tela.
 const TYRE_SELECTOR_BOTTOM := 14.0
+## Bandeira/safety car e votação ficam à esquerda, embaixo da classificação (fora da visão do
+## piloto, que fica no meio da tela).
 const FLAG_Y := 262.0
-const VOTE_Y := 334.0
+const VOTE_Y := 358.0
+const LEFT_W := 430.0
 const MINIMAP := 210.0
 
 var manager: RaceManager
@@ -95,15 +98,13 @@ func _ready() -> void:
 	add_child(tyre_selector)
 	flag_panel = FlagPanel.new()
 	flag_panel.hud = self
-	flag_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	flag_panel.position = Vector2(-320, FLAG_Y)
-	flag_panel.size = Vector2(640, 64)
+	flag_panel.position = Vector2(MARGIN, FLAG_Y)
+	flag_panel.size = Vector2(LEFT_W, 86)
 	add_child(flag_panel)
 	vote_bar = VoteBar.new()
 	vote_bar.hud = self
-	vote_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	vote_bar.position = Vector2(-260, VOTE_Y)
-	vote_bar.size = Vector2(520, 46)
+	vote_bar.position = Vector2(MARGIN, VOTE_Y)
+	vote_bar.size = Vector2(LEFT_W, 46)
 	add_child(vote_bar)
 	if not secondary:
 		spectator = Spectator.new()
@@ -128,8 +129,9 @@ func _ready() -> void:
 		var fall := FallAlert.new()
 		fall.hud = self
 		add_child(fall)
-	# Engenheiro no rádio (só no HUD do jogador principal; a tela dividida não tem)
-	if not secondary and not manager.split and manager.net != RaceManager.Net.SERVER:
+	# Engenheiro no rádio (só no HUD do jogador principal; a tela dividida não tem; no tutorial
+	# quem fala é o Gerald, montado pelo próprio tutorial)
+	if not secondary and not manager.split and manager.net != RaceManager.Net.SERVER and not RaceSettings.tutorial:
 		engineer = RACE_ENGINEER.new()
 		engineer.name = "RaceEngineer"
 		add_child(engineer)
@@ -218,7 +220,7 @@ func ask_return_to_pit() -> void:
 		return
 	var online := manager.net == RaceManager.Net.CLIENT
 	get_tree().paused = not online
-	var box := _panel("BOXES", "VOLTAR AOS BOXES?", 480, 0.55)
+	var box := _panel("BOXES", "VOLTAR AOS BOXES?", LEFT_W, 0.55, true)
 	pit_confirm = box.get_meta("root")
 	var e := manager.player_entry
 	var damage := e.car.get_node_or_null("Damage") as CarDamage if e else null
@@ -226,7 +228,7 @@ func ask_return_to_pit() -> void:
 	var info := Label.new()
 	info.theme_type_variation = "RetroMuted"
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.custom_minimum_size = Vector2(420, 0)
+	info.custom_minimum_size = Vector2(LEFT_W - 60, 0)
 	info.text = "O carro é levado agora para o seu box: a volta em andamento recomeça e há um pit stop (pneu %s%s)." % [
 		CarConfig.COMPOUND_NAMES[manager.pit_compound].to_lower(), " e conserto" if fix else ""]
 	if online:
@@ -266,13 +268,13 @@ func _car_broken() -> bool:
 func _open_vote_popup(kind: String) -> void:
 	if vote_popup:
 		return
-	var box := _panel("VOTAÇÃO", str(RaceManager.VOTE_NAMES.get(kind, kind)).to_upper() + "?", 460, 0.3)
+	var box := _panel("VOTAÇÃO", str(RaceManager.VOTE_NAMES.get(kind, kind)).to_upper() + "?", LEFT_W, 0.3, true)
 	vote_popup = box.get_meta("root")
 	vote_popup.set_meta("kind", kind)
 	var status := Label.new()
 	status.theme_type_variation = "RetroMuted"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.custom_minimum_size = Vector2(400, 0)
+	status.custom_minimum_size = Vector2(LEFT_W - 60, 0)
 	box.add_child(status)
 	var keys := Label.new()
 	keys.text = "[A] Aceitar        [B] Recusar"
@@ -387,15 +389,29 @@ func _on_infraction(entry: RaceEntry, title: String, detail: String, is_penalty:
 # ---------------------------------------------------------------------------
 # Painéis modais (céu synthwave + cartão com cantoneiras)
 # ---------------------------------------------------------------------------
-func _panel(kicker: String, title: String, width: float, backdrop_alpha := 0.86) -> VBoxContainer:
-	var root := Retro.backdrop(backdrop_alpha)
-	root.theme = Retro.theme()
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(center)
+## `left`: o quadro fica à esquerda, embaixo da classificação, sem escurecer a tela (votação e
+## boxes durante a corrida: o meio da tela é a visão do piloto).
+func _panel(kicker: String, title: String, width: float, backdrop_alpha := 0.86, left := false) -> VBoxContainer:
+	var root: Control
 	var holder := VBoxContainer.new()
 	holder.add_theme_constant_override("separation", -12)
-	center.add_child(holder)
+	if left:
+		root = Control.new()
+		root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.theme = Retro.theme()
+		var spot := MarginContainer.new()
+		spot.position = Vector2(MARGIN, FLAG_Y)
+		spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(spot)
+		spot.add_child(holder)
+	else:
+		root = Retro.backdrop(backdrop_alpha)
+		root.theme = Retro.theme()
+		var center := CenterContainer.new()
+		center.set_anchors_preset(Control.PRESET_FULL_RECT)
+		root.add_child(center)
+		center.add_child(holder)
 	var tag := Retro.tag_label(kicker, 13)
 	tag.z_index = 1
 	var tag_row := MarginContainer.new()
@@ -873,9 +889,36 @@ func _toggle_pause() -> void:
 	var online := manager.net == RaceManager.Net.CLIENT
 	# Corrida em rede não pausa: o servidor segue correndo (o carro fica sem comandos)
 	get_tree().paused = not online
-	var box := _panel("SPEEDORU", "CORRIDA ONLINE" if online else "PAUSA", 440, 0.7)
+	var box := _panel("SPEEDORU", "CORRIDA ONLINE" if online else ("TUTORIAL" if manager.tutorial else "PAUSA"), 440, 0.7)
 	pause_menu = box.get_meta("root")
 	_button(box, "Continuar", _toggle_pause, true)
+	if manager.tutorial:
+		# Tutorial: pular a etapa (quem já sabe), recomeçar do zero ou sair
+		var tut: Node = manager.tutorial
+		var skip := _button(box, "Pular esta etapa", func() -> void:
+			_toggle_pause()
+			tut.call("skip_step"))
+		skip.disabled = not bool(tut.call("can_skip"))
+		_button(box, "Configurações", _open_settings)
+		_button(box, "Recomeçar o tutorial", func() -> void: manager.restart(true))
+		_button(box, "Sair do tutorial", func() -> void: manager.restart(false))
+		return
+	# Desistir: depois que o primeiro recebeu a bandeirada, quem ainda corre pode parar aqui
+	var quitters: Array[RaceEntry] = []
+	for e in manager.entries:
+		if (e == manager.player_entry or (not online and e.is_player)) and manager.can_give_up(e):
+			quitters.append(e)
+	if not quitters.is_empty():
+		_button(box, "Desistir da corrida", func() -> void:
+			_toggle_pause()
+			for e in quitters:
+				manager.give_up(e))
+		var give_note := Label.new()
+		give_note.theme_type_variation = "RetroMuted"
+		give_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		give_note.custom_minimum_size = Vector2(380, 0)
+		give_note.text = "O primeiro já recebeu a bandeirada: desistindo agora você termina com as voltas que completou, sem fechar a última."
+		box.add_child(give_note)
 	if spectator.can_enter() or spectator.active:
 		_button(box, "Sair do modo espectador (F6)" if spectator.active else "Modo espectador (F6)", func() -> void:
 			_toggle_pause()
@@ -1410,8 +1453,8 @@ class RaceInfo extends Control:
 			Retro.draw_glow_text(self, disp, Vector2(0, 190), "VOLTA DE AQUECIMENTO", HORIZONTAL_ALIGNMENT_CENTER, size.x,
 				20, Retro.c("warn"), Retro.c("warn"))
 			var to_slot := m.formation_distance(e)
-			var slot_text := "Pare na sua vaga" if absf(to_slot) < 3.0 else "Sua vaga: %d m — pare nela" % roundi(maxf(to_slot, 0.0))
-			Retro.draw_label(self, Retro.body(600), Vector2(0, 212), "Limite 80 km/h · sem ultrapassar · %s" % slot_text,
+			var slot_text := "Pare na sua vaga" if absf(to_slot) < 3.0 else "Sua vaga: %d m" % roundi(maxf(to_slot, 0.0))
+			Retro.draw_label(self, Retro.body(600), Vector2(0, 212), "Limite 80 km/h · a volta acaba na linha · %s" % slot_text,
 				HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Retro.c("text_2"))
 		elif m.state == RaceManager.State.GRID:
 			Retro.draw_glow_text(self, disp, Vector2(0, 192), "AGUARDE AS LUZES APAGAREM", HORIZONTAL_ALIGNMENT_CENTER, size.x,
@@ -1467,9 +1510,14 @@ class FlagPanel extends Control:
 			draw_rect(Rect2(20, 12, 3, 40), Color(0.85, 0.85, 0.9))
 			draw_colored_polygon(PackedVector2Array([Vector2(23, 12), Vector2(52, 16), Vector2(48, 30), Vector2(23, 30)]), col)
 		var x := 64.0 if yellow else 22.0
-		Retro.draw_label(self, Retro.display(800), Vector2(x, 24), str(info[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
-		Retro.draw_label(self, Retro.body(600), Vector2(x, 48), str(info[1]), HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 12, 16,
-			Color.WHITE if urgent else Retro.c("text_2"))
+		Retro.draw_label(self, Retro.display(800), Vector2(x, 24), str(info[0]), HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 10, 14, col)
+		# (a instrução quebra em até duas linhas: o quadro fica à esquerda, mais estreito)
+		var body := Retro.body(600)
+		var text_col := Color.WHITE if urgent else Retro.c("text_2")
+		var width := size.x - x - 12
+		draw_multiline_string_outline(body, Vector2(x, 47), str(info[1]), HORIZONTAL_ALIGNMENT_LEFT, width, 15, 2, 4,
+			Color(Retro.c("bg"), 0.85))
+		draw_multiline_string(body, Vector2(x, 47), str(info[1]), HORIZONTAL_ALIGNMENT_LEFT, width, 15, 2, text_col)
 		Retro.draw_corners(self, r.grow(1.0), Color(col, 0.8), 10.0, 2.0)
 
 
@@ -1535,16 +1583,16 @@ class VoteBar extends Control:
 		draw_rect(r, Color(Retro.c("bg"), 0.62))
 		draw_rect(Rect2(0, 0, 6, size.y), col if int(_t * 2.0) % 2 == 0 else col.lightened(0.4))
 		var title := "VOTAÇÃO: %s  %d/%d" % [RaceManager.VOTE_NAMES.get(v["kind"], ""), v["yes"], v["needed"]]
-		Retro.draw_label(self, Retro.display(800), Vector2(18, 20), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+		Retro.draw_label(self, Retro.display(800), Vector2(18, 20), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 26, 13, col)
 		var key := RaceControl.key_label("vote_yes")
 		var how := "Você votou sim · %s retira" % key if m.my_vote else "%s vota sim (sem abrir o menu)" % key
 		Retro.draw_label(self, Retro.body(600), Vector2(18, 38), "%s · %d s" % [how, ceili(m.vote_left())],
 			HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, 13, Retro.c("text_2"))
 		Retro.draw_corners(self, r.grow(1.0), Color(col, 0.8), 8.0, 2.0)
 
-	## Corrida pausada (online): painel acima da faixa da votação, com quando retoma.
+	## Corrida pausada (online): painel embaixo da faixa da votação, com quando retoma.
 	func _draw_paused(m: RaceManager, voting: bool) -> void:
-		var r := Rect2(Vector2(-20, -96), Vector2(size.x + 40, 84))
+		var r := Rect2(Vector2(0, size.y + 10), Vector2(size.x, 84))
 		draw_rect(r, Color(Retro.c("bg"), 0.78))
 		Retro.draw_corners(self, r.grow(1.0), Retro.c("warn"), 10.0, 2.0)
 		var left := ceili(m.pause_left())

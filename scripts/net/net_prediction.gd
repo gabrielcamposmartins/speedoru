@@ -202,6 +202,19 @@ func _snap(c: Dictionary, ahead: int) -> void:
 	_order.clear()
 
 
+## Põe o carro num lugar decidido pelo jogo (a vaga do grid no fim da volta de aquecimento), parado,
+## e esquece o que foi previsto antes (o servidor fez o mesmo do lado dele).
+func reset_to(xf: Transform3D) -> void:
+	car.global_transform = xf
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	_pending_pos = Vector3.ZERO
+	_pending_rot = Quaternion.IDENTITY
+	_history.clear()
+	_order.clear()
+
+
 ## Altura do piso (pista, zebra, escape; só o mundo) sob um ponto, ou NAN.
 func _floor_at(p: Vector3) -> float:
 	if not car.is_inside_tree():

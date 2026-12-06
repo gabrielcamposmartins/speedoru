@@ -53,6 +53,9 @@ static var tyre_stock: Array = []
 static var drs_rule := 0
 ## Volta de aquecimento antes da largada (scripts/race/formation_lap.gd).
 static var formation_lap := false
+## A sessão é o tutorial (botão TUTORIAL do menu): treino livre em Monza, sem bots, com as etapas de
+## scripts/race/tutorial.gd. Volta a false ao sair para o menu.
+static var tutorial := false
 ## Colisões no box: desligadas, nenhum carro colide com outro enquanto um dos dois está nos boxes.
 static var pit_collisions := false
 ## Classificatória antes da corrida: voltas cronometradas (índice de QUALI_LAP_NAMES: 0 = sem,
@@ -67,7 +70,8 @@ const QUALI_LAP_NAMES := ["Sem", "1 volta", "2 voltas", "3 voltas", "Livres (at�
 const QUALI_FREE := 4
 ## Tempo limite da classificatória (min; 0 = sem limite).
 const QUALI_TIMES := [0, 3, 5, 10, 15]
-const QUALI_TIME_NAMES := ["Sem limite", "3 min", "5 min", "10 min", "15 min"]
+## "Automático" (índice 0): o tempo sai do tamanho da pista e das voltas (Qualifying.auto_limit).
+const QUALI_TIME_NAMES := ["Automático", "3 min", "5 min", "10 min", "15 min"]
 ## Voltas livres sem tempo escolhido: a sessão dura isto (min).
 const QUALI_FREE_MINUTES := 10
 

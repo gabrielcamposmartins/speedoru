@@ -2,8 +2,9 @@ extends SceneTree
 ## Classificatória com tempo limite e sem anular volta por infração (sem janela):
 ##   godot --headless --path . -s res://tests/qualifying_time_test.gd
 ## Monza, voltas livres, 2 bots + o jogador pilotado por bot. Infrações não anulam a volta; quando o
-## tempo acaba (encurtado no meio da volta cronometrada do jogador), ninguém começa volta nova, mas
-## a volta em andamento termina e vale para o grid.
+## tempo acaba (encurtado no meio da segunda volta cronometrada do jogador) a sessão acaba na hora:
+## a volta em andamento não vale e o grid sai das voltas já completadas. Também confere o tempo
+## "Automático" (sempre há um limite).
 
 var failures := 0
 var manager: RaceManager
@@ -64,25 +65,33 @@ func _run() -> void:
 	manager.penalize_entry(pe, 5.0, "TESTE", "penalidade de teste")
 	q.invalidate(pe, "SAIU DA PISTA")
 	_check(not q.data[pe]["invalid"] and pe.penalty_seconds == 0.0, "infração não anula a volta nem soma segundos")
-	# O tempo acaba agora, no meio da volta cronometrada do jogador
-	q.time_limit = manager.race_time + 0.5
-	await create_timer(1.0, false).timeout
-	_check(q.time_up, "tempo esgotado")
-	_check(not q.data[pe]["done"], "volta em andamento continua valendo")
-	var others_done := true
-	for e: RaceEntry in q.data:
-		var d: Dictionary = q.data[e]
-		if e != pe and d["start"] < 0.0:
-			others_done = others_done and d["done"]
-	_check(others_done, "quem ainda estava na volta de saída encerrou")
-	while manager.state == RaceManager.State.QUALIFYING:
+	# Primeira volta cronometrada completa; o tempo acaba no meio da segunda
+	while int(q.data[pe]["laps"]) < 1:
 		await physics_frame
+	var first := q.best_of(pe)
+	await create_timer(3.0, false).timeout
+	var t_end := manager.race_time + 0.5
+	q.time_limit = t_end
+	var waited := 0.0
+	while manager.state == RaceManager.State.QUALIFYING and waited < 3.0:
+		await physics_frame
+		waited += 1.0 / Engine.physics_ticks_per_second
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = 120
+	_check(q.time_up, "tempo esgotado")
+	_check(manager.state != RaceManager.State.QUALIFYING, "a sessão acabou na hora, sem esperar a volta em andamento (%.2f s depois)" % waited)
 	print("  jogador: ", q.data[pe])
-	_check(int(q.data[pe]["laps"]) == 1 and q.best_of(pe) > 0.0,
-		"a volta terminou depois do tempo e conta para o grid (%s)" % RaceManager.format_time(q.best_of(pe)))
+	_check(int(q.data[pe]["laps"]) == 1 and is_equal_approx(q.best_of(pe), first) and first > 0.0,
+		"a volta interrompida não conta; vale a que já tinha (%s)" % RaceManager.format_time(q.best_of(pe)))
 	_check(pe.grid_slot == 0 or q.classification().find(pe) == pe.grid_slot, "grid montado pela classificatória")
+	# "Automático": sempre há um limite, pelo tamanho da pista
+	_check(is_equal_approx(Qualifying.auto_limit(5793.0, 1), 360.0) and is_equal_approx(Qualifying.auto_limit(3337.0, 1), 240.0),
+		"tempo automático: Monza 1 volta %.0f s, Mônaco %.0f s" % [Qualifying.auto_limit(5793.0, 1), Qualifying.auto_limit(3337.0, 1)])
+	var auto := Qualifying.new()
+	auto.setup(manager, 2, true, 0.0, true)
+	_check(auto.time_limit > 0.0 and is_equal_approx(auto.time_limit, Qualifying.auto_limit(manager.track.path.length, 2)),
+		"sem tempo escolhido, a sessão usa o automático (%.0f s para 2 voltas)" % auto.time_limit)
+	auto.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_qualitime_profile.cfg"))
 	print("Falhas: %d" % failures)
 	quit(1 if failures > 0 else 0)

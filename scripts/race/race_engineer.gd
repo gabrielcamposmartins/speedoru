@@ -20,6 +20,9 @@ extends Node
 ## Configurações › Engenheiro: para cada engenheiro, desligado / só a foto / só o áudio / foto e
 ## áudio; idioma da voz; volume. Com mais de um ligado, cada corrida sorteia um.
 ##
+## Tutorial (scripts/race/tutorial.gd): `scripted` desliga as falas automáticas (o tutorial pede
+## cada fala por id com `say_id`) e `forced` liga o engenheiro mesmo desligado nas configurações.
+##
 ## Sem class_name: quem usa carrega com preload.
 
 const RADIO_PANEL := preload("res://scripts/ui/engineer_radio.gd")
@@ -63,6 +66,10 @@ var lang := "en"
 var said: Array[String] = []
 ## Sem áudio nem espera de verdade (testes sem janela): a fala "dura" isto (s); < 0 = duração real.
 var test_duration := -1.0
+## Só fala o que pedirem por id (tutorial): nada de falas automáticas da corrida.
+var scripted := false
+## Liga mesmo com o engenheiro desligado nas configurações (foto e áudio).
+var forced := false
 
 var _lines := {}
 var _bags := {}
@@ -357,6 +364,8 @@ func setup(p_manager: RaceManager, panel_parent: Node, entry := {}) -> bool:
 	if data.is_empty():
 		return false
 	mode = mode_of(str(data.get("id", "")))
+	if mode == Mode.OFF and forced:
+		mode = Mode.BOTH
 	if mode == Mode.OFF:
 		return false
 	var s := _settings()
@@ -483,6 +492,21 @@ func speaking() -> bool:
 	return _speak_left > 0.0
 
 
+## Diz agora a fala de id `id` (corta a que estiver no ar e esvazia a fila). Devolve quanto ela dura
+## (s; 0 = não existe).
+func say_id(id: String) -> float:
+	for line: Dictionary in data.get("lines", []):
+		if str(line.get("id", "")) == id:
+			_queue.clear()
+			if _speak_left > 0.0 and _voice:
+				_voice.stop()
+			_speak_left = 0.0
+			_cooldown = 0.0
+			_speak(line)
+			return _speak_left
+	return 0.0
+
+
 func _speak(line: Dictionary) -> void:
 	said.append(str(line.get("id", "")))
 	var audio: Dictionary = line.get("audio", {}) if line.get("audio") is Dictionary else {}
@@ -537,7 +561,7 @@ func _end_line() -> void:
 # A corrida
 # ---------------------------------------------------------------------------
 func _on_state(state: int) -> void:
-	if state == _state:
+	if state == _state or scripted:
 		return
 	var before := _state
 	_state = state
@@ -625,6 +649,8 @@ func _watch_car() -> void:
 
 
 func _on_hit(_local: Vector3, _dir: Vector3, severity: float) -> void:
+	if scripted:
+		return
 	if _state != RaceManager.State.RACING and _state != RaceManager.State.QUALIFYING and _state != RaceManager.State.PRACTICE:
 		return
 	if severity >= 0.45:
@@ -634,13 +660,15 @@ func _on_hit(_local: Vector3, _dir: Vector3, severity: float) -> void:
 
 
 func _on_part(piece: String) -> void:
+	if scripted:
+		return
 	# (a peça perdida vale mais que a fala da batida que a arrancou)
 	_collision_wait = 0.0
 	say("part_lost_front_wing" if piece.begins_with("front_wing") else "part_lost")
 
 
 func _on_infraction(entry: RaceEntry, title: String, detail: String, is_penalty: bool) -> void:
-	if entry != _player() or entry == null:
+	if scripted or entry != _player() or entry == null:
 		return
 	if title.begins_with("COLISÃO"):
 		say("collision_penalty")
@@ -691,6 +719,8 @@ func _process(delta: float) -> void:
 		_cooldown -= delta
 	else:
 		_silence += delta
+	if scripted:
+		return
 	_tick -= delta
 	if _tick > 0.0:
 		return

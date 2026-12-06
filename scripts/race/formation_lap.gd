@@ -3,23 +3,27 @@ extends Node
 ## antes da largada os carros saem em fila, na ordem do grid, de bem antes da linha (DISTANCE
 ## metros antes das vagas), andam devagar até as suas vagas e param nelas. Serve para aquecer os
 ## pneus: nesse trecho o pneu esquenta (FORMATION_HEAT vezes mais depressa, no modelo de pneus) e
-## NÃO se gasta. Quando todos estão parados nas vagas começa a largada de sempre (a apresentação
-## dos carros e o semáforo). Durante a volta o seletor de pneus fica aberto, como no grid.
+## NÃO se gasta. A volta sempre acaba na linha de largada: quando todos estão nas vagas começa a
+## largada de sempre (a apresentação dos carros e o semáforo). Durante a volta o seletor de pneus
+## fica aberto, como no grid.
 ##
 ## Regras, garantidas pelo jogo (não há penalidade: o carro simplesmente não consegue):
 ##   * limite de velocidade igual ao dos boxes (80 km/h): o limitador fica ligado;
-##   * não dá para ultrapassar: quem chega a menos de MIN_GAP metros do carro que larga logo à
-##     frente tem a velocidade cortada para a dele;
+##   * ninguém segura ninguém: durante a volta os carros se atravessam (sem colisão entre eles) e
+##     um jogador lento não freia quem vem atrás — nem os bots nem os outros jogadores. Só os bots
+##     guardam distância do bot da frente (MIN_GAP), e um jogador não passa um bot (os bots andam
+##     sempre no mesmo ritmo e param nas vagas da frente);
 ##   * o corte é feito tirando a tração do motor (F1Car.damage_power, a mesma potência que o dano
 ##     do motor reduz) perto do limite, e só o que sobrar é freado à força. Frear à força com o
 ##     motor empurrando fazia as rodas patinarem o tempo todo (fumaça, marcas e pneu "piscando");
-##   * cada um para na sua vaga: perto dela a velocidade máxima cai (não dá para passar direto);
-##     parado dentro da vaga, o carro é alinhado e preso até a largada. Quem não parar a tempo
-##     (END_WAIT segundos depois de os outros estarem prontos, ou TIMEOUT no total) é colocado na
-##     vaga.
+##   * cada um vai até a sua vaga: perto dela a velocidade máxima cai, e quem para dentro dela OU
+##     chega à altura dela (mesmo andando, mesmo torto ou na outra coluna) é colocado na vaga,
+##     alinhado de frente para a pista, e preso até a largada. Só quem não chegou até o fim
+##     (END_WAIT segundos depois de todos os outros estarem nas vagas, ou TIMEOUT no total) é
+##     levado para a vaga.
 ##
 ## Os bots vão "nos trilhos": seguem a pista na coluna da vaga deles, na velocidade de cruzeiro,
-## respeitando o carro da frente, e freiam até parar na vaga (sem IA nem colisão entre eles); os
+## respeitando o bot da frente, e freiam até parar na vaga (sem IA nem colisão entre eles); os
 ## pneus deles chegam ao começo da janela ideal, como se tivessem aquecido. Só os carros dos
 ## jogadores são dirigidos de verdade. O trilho é seguido pela VELOCIDADE do carro (apontada para
 ## um ponto à frente no trilho, com o giro acompanhando), não reposicionando o carro a cada passo:
@@ -62,8 +66,9 @@ const SLOT_BRAKE := 7.0
 const PARK_RADIUS := 2.4
 const PARK_SPEED := 0.8
 const OVERSHOOT := 2.0
-## Espera pelos jogadores depois que os bots pararam (s) e o tempo máximo da volta (s).
-const END_WAIT := 14.0
+## Espera pelos jogadores que ainda não chegaram depois que todos os outros estão nas vagas (s) e o
+## tempo máximo da volta (s).
+const END_WAIT := 20.0
 const TIMEOUT := 110.0
 ## Os pneus dos bots chegam a tantos °C acima do começo da janela.
 const BOT_WINDOW_MARGIN := 3.0
@@ -82,6 +87,8 @@ var _parked := {}
 var _power := {}
 var _bots_done_at := -1.0
 var _running := false
+## Pares de carros que a volta pôs para se atravessar (desfeitos no fim).
+var _ghosted: Array = []
 
 
 func setup(m: RaceManager) -> void:
@@ -141,16 +148,38 @@ func run() -> void:
 			e.car.limiter_on = true
 			_power[e] = e.car.damage_power
 		_refresh_tyres(e.car)
+	_ghost_all(true)
 	manager.state_changed.emit(manager.state)
 	_running = true
 	await finished
 	_running = false
+	_ghost_all(false)
 	for e in order:
 		e.car.formation = false
 		if driven(e):
 			e.car.limiter_on = false
 			e.car.damage_power = float(_power.get(e, 1.0))
 		_refresh_tyres(e.car)
+
+
+## Sem colisão entre os carros durante a volta (`on`), ou desfaz isso (só os pares que ela criou:
+## os "fantasmas" da largada entre bots continuam como estavam).
+func _ghost_all(on: bool) -> void:
+	if not on:
+		for pair in _ghosted:
+			var a: RaceEntry = pair[0]
+			var b: RaceEntry = pair[1]
+			if is_instance_valid(a.car) and is_instance_valid(b.car):
+				a.car.remove_collision_exception_with(b.car)
+		_ghosted.clear()
+		return
+	for i in order.size():
+		for j in range(i + 1, order.size()):
+			var a := order[i]
+			var b := order[j]
+			if not a.car.get_collision_exceptions().has(b.car):
+				a.car.add_collision_exception_with(b.car)
+				_ghosted.append([a, b])
 
 
 func _refresh_tyres(car: F1Car) -> void:
@@ -165,17 +194,20 @@ func _physics_process(delta: float) -> void:
 	elapsed += delta
 	var bots_done := true
 	var all_done := true
+	# O carro que segura cada um é só o bot mais próximo à frente no grid (jogador não segura
+	# ninguém: os carros se atravessam)
+	var rail_ahead: RaceEntry = null
 	for k in order.size():
 		var e := order[k]
-		if _parked.has(e):
-			continue
-		all_done = false
-		var ahead: RaceEntry = order[k - 1] if k > 0 else null
-		if driven(e):
-			_step_driven(e, ahead, delta)
-		else:
-			bots_done = false
-			_step_rail(e, ahead, delta)
+		if not _parked.has(e):
+			all_done = false
+			if driven(e):
+				_step_driven(e, rail_ahead, delta)
+			else:
+				bots_done = false
+				_step_rail(e, rail_ahead, delta)
+		if not driven(e):
+			rail_ahead = e
 	if bots_done and _bots_done_at < 0.0:
 		_bots_done_at = elapsed
 	if all_done or elapsed > TIMEOUT or (_bots_done_at >= 0.0 and elapsed - _bots_done_at > END_WAIT):
@@ -265,7 +297,8 @@ func _step_driven(e: RaceEntry, ahead: RaceEntry, delta: float) -> void:
 		var slower := maxf(cap, speed - GOVERNOR * delta)
 		car.linear_velocity = velocity * (slower / speed)
 		_speed[e] = slower
-	if elapsed > 2.0 and speed < PARK_SPEED and absf(left) < PARK_RADIUS:
+	# Chegou: parado dentro da vaga, ou já na altura dela (a volta acaba ali, na linha de largada)
+	if elapsed > 2.0 and ((speed < PARK_SPEED and absf(left) < PARK_RADIUS) or left <= 0.0):
 		_park(e, false)
 
 

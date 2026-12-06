@@ -390,6 +390,8 @@ func _pad_primary(button: BaseButton, pad_button := JOY_BUTTON_START) -> void:
 
 
 func _build_home() -> void:
+	# (voltando do tutorial: a próxima sessão é normal)
+	RaceSettings.tutorial = false
 	var box := VBoxContainer.new()
 	box.position = Vector2(LEFT, 210)
 	box.add_theme_constant_override("separation", 14)
@@ -397,6 +399,7 @@ func _build_home() -> void:
 	var entries := [
 		["JOGAR SOLO", "Corrida contra bots em pistas reais, no céu ou no fundo do mar · pit obrigatório", func() -> void: show_screen("solo")],
 		["MULTIPLAYER", "Local (tela dividida) ou online", _toggle_multiplayer_menu],
+		["TUTORIAL", "Aprenda cada comando com o Gerald no rádio, sozinho em Monza", _start_tutorial],
 		["GARAGEM", "Estúdio, galeria e loja", func() -> void: show_screen("garage")],
 		["CONFIGURAÇÕES", "Controles, tela, gráficos, desempenho e áudio", func() -> void: menu.open_settings()],
 	]
@@ -455,6 +458,18 @@ func _build_home() -> void:
 	help.pressed.connect(show_screen.bind("manual"))
 	_body.add_child(help)
 	_pad_primary(help, JOY_BUTTON_Y)
+
+
+## Tutorial: treino livre em Monza, de dia e sem chuva, sem bots, com as etapas do Gerald
+## (scripts/race/tutorial.gd).
+func _start_tutorial() -> void:
+	RaceSettings.tutorial = true
+	RaceSettings.mode = RaceSettings.Mode.PRACTICE
+	RaceSettings.track = "monza"
+	RaceSettings.time_of_day = 0
+	RaceSettings.biome = 0
+	RaceSettings.local_players = 1
+	menu.start_race()
 
 
 ## A seção do multiplayer (LOCAL e ONLINE) está aberta no início?

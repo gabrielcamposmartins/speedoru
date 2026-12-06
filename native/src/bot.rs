@@ -624,8 +624,7 @@ impl BotDriverCore {
         let expected = v * alpha.sin() * 2.0 / look;
         delta_angle -= (yaw_rate - expected) * 0.02;
         let mut c = car.bind_mut();
-        let t = clamp(c.forward_speed.abs() / c.steer_speed_reference, 0.0, 1.0);
-        let limit = lerp(c.max_steer_angle, c.high_speed_steer_angle, t.sqrt());
+        let limit = c.steer_limit_at(c.forward_speed.abs());
         c.steer_input = clamp(delta_angle / limit.max(0.001), -1.0, 1.0);
     }
 

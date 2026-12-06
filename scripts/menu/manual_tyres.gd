@@ -39,7 +39,7 @@ Na pista molhada os pneus de seco perdem quase 40 por cento da aderência e não
 [color=#ff9a3d]■ Laranja[/color]: quente. Começa a perder aderência e a se gastar mais.
 [color=#ff4d4d]■ Vermelho[/color]: superaquecido. Aderência 12 por cento menor e desgaste 40 por cento maior.
 
-[b]Volta de aquecimento[/b]: é uma opção da corrida (no Jogar solo, no menu da corrida e na sala online). Com ela ligada, antes da largada os carros saem em fila de bem antes do grid, a no máximo 80 km/h e sem ultrapassar, e cada um para na sua vaga, marcada no chão. Nesse trecho o pneu esquenta bem mais depressa e não se gasta: faça zigue-zague e freie algumas vezes para largar com os quatro pneus na janela. O seletor de pneus fica aberto durante a volta.
+[b]Volta de aquecimento[/b]: é uma opção da corrida (no Jogar solo, no menu da corrida e na sala online). Com ela ligada, antes da largada os carros saem em fila de bem antes do grid, a no máximo 80 km/h, e a volta acaba na linha de largada: cada um vai até a sua vaga, marcada no chão (chegando à altura dela, o carro é colocado nela, de frente). Ninguém segura ninguém: nessa volta os carros se atravessam, e quem não chegar até o fim é levado para a vaga. Nesse trecho o pneu esquenta bem mais depressa e não se gasta: faça zigue-zague e freie algumas vezes para largar com os quatro pneus na janela. O seletor de pneus fica aberto durante a volta.
 
 [b]Como aquecer[/b]: depois da largada, do pit stop e do safety car os pneus estão frios. Faça zigue-zague na reta, freie e acelere forte algumas vezes e contorne as primeiras curvas com calma. O macio responde em poucas curvas; o duro precisa de uma volta inteira andando forte. Em corrida curta o pneu chega à janela mais depressa, na mesma proporção do desgaste.
 

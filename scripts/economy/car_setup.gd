@@ -78,6 +78,20 @@ const GROUPS := ["Aerodinâmica", "Freios", "Pneus", "Direção", "Motor e câmb
 ## gravado no ajuste; as que já existiam mantêm o que tinham. "Restaurar" volta a estes valores.
 const PLAYER_DEFAULTS := {"high_speed_steer_angle": 0.0174533, "steer_rate": 0.5}
 
+## Carro dirigido por gente (jogador, humanos no servidor, o carro previsto no cliente, o segundo
+## jogador da tela dividida): o reforço de esterço em baixa do código nativo (F1Car.steer_limit) —
+## o ângulo todo até 5 m/s, voltando à curva de sempre até 60 km/h, para os grampos de Mônaco.
+## Os bots ficam sem (com ele batiam mais entre si). Não é parâmetro da engenharia: vale igual
+## para todos os humanos (a predição do cliente e o servidor têm de bater).
+const HUMAN_STEER := {"low_speed_steer_full": 5.0, "low_speed_steer_blend": 16.7}
+
+
+static func human_steering(car: F1Car) -> void:
+	if car == null:
+		return
+	for k: String in HUMAN_STEER:
+		car.set(k, HUMAN_STEER[k])
+
 
 static func param(key: String) -> Array:
 	for p in PARAMS:
@@ -147,6 +161,7 @@ static func apply(car: F1Car, setup: Dictionary) -> void:
 					# Amortecedor: a extensão acompanha a compressão (proporção do carro original)
 					if p[4] == "damping_compression":
 						w.set("damping_relaxation", v * 1.25)
+	human_steering(car)
 	# Aerodinâmica efetiva = base + peças
 	car._update_stats()
 

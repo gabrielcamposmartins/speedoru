@@ -367,6 +367,18 @@ brilho e o verniz da borracha).
   controle de tração, freios limitados pela carga, downforce ∝ v² dividida entre os eixos, arrasto,
   DRS e animação do flap/volante. Entradas em `throttle_input`, `brake_input`, `steer_input` (prontas
   para IA quando `player_controlled = false`).
+- **Esterço máximo pela velocidade** (`F1Car.steer_limit` / `steer_limit_at` no nativo): vai do
+  "esterço em baixa" (`max_steer_angle`, 20,6°) parado ao "esterço em alta" em 60 m/s, pela raiz da
+  velocidade. Essa curva tirava ângulo cedo demais (a 40 km/h sobravam ~60%) e, com a aderência dos
+  pneus, não dava para fazer os grampos de Mônaco (o do Fairmont tem ~10 m de raio na linha
+  central). Por cima dela há um reforço de baixa: o ângulo todo até `low_speed_steer_full` (5 m/s)
+  e voltando à curva de sempre até `low_speed_steer_blend` (16,7 m/s = 60 km/h). Só nos carros
+  dirigidos por gente (`CarSetup.HUMAN_STEER`, posto por `CarSetup.apply` e no segundo jogador da
+  tela dividida; o padrão do nativo é sem reforço): nos bots ele fazia o `race_test` ter mais que o
+  dobro de batidas entre eles (média de 5,7 contra 2,3 em três corridas). Raio com o volante todo
+  (carro do jogador): a 30 km/h 10,7 m (antes 15,5), a 40 km/h 12,7 m (antes 16,9); de 60 km/h
+  para cima, igual. O bot traduz o ângulo que quer em comando com a mesma conta (`bot.rs`).
+  Protocolo 16 (`tests/steer_low_speed_test.gd`).
 - **Modelo de pneu** (em `native/src/car.rs`, `update_tires`): o atrito embutido do VehicleBody3D é desligado
   e cada pneu calcula a própria força:
   - carga vertical por roda (a compressão das molas divide peso + downforce entre as rodas →
@@ -763,19 +775,26 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
 - **Volta de aquecimento** (`scripts/race/formation_lap.gd`; opção "Volta de aquecimento" no Jogar
   solo, no menu da corrida e na sala online — `RaceSettings.formation_lap`, `formation` nos
   ajustes da sala; desligada por padrão): antes da largada os carros saem em fila, na ordem do
-  grid, de **650 m antes das vagas** (no máximo 42% da pista), andam devagar e **param cada um na
-  sua vaga**; só então vêm a apresentação dos carros e o semáforo de sempre. Estado
+  grid, de **650 m antes das vagas** (no máximo 42% da pista), andam devagar e a volta **sempre
+  acaba na linha de largada**, cada um na sua vaga; só então vêm a apresentação dos carros e o
+  semáforo de sempre. Estado
   `RaceManager.State.FORMATION`. Serve para aquecer os pneus: nela o pneu **esquenta 3× mais
   depressa** (`TYRES.FORMATION_HEAT`, até o topo da janela ideal: patinar não o superaquece) e
   **não se gasta** (`F1Car.formation` → `tyre_wear_rate` 0). O seletor de pneus fica aberto, como
   no grid (trocar de composto põe um jogo novo, frio). As regras são garantidas pelo jogo, sem
   penalidade: **limite de 80 km/h** (o limitador fica ligado e a velocidade é cortada acima dele),
-  **não dá para ultrapassar** (a menos de 6,5 m do carro que larga logo à frente a velocidade é
-  cortada para a dele) e **parar na vaga** (perto dela o limite cai e não dá para passar direto;
-  parado nela o carro é alinhado e preso; a vaga fica marcada no chão e o HUD mostra quantos
-  metros faltam). Quem não parar até 14 s depois de os bots estarem prontos (ou 110 s no total) é
-  colocado na vaga. Os bots vão "nos trilhos" (seguem a pista na coluna da vaga, a 76 km/h,
-  respeitando o carro da frente, e freiam até parar; os pneus deles chegam ao começo da janela).
+  **ninguém segura ninguém** (nessa volta os carros se atravessam, sem colisão entre eles; um
+  jogador lento — o da pole, por exemplo — não freia os bots nem os outros jogadores que vêm
+  atrás; só os bots guardam 6,5 m do bot da frente, e o jogador não passa um bot) e **ir até a
+  vaga** (perto dela o limite cai; parado dentro dela OU chegando à altura dela, mesmo andando,
+  torto ou na outra coluna, o carro é colocado na vaga, de frente para a pista, e preso; a vaga
+  fica marcada no chão e o HUD mostra quantos metros faltam). Só quem não chegou até o fim — 20 s
+  depois de todos os outros estarem nas vagas (ou 110 s no total) — é levado para a vaga. No
+  online o cliente põe o próprio carro na vaga, parado e de frente, assim que a volta acaba
+  (`NetPrediction.reset_to`; a correção aos poucos da predição podia deixá-lo torto por um
+  tempo), e os carros dos outros não colidem com o dele durante a volta. Os bots vão "nos
+  trilhos" (seguem a pista na coluna da vaga, a 76 km/h, respeitando o bot da frente, e freiam
+  até parar; os pneus deles chegam ao começo da janela).
   O trilho é seguido pela **velocidade** do carro (apontada para um ponto 8 m à frente, com o giro
   acompanhando) e o corte de velocidade do jogador **tira a tração do motor** antes de frear
   (`F1Car.damage_power`): reposicionar o carro a cada passo fazia a suspensão regravar as rodas
@@ -790,6 +809,12 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   Online roda no servidor (`RaceManager.net_go`, evento `formation` com a vaga de cada carro) e
   vale também na tela dividida e depois da classificatória. Para os pneus dianteiros esquentarem
   é preciso fazer zigue-zague: em linha reta a 80 km/h eles esfriam.
+- **Desistir da corrida:** depois que o primeiro recebeu a bandeirada, a pausa (Esc / Start) de
+  quem ainda corre tem **"Desistir da corrida"** (`RaceManager.can_give_up` / `give_up`): o
+  jogador termina ali, classificado com as voltas que completou (como quem leva volta), o carro
+  sai da pista e vem o resultado — sem precisar fechar a última volta. Online vai pelo comando
+  `give_up` (o servidor confere); na tela dividida desiste quem ainda corre deste computador
+  (`tests/give_up_test.gd`).
 - **Fim da corrida:** nas telas de resultado o **som dos motores cai para 10%**
   (`GameSettings.set_engine_duck`, por cima do volume das configurações, com passagem de 0,5 s)
   e volta em "Continuar dirigindo", em "Assistir" e ao sair. O pódio e o resultado têm o botão
@@ -797,14 +822,17 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   terminou (`RaceModeHud.watch_others`); ao sair do modo (F6) o resultado volta.
 - **Classificatória** (`scripts/race/qualifying.gd`; escolhida no Jogar solo, no menu da corrida e
   na sala online): sem, 1, 2 ou 3 voltas cronometradas ou **voltas livres** até o tempo acabar, com
-  ou sem colisão entre os carros, **tempo limite** (sem limite, 3, 5, 10 ou 15 min; voltas livres
-  sem tempo escolhido = 10 min) e a opção **"infração anula a volta"**. Os carros saem espalhados
+  ou sem colisão entre os carros, **tempo limite** (Automático, 3, 5, 10 ou 15 min; voltas livres
+  no automático = 10 min) e a opção **"infração anula a volta"**. **Sempre há um tempo limite:** o
+  "Automático" (`Qualifying.auto_limit`) é a volta de saída + as voltas cronometradas a ~137 km/h
+  de média + 45 s, em blocos de 30 s (Monza com 1 volta: 6 min; Mônaco: 4 min); online o servidor
+  manda esse relógio para todos. Os carros saem espalhados
   pela pista, fazem a volta de saída e as cronometradas; vale a melhor volta válida. Com a opção
   ligada, sair da pista (as quatro rodas além da borda e da zebra) ou levar qualquer penalidade
   **anula a volta** (sem somar segundos); desligada, as infrações não têm efeito na classificatória.
   Ir rápido ao box recomeça como volta de saída. O HUD mostra o **tempo restante**; quando acaba,
-  ninguém começa volta nova, mas quem já está numa volta cronometrada válida pode terminá-la (ela
-  vale). No fim o grid é a ordem das melhores voltas (sem tempo larga atrás), os carros são
+  **a sessão acaba na hora**, mesmo com alguém no meio de uma volta (ela não vale: fica a melhor
+  volta que a pessoa já tinha) — um piloto parado ou perdido não segura mais a sala. No fim o grid é a ordem das melhores voltas (sem tempo larga atrás), os carros são
   consertados e a corrida larga do zero (`tests/qualifying_test.gd`, `tests/qualifying_time_test.gd`).
 - **Pausa na largada:** pausar com o semáforo acendendo congela a sequência; ao voltar ela continua
   (`tests/start_pause_test.gd`).
@@ -1089,6 +1117,25 @@ Retrô: visual synthwave + monitor CRT + HUD de ficção científica:
   cima com o dano por peça; cada pneu é uma mini barra — preenchimento = quanto resta, contorno =
   aderência em uso — com o % e a temperatura na cor do medidor; composto e dano numa linha) e o monitor de desempenho numa faixa
   fina na borda. Texto pequeno tem contorno escuro para ler sobre céu e grama.
+
+## Tutorial
+
+Botão **TUTORIAL** no menu principal (`scripts/race/tutorial.gd`, `RaceSettings.tutorial`): um
+treino livre em Monza, de dia, sem chuva e sem bots, em que o **Gerald** (engenheiro `genzo`) ensina
+pelo rádio cada funcionalidade, uma etapa por vez. São 19 etapas: apresentação, acelerador (até
+150 km/h), freio (de 110 para 60), direção (900 m sem sair do asfalto), linha ideal, câmeras,
+câmbio manual/automático, controle de tração, DRS, boost, pneus na janela, limites de pista,
+balanço de freio, recolocar o carro, entrada dos boxes com o limitador, pit stop, saída dos boxes,
+uma volta inteira e o fim. Cada etapa tem uma fala do Gerald (voz em inglês ou japonês, legenda em
+português) e uma tarefa no quadro do canto de cima à esquerda, com as teclas/botões de verdade do
+jogador e uma barra de progresso; a etapa passa quando a tarefa foi feita e a fala terminou, com
+um "boa" curto antes da próxima. Ajudas: saiu da pista na etapa da direção, rápido demais nos
+boxes sem o limitador e etapa demorando (uma vez por etapa). A pausa do tutorial tem **Pular esta
+etapa**, **Recomeçar o tutorial** e **Sair do tutorial**. O Gerald fala mesmo desligado nas
+configurações (`RaceEngineer.forced`) e só as falas pedidas (`scripted`, `say_id`); o engenheiro
+sorteado da corrida não aparece. As 25 falas são `tutorial_*` na ficha
+`tools/data/engineers/genzo.json`, geradas com `tools/build_engineer.py voz` no laptop, como as
+outras (`tests/tutorial_test.gd`).
 
 ## Engenheiros de corrida (retrato, falas e voz)
 
@@ -1387,6 +1434,11 @@ a tela dividida e o servidor não têm) e `scripts/ui/engineer_radio.gd` (o pain
 ## Bandeira amarela, safety car e limitador
 
 `scripts/race/race_control.gd` (direção de prova) e `scripts/race/safety_car.gd`.
+
+- **Quadros à esquerda:** a instrução da bandeira amarela / safety car (`FlagPanel`), a faixa da
+  votação e da corrida pausada (`VoteBar`) e os quadros de votar e de voltar aos boxes ficam à
+  esquerda, embaixo da classificação, sem escurecer a tela (`RaceModeHud._panel(..., left)`): o
+  meio da tela é a visão do piloto. O texto da instrução quebra em até duas linhas.
 
 - **Safety car pronto desde o carregamento:** montar o modelo, os ~30 materiais e os shaders dele
   na hora em que a amarela entrava travava o jogo por um instante em quem o recebia (medido no
@@ -1738,7 +1790,12 @@ limpo.
     manchas; casca irregular com musgo no pé do tronco. **Folhas no chão** (`leaf`) ficam secas.
   - **Piso da pista** (`track_surface_common`, pelo `wear_kind` que o `TrackMaterials.surface()`
     põe): **asfalto** com tons de remendo e de piso gasto, brita aparecendo, **manchas de óleo**
-    (mais lisas, brilham um pouco) e **trincas seladas com piche**; **zebras** com a tinta lascada,
+    (mais lisas, brilham um pouco) e **rachaduras** — uma rede de trincas tirada das bordas de
+    células de Voronoi (`crack_cells`: trechos retos que mudam de direção nas quinas, serrilhados
+    por um ruído fino), da qual só uma parte aparece, com falhas, largura que varia (medida em
+    metros), borda lascada mais clara, ramos finos e, em parte delas, a faixa fosca do piche velho;
+    em manchas pequenas, o "couro de jacaré" (placas de ~40 cm). A primeira versão era o contorno
+    de um ruído suave e parecia risco desenhado no chão; **zebras** com a tinta lascada,
     borracha preta e terra; **cascalho** com poeira; **faixas pintadas** falhando; **cimento dos
     boxes** com óleo e marcas de pneu.
   - **Anúncios e panos de brasão** (`ad_board.gdshader`, no lugar do StandardMaterial3D de
@@ -3650,7 +3707,11 @@ godot --headless --path . -s res://tests/start_pause_test.gd # pausa na largada 
 godot --headless --path . -s res://tests/drs_rule_test.gd   # DRS livre ou só a até 1 s do carro da frente
 godot --headless --path . -s res://tests/slipstream_test.gd # vácuo: força no rastro e perda de velocidade com e sem
 godot --headless --path . -s res://tests/qualifying_test.gd # classificatória: volta anulada, grid pelos tempos, colisão
-godot --headless --path . -s res://tests/qualifying_time_test.gd # classificatória: voltas livres, tempo limite, infração sem efeito
+godot --headless --path . -s res://tests/qualifying_time_test.gd # classificatória: voltas livres, o tempo acaba e a sessão acaba na hora, tempo automático, infração sem efeito
+godot --headless --path . -s res://tests/formation_free_test.gd  # volta de aquecimento: jogador parado na pole não segura ninguém, é levado para a vaga no fim, todos de frente
+godot --headless --path . -s res://tests/steer_low_speed_test.gd # mais esterço em baixa (grampos de Mônaco), igual de 60 km/h para cima
+godot --headless --path . -s res://tests/give_up_test.gd         # desistir depois da bandeirada do primeiro; bandeira e votação à esquerda
+godot --headless --path . -s res://tests/tutorial_test.gd        # tutorial: Gerald no rádio, falas com voz, tarefas passando as etapas, pausa do tutorial
 godot --path . -s res://tests/capture_driver.gd -- <piloto.glb> <pasta>  # prévia de um modelo de piloto no carro (sem trocar o asset)
 godot --path . -s res://tests/capture_pit_crew.gd -- <pasta> --offline  # equipe de pit stop: esperando no box, trabalho, placa, caminho aberto, volta à posição, segunda parada depois de um conserto e a troca de um pneu quadro a quadro
 godot --headless --path . -s res://tests/damage_rules_test.gd -- --offline  # toques leves não arrancam peça nem chamam o safety car; batida forte arranca e chama; peças somem quando ele sai; força da bateria
