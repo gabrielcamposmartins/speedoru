@@ -1,0 +1,6 @@
+[Unit]
+Description=Speedoru: desliga a VM depois de um tempo sem ninguém jogando
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/speedoru-idle-check

@@ -355,7 +355,11 @@ func _process(delta: float) -> void:
 			global_transform = head.interpolate_with(at_mirror, back)
 			target_fov = lerpf(driver_fov + speed_fov_boost * 0.4 * speed_t, mirror_zoom_fov, back)
 		_:
-			global_transform = (xf * onboard[mode]).interpolate_with(xf * onboard_rear[mode], back)
+			# (as lentes da frente acompanham o piloto quando a cabine é avançada — a T-Cam ficaria atrás da
+			# carenagem do canopy; a lente de trás fica no seu lugar, sobre a tomada de ar)
+			var front: Transform3D = onboard[mode]
+			front.origin += _cockpit_shift()
+			global_transform = (xf * front).interpolate_with(xf * onboard_rear[mode], back)
 
 	fov = lerpf(fov, target_fov, 1.0 - exp(-(12.0 if looking_back else 3.0) * delta))
 	if _onboard_gear:
@@ -560,7 +564,14 @@ func _driver_head() -> Transform3D:
 	var offset := Vector3(-_head_g.x * head_shift_per_g, 0.0, -_head_g.z * head_shift_per_g * 0.7)
 	var basis := Basis(Vector3.UP, PI + yaw) * Basis(Vector3.RIGHT, deg_to_rad(driver_pitch_deg)) \
 		* Basis(Vector3.BACK, roll)
-	return Transform3D(basis, driver_eye + offset)
+	return Transform3D(basis, driver_eye + _cockpit_shift() + offset)
+
+
+## Quanto o piloto está avançado no carro seguido (cabine avançada dos kits: `CarAssembly.cockpit_shift`).
+func _cockpit_shift() -> Vector3:
+	if target == null or target.assembly == null:
+		return Vector3.ZERO
+	return Vector3(0.0, 0.0, target.assembly.cockpit_shift)
 
 
 # --- Órbita ----------------------------------------------------------------------

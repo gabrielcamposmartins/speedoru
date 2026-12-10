@@ -53,9 +53,27 @@ O carro fica à direita; à esquerda, os botões grandes
   nome, abre uma conexão ENet própria e fecha na hora; no máximo uma a cada 20 s; nunca nos testes
   sem janela nem com `--offline`). A **engrenagem** do cartão abre as opções de antes: digitar
   outro endereço (IPv4/IPv6), servidores salvos com nome, últimas conexões e **hospedar** um servidor no próprio PC (veja [Multiplayer](#multiplayer-servidor-dedicado--turso)); convites e avisos aparecem em qualquer tela do menu.
+- **Sala do multiplayer em vitrine:** ao entrar numa sala, a tela mostra os pilotos e os carros deles na
+  garagem. Com **até quatro pilotos**, os carros ficam lado a lado, cada um na sua plataforma iluminada,
+  de frente para a câmera e com a parede do logo ao fundo; em cima de cada carro, o cartão do piloto
+  (ícone, nome, nível e comportamento; a coroa marca o anfitrião) e, embaixo, o estado (PRONTO ou
+  AGUARDANDO...). Com **mais de quatro**, à esquerda fica a lista dos pilotos (coroa, ícone, nome, nível,
+  comportamento, pronto; os observadores no fim e as vagas livres) e, à direita, o cartão e o carro do
+  piloto escolhido na lista. Em cima, o nome da sala, o modo, a pista, a categoria, as voltas e
+  quantos pilotos há; embaixo, CONFIGURAÇÕES DA SALA (a tela de duas colunas com a pista, os ajustes,
+  a classificatória, a senha e as outras abas; VER A SALA volta), Sair da sala, SÓ ASSISTIR, CONVIDAR
+  (amigos online), PRONTO e, para o anfitrião, INICIAR CORRIDA. O servidor manda o visual do carro de
+  cada membro na mensagem da sala (`car`, as chaves de `PlayerProfile.LOOK_KEYS`, sem a engenharia);
+  contra um servidor que ainda não manda, os outros aparecem com o carro padrão. Código:
+  `MultiplayerPanel._build_room_stage` (a tela), `MainMenu.show_lobby` (os carros na garagem) e
+  `MenuUI.set_stage` (o painel some).
 - **Garagem:** Estúdio, Galeria e Loja, com o carro mudando na hora ao lado. No Estúdio e na
   Galeria o painel é compacto e fica à direita (o carro vem para o centro-esquerda); a Loja usa o
-  painel largo à esquerda. O cenário é a garagem da equipe, fechada:
+  painel largo à esquerda. **Dois cliques fora dos painéis** (ou **Y / Triângulo** no controle)
+  recolhem a interface inteira para inspecionar o carro (`MenuUI.set_inspect`): o carro vem para o
+  meio da tela, o mouse continua girando e aproximando a câmera (mais perto do que com os painéis)
+  e, no controle, os analógicos giram e os gatilhos aproximam (`MainMenu._pad_orbit`); dois cliques,
+  Esc, Y ou B trazem a interface de volta. O cenário é a garagem da equipe, fechada:
   - ao fundo, o painel claro com o logo SPEEDORU, quadriculado e faixas coloridas; embaixo, a bancada
     de gaveteiros com luz no rodapé, painel de ferramentas, prateleira de capacetes, notebook, o
     quadro de atributos (SPEED, DOWNFORCE, HANDLING, DURABILITY), carrinho vermelho e rack de pneus;
@@ -122,7 +140,7 @@ Para mostrar em outro carregamento: `LoadingScreen.start("Texto")`,
 | Linha ideal (desligada → frenagens e curvas → completa) | L | — |
 | Limitador de velocidade (80 km/h: boxes e bandeira amarela) | P | D-pad ← |
 | Voltar aos boxes (popup de confirmação; apertar de novo confirma): teletransporte para o box, a volta em andamento recomeça e há um pit stop, com conserto se houver dano | K | Back |
-| Pedir passagem (pisca 4× a luz âmbar dos retrovisores) | X | Share |
+| Pedir passagem (pisca 4× a luz âmbar dos retrovisores e toca o som equipado: o pisca, uma buzina ou a Sirene) | X | Share |
 | Menus: navegar / confirmar / voltar | setas · Enter · Esc | D-pad ou analógico · A · B |
 | Menus: abas da garagem e das configurações | — | LB / RB |
 | Pausa (na pista; a garagem abre pela pausa) | Esc | Start |
@@ -216,19 +234,292 @@ Cada peça é um `.glb` separado em `assets/car/parts/<slot>/<variante>.glb`:
 | Slot | Variantes |
 |---|---|
 | `chassis` (monocoque com cockpit) | standard |
-| `nose` | standard, pointed, duckbill (bico de pato: ponta larga e chata com "narinas"), shark (tubarão: agulha longa com canards), hammer (tubarão-martelo: barra larga com "olhos"), dragon_snout (focinho de dragão: escamas, chifres, narinas e dentes), drill (broca: cone com rosca em espiral), tusks (presas curvas) |
-| `front_wing` | standard (4 elementos), lowdf (3 elementos), gull (gaivota: plano principal em arco, pontas viradas para cima), biplane (biplano: segundo plano inteiro em cima, com montantes), bat (morcego: placa recortada com três pontas e varetas), ring (anel no lugar da placa lateral), delta (bordo de ataque varrido), scales (escamas no plano principal) |
-| `rear_wing` (+ beam wing, `DRSFlap` animado) | standard, lowdf, highdf, twin (dupla: segundo plano no alto das placas) e as de formato livre (`build_rear_wing_creative`, largas até ±0,98 m como a asa dianteira, sem placas laterais, cada uma com um flap de DRS central): dragon (ossos saindo de um "pulso", membranas com a borda recortada, garras e corpo com escamas e espinhos), butterfly (borboleta: asa da frente e de trás em lobos, nervuras, "olhos" e antenas), phoenix (fênix: leque de penas nas três cores curvando para cima, penas de cauda), omega (arco largo que desce nas pontas por fora das rodas), blade (lâmina: delta muito varrido com aletinhas e quilha) |
-| `sidepods` | downwash, slim, gills (guelras: aletas atravessadas no topo), jet (turbina: boca redonda com anel, cone e hélice), scales (escamas de dragão no topo), vents (persianas: frestas inclinadas na lateral), bulge (musculoso: mais largo e alto, com friso), periscope (periscópio: torre de captação) |
-| `engine_cover` (airbox, T-cam, estrutura de impacto, luz de chuva) | standard, sharkfin, spine (espinha de dragão: barbatanas em dente de serra), twing (barbatana com asa em T), horns (chifres curvos ao lado da entrada de ar), scales (escamas na crista), twin_airbox (duas entradas de ar), exhaust (escapamentos aparentes com bocas em brasa e aletas de calor) |
+| `nose` (nos kits: com os braços dianteiros) | standard; kits: pointed (Vega), hammer (Sirius), duckbill (Altair), drill (Spica), tusks (Antares), dragon_snout (Capella), shark (Rigel), polaris (Polaris); fora dos kits: lance (Estelar, exclusivo) |
+| `front_wing` (nos kits: divisor baixo, pontões e placas até o bico, sem planos de Fórmula 1) | standard (4 elementos); kits: gull (Vega), biplane (Sirius), bat (Altair), ring (Spica), scales (Antares), delta (Capella), lowdf (Rigel), polaris (Polaris) |
+| `rear_wing` (+ beam wing, `DRSFlap` animado) | standard; kits: lowdf (Vega), dragon (Sirius), omega (Altair), highdf (Spica), twin (Antares), blade (Capella), phoenix (Rigel), butterfly (Polaris); fora dos kits: royal (Estelar, exclusivo) |
+| `sidepods` (nos kits: discretos — um ombro na linha de cintura sobre um rebaixo escuro, mais curtos e estreitos que o padrão) | downwash; kits: gills (Vega), bulge (Sirius), slim (Altair), periscope (Spica), jet (Antares), vents (Capella), scales (Rigel), polaris (Polaris) |
+| `engine_cover` (T-cam, estrutura de impacto, luz de chuva; nos kits: espinha, ancas e braços traseiros) | standard; kits: twin_airbox (Vega), sharkfin (Sirius), spine (Altair), twing (Spica), antares (Antares), exhaust (Capella), scales (Rigel), horns (Polaris) |
 | `floor` (assoalho, difusor, prancha) | standard |
-| `halo` | standard, winged (com aletas laterais, carenagem no pilar e crista), crown (coroa de espinhos), airfoil (asa em cima), ribbed (costelas em volta do tubo), horned (chifres atrás) |
-| `mirrors` (`MirrorGlassL/R` no mesmo lugar em todas) | standard, bullet (bala: carenagem pontuda com aleta), eye (olho: carcaça redonda com sobrancelha), fin (aleta alta), spiked (espinhos), winglet (asinha para fora) |
+| `halo` | standard; kits (todos cockpit fechado de vidro): winged (Vega), crown (Sirius), ribbed (Altair), horned (Spica), antares (Antares), capella (Capella), rigel (Rigel), polaris (Polaris); fora dos kits: airfoil (Aeroscreen) |
+| `mirrors` (`MirrorGlassL/R` no mesmo lugar em todas) | standard, bullet (Cápsula: carcaça longa em gota sobre uma lâmina), eye (Câmera: caixa facetada com colar e LED), fin (Aleta: o espelho no alto de um leme varrido), spiked (Delta: ponta de flecha com asinha), winglet (Asa: o espelho no meio de uma asa com plaquinha) |
+| `fender_front`, `fender_rear` (coberturas das rodas dianteiras e traseiras, escolhidas à parte) | none (o padrão: sem cobertura, não tem `.glb`); kits: petals (Vega), sirius (Sirius), shell (Altair), drop (Spica), ribbon (Antares), wave (Capella), rigel (Rigel), polaris (Polaris) |
 | `suspension_front`, `suspension_rear` | standard |
 | `cockpit` (`SteeringWheel` animado, encostos) | standard |
 | `driver` (piloto: veja **Pilotos** abaixo; feito por `blender/build_racers.py`) | racer_guy, racer_girl |
 | `tyre` (`_front` / `_rear`) | slick |
-| `rim` (`_front` / `_rear`) | covered, spoked, turbine (14 pás curvas), star (estrela: 5 raios em cunha), mesh (colmeia: pás cruzadas), yspoke (raios em Y), disc (disco liso com furos), shuriken (4 lâminas curvas) |
+| `rim` (`_front` / `_rear`) | covered, spoked (Raios de luz: dez raios finos com filete aceso), turbine (Turbina: doze pás curvas em volta de um cone), star (Estrela: cinco raios em cunha), mesh (Hexa: calota com seis janelas hexagonais), yspoke (Tri-lâmina: três pás largas), disc (Disco aero: calota lisa abaulada com anel de luz), shuriken (Shuriken: quatro lâminas curvas e o miolo aceso) |
+
+**Peças ganháveis: oito kits de supercarro futurista.** A primeira variante de cada lugar é o
+carro base, um Fórmula 1 (não muda). As outras formam oito **kits**, cada um desenhado a partir
+de um carro de referência (os carros dos pilotos do anime de corrida HIGHSPEED Étoile); os kits
+têm nomes de estrelas, cada lugar do carro tem uma variante de cada kit (com o nome do kit e na
+mesma ordem) e montar as oito peças de um kit dá o carro inteiro:
+
+| Kit | Carro de referência | O que marca |
+|---|---|---|
+| Vega | Rin | origami: cunhas e quinas, pontões em escudo, um plano de asa largo sobre dois pilares |
+| Sirius | Kanata | paredes laterais com lâminas empilhadas e LED, cúpulas nas rodas de trás, duas asas em V |
+| Altair | Towa | tudo redondo: pontões em bulbo, conchas nas rodas, duas asas curvas como orelhas |
+| Spica | Sophia | art nouveau: para-lamas em gota, arcos, asa larga com placas esculpidas e barra de luz |
+| Antares | Youran | fitas que se cruzam, cápsula com moldura, braços em X, duas asas em braços altos |
+| Capella | Alice | caça a jato: canopy comprido, frisos nas bordas, prancha de asa de ponta a ponta |
+| Rigel | Richard | furtivo: facetas planas, faróis em pé, lâminas baixas apontadas para trás no lugar da asa |
+| Polaris | Lorenzo | garras na frente, chifres atrás do cockpit, aro fechado com pontas |
+
+A pasta `refs/highspeed_etoile/` tem as imagens de referência de cada carro (9 vistas, uma
+subpasta por piloto; as imagens ficam fora do git) e o `mapa_pecas.json`, que diz, peça a peça,
+o que o carro de referência tem e como isso foi desenhado no Speedoru (o que muda por o Speedoru
+ser um monoposto de rodas à mostra, e o que não entra: pinturas, patrocinadores e nomes do
+anime). Em `refs/highspeed_etoile/comparacao/` há uma folha por kit com a referência em cima e o
+kit no jogo embaixo. Fora dos kits ficam o bico e a asa traseira Estelar (exclusivos) e o
+Aeroscreen.
+
+Cada variante troca a peça inteira (a forma, não um enfeite na peça padrão). Os ids das variantes
+antigas são os de sempre (estão nos perfis e nas contas do servidor), só os nomes e as formas
+mudaram, e os efeitos na aerodinâmica (`stats`) delas são os mesmos; as variantes que faltavam
+para completar os kits ganharam ids com o nome do kit (`polaris`, `antares`, `capella`, `rigel`,
+`sirius`). No `build_f1_car.py` ficam na seção "Kits" (`build_<lugar>_future`; a tabela de qual
+variante é de qual kit está no começo dela), com os blocos de montar: `fin` (lâmina de perfil fino varrida em
+qualquer direção), `fender_solid` (para-lama: sólido em volta do eixo da roda, recortado por baixo no arco do pneu, com a
+silhueta lateral dada por um contorno), `pod_shoulder` e `pod_hull` (ombro e casco dos sidepods), `shell` (casca
+com espessura sobre uma grade de pontos), `loft_point` (ponto na superfície de um loft, para
+assentar rasgos, frisos e placas na curva da carroceria), `strip`, `lathe_s`, `swept_blade` (pá
+curva de roda). O que limita as formas:
+- cabem na caixa da skin (`CarSkin.BOX_*`: ±1,05 m de largura, 1,18 m de altura);
+- a roda dianteira esterça e a suspensão sobe (medido no jogo: até ~3,5 cm em relação à
+  carroceria): coberturas a 41 cm do eixo (o pneu tem 36, e esterçado cabe em 39); o script
+  confere cada cobertura e imprime `AVISO` se algum ponto entrar ali, e o `parts_test` confere de
+  novo no jogo. Só as traseiras do Sirius e do Altair cobrem a face de fora da roda (cúpula e
+  tambor, como nos carros de referência): no box, o pneu trocado atravessa a calota;
+- **braços no lugar dos arames**: nos carros de referência as rodas não ficam presas por arames,
+  o corpo abre em braços e ombros até elas. Todo bico de kit traz os braços dianteiros
+  (`front_arms`: uma pá na cor do carro em volta do triângulo de cima, outra escura em volta do
+  de baixo, o tirante e a barra de direção carenados, mais os detalhes do kit — dobra, réguas com
+  luz, faróis, fita, garras) e toda cobertura do motor de kit traz os traseiros (`rear_arms`) e
+  as **ancas** (`haunch`: um convés largo que nasce na espinha atrás da cabine, abre até a face
+  de dentro da roda de trás e sobe com o arco dela; atrás, as duas fecham numa cauda só, com as
+  saídas de ar e as luzes). A suspensão do carro base continua no lugar, por dentro das
+  carenagens (o dano de suspensão é dela). As carenagens param onde o pneu passa: `in_wheel`
+  conta o esterço máximo padrão (0,36 rad, só abaixo de 18 km/h) e a subida da suspensão; com
+  um acerto de esterço acima do padrão o pneu pode encostar nas pontas em manobra. O script
+  avisa (`AVISO`) e o `parts_test` confere de novo no jogo;
+- **a frente dos kits não tem asa de Fórmula 1**: nos carros de referência a asa dianteira quase
+  não aparece, ela se mistura com o bico e com as coberturas das rodas. Toda asa dianteira de kit
+  é um *divisor* (`fw_splitter`: lâmina escura rente ao chão, de ponta a ponta, com friso de cor
+  no bordo de ataque; o bico de qualquer kit pousa nele), os *pontões* à frente das rodas
+  (`front_pod`: a continuação, para a frente, da cobertura da roda — escudo, parede, bulbo ou
+  cunha, conforme o carro; o Spica não tem, a frente das rodas fica à mostra) e as peças que os
+  ligam ao bico (escudos inclinados no Vega, lâminas empilhadas no Sirius e no Capella, um ombro
+  facetado no Rigel, bigodes no Spica, uma garra no Polaris). Os bicos do Sirius, Altair, Spica e
+  Rigel ganharam um *capô* largo por cima (`nose_hood`), como o dos carros de referência. Nos
+  previews (`--sheets`, conjuntos dos kits) cada kit sai nas cores do seu carro de referência
+  (`SET_COLORS`, as mesmas do `tests/capture_parts.gd`);
+- **onde cada peça começa e termina foi medido nas referências**: a lateral de cada carro de
+  referência e a do kit (vista ortográfica do `--sheets`) são postas na mesma escala pelo raio
+  do pneu e alinhadas pelos eixos (`refs/highspeed_etoile/comparacao/medida_<kit>.jpg`, com
+  linhas a cada 0,5 m). Os carros do anime têm entre-eixos mais curto (2,6 a 3,1 m, contra
+  3,6 m) e a frente **mais curta** que a de um Fórmula 1: de 0,76 m (Spica) a 1,26 m (Antares)
+  além do eixo dianteiro, medidos pelo contorno do carro. Por isso os bicos e as asas dianteiras
+  dos kits são encurtados (`NOSE_K`, `WING_K`, `squash_front`: o bico encurta além de s 2,30,
+  para os braços das rodas ficarem como estão, e a asa além de s 2,245) até o comprimento do seu
+  carro de referência. Cada cobertura de roda tem o contorno tirado dessa
+  medida: as do Altair descem até perto do chão na frente e atrás, a traseira do Sirius e a do
+  Altair cobrem a face da roda até abaixo do eixo, as do Spica e do Antares seguem o pneu por trás até o limite de baixo do carro e acabam numa
+  saia rente ao chão, a dianteira do Polaris é só uma saia baixa;
+- **a traseira: cobertura, cauda e asa** (medido na lateral de cada referência, a partir do eixo de
+  trás, na escala do pneu). Nos carros de referência a asa traseira não é um plano fino sobre
+  pilares no centro: do alto e de trás da cobertura de cada roda nasce uma **cauda** — a placa,
+  o braço ou a lâmina lateral da asa — que sobe para trás até a ponta da asa, uns 1,3 m atrás do
+  eixo, e os planos da asa ligam as duas caudas de lado a lado. No Speedoru a cauda é gerada a
+  partir da superfície da própria cobertura (`rear_tail`, tabelas `REAR_COVER` e `REAR_TAIL` no
+  script): começa rente a ela, com a mesma parede de fora, a mesma pintura e o mesmo friso, e a
+  borda de baixo é o raio que vai do eixo à ponta. A cobertura é da peça `fender_rear` e a cauda
+  é da peça `rear_wing` (com a asa de um kit e a cobertura de outro a emenda não casa). As
+  coberturas ficaram na altura medida (o alto delas de 0,81 a 0,97 m do chão, em vez de até
+  1,08 m). Kit por kit (refeito na rodada 19 pelas vistas de trás e de 3/4): Vega, um plano largo em
+  gaivota rasa entre as caudas, um segundo plano mais curto por cima, montantes escuros e uma
+  antena fina em pé em cada ponta; Sirius, duas asas em bumerangue — cada uma sobe da cauda da
+  cúpula para dentro até um pico e dali desce, numa quebra, até o dorso (um M visto de trás), com
+  o centro aberto; Altair, a cauda gorda do tambor e, saindo do alto dela, uma pá larga que dobra
+  para dentro por cima do carro, de ponta quadrada, com uma segunda pá mais curta por baixo;
+  Spica, o plano largo com as pontas viradas para cima e para fora e, por baixo, um segundo plano
+  com a barra de luz; Antares, duas asas separadas e inclinadas (a ponta de fora alta, na cauda,
+  e a de dentro baixa, num montante escuro); Capella, a prancha em coroa (um pico no centro, um
+  trecho baixo e um degrau que sobe para as pontas); Rigel, sem asa alta: a lâmina comprida de
+  cada lado, uma barbatana alta de faces planas por cima de cada cobertura e uma lâmina baixa em
+  flecha do dorso até cada cauda; Polaris, um plano largo sobre as caudas, preso no centro por um
+  mastro em A cujo pico passa acima dele, com uma antena fina em cada ponta;
+- **vidro sem fresta e em degradê, coberturas em chapa dobrada e detalhes de bico e asas**
+  (rodada 19). *Vidro*: abaixo da linha mais larga a bolha voltava para dentro e, como só a face
+  de fora do vidro é desenhada, de lado ficava uma faixa sem vidro até a lataria; agora o vidro
+  desce dali em parede reta (uma saia) até 5 cm para dentro da carroceria (`glass_loft`,
+  `glass_floor`). O vidro ganhou um degradê por cor de vértice (`glass_tint`; o material
+  `Glass` do `CarLivery` multiplica por ela): no alto, onde o piloto está, é o vidro de antes
+  (alfa 0,82) e escurece para a frente e para as bordas (alfa 0,985); o `export_glb` só exporta
+  cor de vértice dos objetos que têm. *Coberturas arredondadas* (as dianteiras do Altair e do
+  Spica e as traseiras do Sirius, Altair, Spica, Antares e Polaris): em vez de uma casca contínua
+  que acompanha o pneu, uma chapa com uma dobra pequena ao longo da crista — a metade de fora
+  inclinada para fora (20°) e a de dentro para dentro (14°), com bordas curtas em pé
+  (`fold_section`, `FOLD`; onde a chapa é fina a dobra fica mais rasa). *Bicos*: Vega com frisos
+  claros dos lados do vidro e quilha escura sob a ponta; Sirius com friso claro na borda do capô;
+  Altair de ponta arredondada na cor do carro e faixa dupla contornando o capô; Spica com um
+  queixo arredondado, a boca de ar escura no alto do capô e um quadro claro; Antares com os
+  braços do X em lâminas facetadas na cor do carro, que acabam na face de dentro dos pontões, e
+  ponta em bico; Capella com divisas na cor 3 nos flancos; Rigel com a faixa em U do capô dupla;
+  Polaris com as garras na cor do carro. *Asas dianteiras*: Vega com uma segunda lâmina clara sob
+  cada escudo e aletas em pé nas pontas do divisor; Sirius com as lâminas em divisa (sobem para
+  fora), uma barra com cinco faróis redondos e aletas no alto das paredes; Altair com o plano
+  curvo na cor do carro, de bordo claro, e aletas escuras nas pontas; Spica com a lâmina em
+  diagonal do alto da cobertura até o divisor (no lugar dos bigodes) e a barra de três luzes;
+  Capella com a prancha do divisor em gaivota; Rigel com os três faróis no dorso do pontão;
+  Polaris com marcas na cor 3 no divisor. As asas traseiras estão no item da traseira, acima;
+- **dobra nos corpos da frente, encaixe do vidro, Antares em cúpula e a frente do Altair** (rodada
+  20). Os corpos da frente dos kits com pontão (Vega, Sirius, Antares, Capella e Rigel — pontão da
+  asa e cobertura da roda, uma superfície só) também são duas chapas que se encontram numa
+  crista, a de fora e a de dentro (`FRONT_FOLD`; mais marcada no Antares e no Sirius): no pontão,
+  onde o corpo é alto, a dobra tem o ângulo cheio, e por cima da roda fica rasa. Na base de todo
+  vidro de kit há um **filete preto** na linha em que ele entra na lataria (`glass_seal`, no
+  objeto do vidro): o encaixe. O vidro do Antares perdeu o arame na cor 3 e virou uma cúpula
+  inteira, que nasce na lataria (`dome`: a linha mais larga desce até a borda do dorso, sem
+  parede em pé). As faixas de lataria que vão do bico à cobertura da roda no Spica e no Altair
+  são uma casca (`cover_bridge`) que, sobre a roda, acompanha o arco da cobertura e entra no
+  painel de dentro dela sem degrau: a do Spica mais grossa e mais larga, a do Altair bem mais
+  curta (fica por baixo do capô até x 0,36 e só então sobe). O bico do Altair ficou mais largo e
+  mais alto (o capô abre até 44 cm de cada lado). Os sidepods do Altair são dois de cada lado: o
+  de cima fino, colado à cabine, com a boca (uma gota escura de aro de metal) junto do vidro,
+  logo atrás do retrovisor; o de baixo escuro e bojudo, com a boca em V vista de lado (um lábio
+  de cima que desce para trás e um de baixo que sobe para trás);
+- **pinturas dos body kits** (rodada 21). Cada kit tem a sua pintura exclusiva
+  (`ShopCatalog.KIT_PAINTS`, só de quem tem o item do kit): as três cores do carro de referência,
+  tiradas das imagens (as dominantes das vistas 01, 02, 04 e 05, sem o vidro, o carbono e os
+  pneus). Aplicar uma delas põe as três cores e o esquema Clássico, e as cores caem nos mesmos
+  lugares que na referência porque as peças do kit já são pintadas assim (cor 1 no corpo; cor 2 e
+  cor 3 onde a referência as tem; o que é preto na referência é carbono). Marcas, adesivos e
+  texturas ficam de fora. Vega: rosa, branco-rosado (escudos da frente, painel de trás) e verde
+  menta nos frisos; Sirius: azul, branco (lâminas) e laranja; Altair: azul claro, azul-marinho
+  (flanco de baixo) e lima; Spica: pérola, prata e cinza; Antares: lavanda, branco e rosa;
+  Capella: verde, preto (dorso dos pontões) e ouro; Rigel: verde escuro, verde quase preto e verde
+  claro; Polaris: vermelho, branco e amarelo. No Estúdio > Pinturas, as dos kits da conta vêm no
+  topo e as dos outros, apagadas, no fim. São as mesmas cores das prévias (`SET_COLORS` no script e
+  `tests/capture_parts.gd`). Na mesma rodada: o bico do Altair ficou mais alto, o vidro do Antares
+  mais arredondado (frente em arco de elipse e dorso descendo em curva) e a base do vidro do
+  Polaris passou a cobrir a abertura do cockpit;
+- **o corpo do Altair e do Antares numa peça só** (rodadas 23 a 26). Como num carro comum, o vidro
+  nasce de um corpo largo e alto. Nos dois kits o corpo é UMA superfície mestra (`KIT_BODY`, em
+  `build_f1_car.py`), da ponta do bico até o fim da cabine, gerada de uma vez e cortada em duas
+  peças num plano: da ponta até o corte é do bico (`kb_nose`), do corte para trás é da cabine
+  (`kb_canopy`). As duas metades passam pelo mesmo anel no corte, com a mesma seção e a mesma
+  pintura (`kb_paint`): com o kit inteiro não há degrau, fresta nem quebra de linha (a mesma
+  ideia do corpo da frente, que a asa e a cobertura da roda dividem). Para cada peça ficar
+  inteira também sozinha, a do bico continua atrás do corte numa cauda que encolhe até o
+  monocoque, e a da cabine, à frente dele, numa proa que encolhe até o fim comum dos bicos; as
+  duas saem do corte na tangente da mestra e, com o kit inteiro, ficam por dentro da outra
+  metade. A seção tem uma capa em cúpula por cima (a linha mais larga fica na altura `zw`) e um
+  casco por baixo; a capa é aberta por dentro do vidro e fechada por uma parede escura que desce
+  até o dorso do carro, e o filete do encaixe do vidro pousa nela. O corpo chega a 50 cm de
+  meia-largura ao lado das rodas da frente (o volume da roda esterçada, `in_wheel`, começa a uns
+  54): não há mais a cintura estreita no eixo dianteiro. **Altair**: uma capa larga e lisa — o
+  capô em colher, que segue em volta da cabine — por cima de um casco mais estreito e escuro (na
+  frente a capa avança bem além dele, por cima da suspensão). Detalhes da referência: a faixa na
+  cor 3 no chanfro por baixo da borda da capa, o filete de metal na borda, o lábio de metal na
+  frente do capô e, por baixo dele, o recesso com a boca escura; o casco é da cor 2. **Antares**:
+  uma gota — a ponta fina do bico engrossa em linha contínua até o corpo largo da cabine —, com o
+  casco em V na frente (uma proa) e a borda de cima, em volta do vidro, numa faixa clara (a
+  moldura da cápsula). (as versões anteriores — ombros de caixa, depois um casco à parte
+  encostado no bico — pareciam coladas por cima do carro)
+- **bordas em chapa, tampas das rodas e pequenos acertos** (rodada 27). *Altair*: a borda do corpo
+  (do bico até a cabine) é de chapa, não redonda — a capa chega a ela inclinada (`cap="lens"`), numa
+  quina viva, e a borda desce em faces retas (`edge` em `KIT_BODY`): um filete de metal, um sulco
+  escuro e a faixa na cor 3, com a parte de baixo um pouco para dentro. *Antares*: o vidro um
+  pouco mais chapado (seção de topo mais plano, para-brisa mais deitado). *Spica*: o bico acabava
+  num queixo caído abaixo do capô; agora a frente é uma boca de ar, entre o lábio do capô e a
+  ponta do bico, que subiu. *Rodas traseiras fechadas* (Sirius e Altair): a calota chata, de
+  bordas marcadas e furo pequeno, virou um anel liso (`wheel_dish`) com a abertura do meio três
+  vezes maior (o aro aparece por ela); por fora o anel acaba na aresta da parede da cobertura, a
+  borda da abertura é enrolada para dentro e as pontas afinam até sumir;
+- **alturas e posição da cabine medidas nas referências** (perfil de cima do carro ao longo do
+  comprimento, na vista lateral; larguras por altura nas vistas de frente e de trás, que são em
+  perspectiva e por isso só valem como proporção; as referências não têm vista de cima). O que
+  a medida mostrou e o que mudou: (1) a cabine dos carros do anime começa já sobre o eixo
+  dianteiro e chega a 0,95–1,12 m de altura. Os canopies dos kits (`CANOPY`, `build_canopy`)
+  seguem o comprimento e a altura medidos em cada carro: a bolha de vidro começa junto do eixo
+  dianteiro (a do Antares, uma cápsula de contorno redondo, começa sobre o bico) e acaba logo
+  atrás da cabeça do piloto. Daí para trás, a cabine e o dorso formam uma gota só: a carenagem
+  do canopy continua a bolha na cor do carro, desce e afina em S até a seção do dorso da
+  cobertura do motor do mesmo kit (`CANOPY[...]["end"]` é a chave dele em `SPINE`; as duas peças
+  usam a mesma seção, `spine_head`). A seção é em **sino** (`flare_loft`, `flare_pt`), sem parede
+  em pé nem quina: ao lado dos sidepods ela abre numa **saia** que desce em curva até a crista do
+  ombro do sidepod do kit e chega nela deitada (`skirt_edge`, `skirt_weight`), de modo que a
+  capa e o sidepod viram uma superfície só; daí para trás é uma lombada estreita pousada no
+  corpo da cobertura, ladeada pelas ancas. A crista desce aos poucos até a cauda (0,92 m atrás
+  da cabine, 0,70 m no meio, 0,42 m na cauda) e a T-cam desce com ela. O dorso são duas peças
+  (`spine_parts`): a boca da tomada de ar, fina, que fica dentro da carenagem do canopy, e a
+  lombada com saia, que começa 2 cm antes da emenda, ali 12 mm rebaixada, para nada aflorar na
+  emenda. A carenagem, os dorsos e as tomadas de ar dos kits são de uma cor só, a do carro
+  (`paint_spine`, `paint_hump`). Os canopies ficam entre 0,95 e 1,04 m de altura (o capacete
+  chega a 0,85 m). O contorno de cada
+  cabine (a meia-largura ao longo do comprimento e o expoente da seção) vem das vistas de
+  frente e de 3/4 da referência: dardo de lados retos (Vega), cúpula larga de frente
+  arredondada (Sirius, Altair, Spica), cápsula redonda (Antares), ogiva estreita (Capella),
+  trapézio de faces planas (Rigel), cunha estreita e baixa (Polaris). O vidro é uma bolha
+  inteira, que desce até o dorso do carro (nas referências ele pousa numa cintura alta na cor
+  do carro; isso foi experimentado e retirado). A frente das bolhas do Sirius, do Altair,
+  do Antares, da Capella e do Rigel é gerada em arco (`canopy_nose`), com um expoente para a
+  largura (perto de 2: contorno redondo em planta, sem ponta) e outro para a altura (perto de 1:
+  para-brisa raso, que sobe quase em rampa, em vez de uma cúpula rombuda); a do Rigel é de vidro
+  inteiro, como as outras. Dentro do vidro não aparece lataria na cor do carro: o canopy leva um
+  **forro escuro** (`canopy_liner`, no objeto do vidro), uma folha logo acima do monocoque e do
+  capô, do tamanho do que o vidro cobre e com o buraco do cockpit; no Spica, o trecho do dorso
+  que fica dentro do vidro também é escuro. O canopy do Spica fica mais atrás, como na
+  referência. O vidro
+  vai no objeto `CockpitGlass_*`, que some nas câmeras do piloto e do capô. Com os sete canopies de cabine
+  avançada (todos menos o do Spica) o
+  **piloto e o cockpit também avançam** 0,45 m (`CarPartCatalog.COCKPIT_SHIFT`; variantes de
+  halo marcadas com `cockpit_shift`): o `CarAssembly` desloca as peças `cockpit` (banco,
+  volante), `driver` e `mirrors`, troca o monocoque pelo de abertura avançada
+  (`assets/car/parts/chassis/forward.glb`, gerado por `build_chassis(col, COCKPIT_SHIFT)`; não é
+  peça de escolher) e guarda o valor em `cockpit_shift`; a `RaceCamera` soma o mesmo valor às
+  câmeras de bordo voltadas para a frente (piloto, capô e T-Cam; a lente de trás da T-Cam fica
+  no lugar, sobre a tomada de ar). O carro base, e
+  qualquer carro com outro halo, fica como sempre. É só visual: massa, colisão e física não
+  mudam; (2) o
+  dorso atrás da cabine segue alto (0,90–0,96 m) até a roda de trás (`cover_spine`) e o alto
+  das coberturas traseiras fica entre 0,93 e 1,10 m, como medido; (3) a altura total continua
+  limitada pela caixa da skin (1,18 m): as asas traseiras das referências (1,2 a 1,5 m) não
+  cabem. As coberturas do Spica abraçam o pneu quase inteiro, da frente (perto do chão) até
+  atrás (perto do chão), nas duas rodas; a traseira mantém a ligação com o sidepod;
+- **a lateral da asa dianteira e a cobertura da roda são uma superfície só**: no Vega, Sirius,
+  Antares, Capella e Rigel o corpo da frente é gerado de uma vez (`front_body`) e cortado em
+  duas peças num plano que passa pelo eixo da roda — da ponta até o corte é da asa, do corte
+  para trás é da cobertura. As duas metades saem do mesmo contorno (`FRONT_LINE`: o arco por
+  cima da roda e, do ponto de tangência para a frente, a reta `h = c − m·d` até a ponta), da
+  mesma seção e da mesma pintura: no corte não há degrau, fresta nem quebra na linha da
+  pintura. No Altair e no Spica a asa fica por baixo da cobertura; no Altair uma cunha baixa
+  da cor do carro sai de dentro do bulbo. Para mudar o desenho muda-se o contorno
+  (`FRONT_LINE`, `FRONT_BODY`), nunca uma das metades;
+- **sidepods, coberturas das rodas e cobertura do motor formam um desenho só**, como nos carros
+  de referência. Todo sidepod de kit é discreto: um *ombro* no alto, na linha de cintura
+  (`pod_shoulder`: a boca fica 24 cm atrás da do padrão e o lado de fora não passa de x 0,645,
+  contra 0,75), sobre um rebaixo com um casco fino colado ao chassi (`pod_hull`); o que muda de
+  kit para kit é o corte do ombro e o que há no rebaixo (garras, placas, fitas, um painel). Toda
+  cobertura é um para-lama com volume (`fender_solid`): por baixo, um arco rente ao pneu; por
+  fora, a face no plano da roda; de lado, a silhueta do carro do kit. A dianteira liga-se ao
+  ombro do bico por uma ponte em gaivota, por cima do pneu e do braço da roda (`front_bridge`).
+  A traseira encosta a parede de dentro na anca da cobertura do motor (com a cobertura padrão,
+  um convés fino, `rear_deck`, faz a ligação) e a ponta da frente recolhe para dentro até o
+  flanco do sidepod (`tuck`), fechando a cintura do carro. São só visuais (sem efeito na
+  aerodinâmica);
+- a asa traseira tem sempre o seu `DRSFlap_<variante>`, e os retrovisores os dois vidros no lugar,
+  com a face de trás da carcaça sendo o que há de mais recuado perto do vidro (o jogo lê dela o
+  contorno do espelho, `CarOnboard.mirror_outline`);
+- **cockpit fechado** (Canopy, Canopy de caça, Aeroscreen): o vidro é fumê escuro e levemente fosco (dá para ver o piloto, de leve)
+  e um pouco reflexivo (material `Glass` do `CarLivery`: alfa pré-multiplicado, para o brilho e o
+  reflexo do céu ficarem inteiros por cima da transparência), e o piloto aparece dentro. As
+  armações são finas e escuras (5 a 8 mm de raio, em carbono); o Canopy não tem nenhuma. O vidro,
+  com as molduras que cruzariam a vista, é um objeto à parte (`CockpitGlass_<variante>`) que o
+  `CarAssembly` põe na camada da cabeça do piloto: aparece em todas as câmeras menos na do piloto
+  e na do capô, que ficam dentro dele (e não faz sombra). Na câmera do piloto o Canopy deixa a
+  vista sem o pilar do halo.
 
 Para regenerar tudo (glb + `blender/f1_car.blend` + imagens em `blender/renders/`):
 
@@ -236,7 +527,13 @@ Para regenerar tudo (glb + `blender/f1_car.blend` + imagens em `blender/renders/
 "C:\Program Files\Blender Foundation\Blender 5.0\blender.exe" -b -P blender/build_f1_car.py
 ```
 
-`-- --only=driver` (ou outra lista de slots separados por vírgula) exporta só essas peças.
+`-- --only=driver` (ou outra lista de slots separados por vírgula) exporta só essas peças;
+`-- --future` exporta só as variantes ganháveis (os `.glb` do carro base ficam como estão);
+`-- --sheets=<pasta> [--sheet-slots=nose,rim,sets]` não exporta nada: renderiza cada variante
+montada no carro (e alguns conjuntos de peças) para conferir as formas; `-- --hash` imprime um
+resumo da geometria de cada peça (para conferir que uma peça não mudou entre duas versões do
+script). No jogo, `tests/capture_parts.gd` tira as mesmas fotos com a pintura de verdade, mais as
+câmeras de bordo com cada halo e cada retrovisor.
 
 **Pilotos** (`blender/build_racers.py`, a partir dos modelos em `blender/racers_src/`): `racer_guy`
 (padrão) e `racer_girl`, escolhidos no slot `driver` (os dois são do jogador desde o começo:
@@ -862,44 +1159,43 @@ e a meta de longo prazo). Catálogo e regras em `scripts/economy/shop_catalog.gd
   metade (online, sair depois que os três primeiros chegaram recebe inteiro), desclassificado e treino livre não recebem. O resultado mostra quanto entrou.
 - **Ticket = um giro** numa roleta, 2.500 créditos. Sem estoque, sem pacote, sem giro de 10, sem
   desconto. Duas roletas temáticas e sem sobreposição, com **peças, decalques, as cores de luz
-  (brilho do boost e neon) e auras**: **Neon** (asas leves, bico, sidepods; sakura,
+  (brilho do boost e neon), auras, efeitos extras e buzinas**: **Neon** (asas leves, bico, sidepods; sakura,
   asas, cometa, coração, onda, listras, raio; boost Hiperluz, Gelo, Rosa choque, Violeta; neon
-  Aurora, Ciano, Sakura; auras Raios, Pétalas de sakura, Arco-íris, Estrelinhas, Bolhas de
-  sabão e Flocos de neve) e
+  Aurora, Ciano, Sakura; auras Raios no chão, Pétalas de sakura, Arco-íris, Estrelinhas, Bolhas de
+  sabão e Flocos de neve; o efeito extra Raios; a Buzina clássica) e
   **Dragão** (id `inferno`, o nome antigo, que fica nos perfis e no servidor; asas traseiras, barbatana, rodas raiadas; chamas, garras, logo S, xadrez, shuriken,
   faixas duplas; boost Chama solar, Rubi, Ouro; neon Lava, Âmbar, Carmesim, Violeta; partículas
-  Fogo no chão, Brasas, Chuva de moedas e Fumaça colorida), 46 e 44 itens.
-  Peças: a Neon tem as de luz, céu e máquina (asas traseiras Borboleta e Ômega, sidepods Turbina e
-  Periscópio, asas dianteiras Gaivota, Anel e Delta, bicos de pato, Tubarão-martelo e Broca, rodas
-  Turbina, Colmeia e Disco…); a Dragão, as de fogo e bicho (asas traseiras Fênix, Dragão, Dupla e
-  Lâmina, focinho de dragão, Tubarão e Presas, Morcego, escamas, chifres, Guelras, rodas Estrela,
-  Shuriken e Raios em Y…).
+  Fogo no chão, Brasas, Chuva de moedas e Fumaça colorida; o efeito extra Fogo de escapamento; a
+  Buzina a ar), 77 e 78 itens.
+  Peças: as dos oito kits (veja "O carro") se dividem entre as duas roletas, de modo que montar
+  um kit inteiro pede girar as duas; as exclusivas (Estelar) só saem como prêmio.
 - **Sorteio:** um degrau de raridade com fatia fixa e, dentro dele, uma peça com chance igual. Sem
   pity nem garantia. Gerador criptográfico (`Crypto`), e a loja mostra a mesma tabela que o sorteio
   usa.
 
 | Raridade | Fatia | Itens (Neon / Dragão) | Chance de cada (Neon / Dragão) | Repetida devolve |
 |---|---|---|---|---|
-| Lendário | 2,5% | 6 / 6 | 0,42% | 3.600 a 4.680 |
-| Épico | 6% | 8 / 10 | 0,75% / 0,6% | 2.100 a 2.730 |
-| Raro | 10% | 11 / 11 | 0,91% | 1.350 a 1.755 |
-| Incomum | 26% | 13 / 10 | 2% / 2,6% | 900 a 1.170 |
-| Comum | 55,5% | 8 / 7 | 6,94% / 7,93% | 600 a 780 |
+| Lendário | 2,5% | 9 / 10 | 0,28% / 0,25% | 3.600 a 4.680 |
+| Épico | 6% | 13 / 19 | 0,46% / 0,32% | 2.100 a 2.730 |
+| Raro | 10% | 21 / 18 | 0,48% / 0,56% | 1.350 a 1.755 |
+| Incomum | 26% | 17 / 15 | 1,53% / 1,73% | 900 a 1.170 |
+| Comum | 55,5% | 11 / 10 | 5,05% / 5,55% | 600 a 780 |
 
 - **Tickets ganhos:** a roleta do vencedor (online) pode dar um ticket; na loja aparece "USAR TICKET"
   em cada roleta, um giro sem gastar créditos (`Profile.tickets`, `spin(roleta, true)`; online o
   servidor confere e gasta).
 - **Exclusivos** (roleta `exclusive`, oculta: `ShopCatalog.is_hidden`, fora da loja e das chances):
   só saem como prêmio — roleta do vencedor, prêmio da semana das missões e conquistas. São a
-  **asa traseira Coroa Real** e o **bico Lança** (peças novas do `build_f1_car.py`), os títulos
-  **Tempestade**, **Fantasma** e **Soberano do Céu** (`ShopCatalog.EXCLUSIVE_POOL`) e a luz de
-  ultrapassagem **Sirene** (só pela conquista Interceptor). `Profile.grant_item` entrega (repetido
-  vira créditos) e `pick_exclusive` sorteia um que a conta ainda não tem. A Galeria mostra as abas
-  "Luz de ultrapassagem" e "Títulos", com "prêmio exclusivo" no lugar da chance.
+  **asa traseira Estelar** e o **bico Estelar** (ids `royal` e `lance`), os títulos
+  **Tempestade**, **Fantasma** e **Soberano do Céu** (`ShopCatalog.EXCLUSIVE_POOL`) e o som
+  **Sirene** (só pela conquista Interceptor). `Profile.grant_item` entrega (repetido
+  vira créditos) e `pick_exclusive` sorteia um que a conta ainda não tem. A Galeria mostra a Sirene
+  (aba "Sons") e os títulos (aba "Títulos") com "prêmio exclusivo" no lugar da chance.
 - **Ícones e banners do card de jogador** (tipos `icon` e `banner`): 8 ícones e 6 ou 7 banners em
   cada roleta da loja, de comum a lendário (Diamante e Aurora na Neon; Olho de dragão e Magma na
-  Dragão), mais o Capacete e a Grade neon que vêm com a conta. A arte é desenhada em código
-  (`scripts/ui/card_art.gd`); a Galeria ganhou as abas "Ícones do card" e "Banners do card", e
+  Dragão), mais o Capacete e a Grade neon que vêm com a conta. A arte vem das sprite sheets de
+  ícones (ver "Ícones e sprite sheets" abaixo; `scripts/ui/card_art.gd`, com o desenho em código de
+  antes como reserva); a Galeria ganhou as abas "Ícones do card" e "Banners do card", e
   EQUIPAR põe o item no card (`Profile.equip_card`, só o que a conta tem). Ver "Card de jogador" no
   Multiplayer.
 - **Faíscas de titânio aposentadas** (`ShopCatalog.RETIRED`): viraram efeito de todo carro (abaixo);
@@ -916,8 +1212,11 @@ e a meta de longo prazo). Catálogo e regras em `scripts/economy/shop_catalog.gd
   específico custa em média 240 giros (600 mil créditos).
 - **O que se coleciona:** peças de desempenho (asas, bico, sidepods, cobertura, rodas raiadas:
   trocam aderência por velocidade, nunca melhores em tudo), decalques, as cores do **brilho do
-  boost** e do **neon** (`ShopCatalog.GACHA_COLORS`: só se equipa cor ganha) e as **auras**
-  (rastros de partículas, tipo `trail`, um equipado por vez, ou nenhum). Vêm com a conta, fora
+  boost** e do **neon** (`ShopCatalog.GACHA_COLORS`: só se equipa cor ganha) as **auras**
+  (rastros de partículas, tipo `trail`, um equipado por vez, ou nenhum), os **efeitos extras** (tipo
+  `fx`: fogo de escapamento e raios, que aparecem nas trocas de marcha e no limite do giro; um equipado
+  por vez, ou nenhum, na cor escolhida entre as opções de `ShopCatalog.FX_COLORS`) e os **sons** do
+  pedir passagem (tipo `signal`: as duas buzinas; a Sirene é exclusiva). Vêm com a conta, fora
   do sorteio: todas as peças padrão, os decalques Estrela e Disco de número e o boost Ciano. Conta
   nova não tem neon (desligado até ganhar um).
 - **Cores livres:** pintura (3 cores), capacete, macacão e rodas são de graça e com qualquer cor
@@ -971,10 +1270,10 @@ e a meta de longo prazo). Catálogo e regras em `scripts/economy/shop_catalog.gd
   junto com o capacete) e no piloto em pé. As miniaturas dos desenhos são o pedaço do atlas já
   nas cores do jogador. `tests/capture_pilot_look.gd` fotografa todos e confere enfeites e máscaras.
 - **Estúdio** (garagem e Tab na corrida): coluna de abas só com ícones (pinturas, esquema, cor 1/2/3,
-  capacete, macacão, rodas, boost, neon, partículas, decalques, peças; o nome no tooltip) e uma grade de 2
+  capacete, macacão, rodas, boost, neon, partículas, efeitos extras, sons, decalques, peças; o nome no tooltip) e uma grade de 2
   colunas em que toda opção tem o mesmo tamanho. As abas de cor livre têm o seletor (o carro muda
   enquanto se arrasta) e uma grade de sugestões; boost e neon mostram só as cores ganhas (o neon
-  com Desligado; as partículas, os rastros ganhos e Nenhum). Peças e decalques só os da conta. Tudo é conferido de novo antes de ir para o
+  com Desligado; as partículas, os rastros ganhos e Nenhum; os efeitos extras, os ganhos e Nenhum; os sons, o Pisca padrão e os ganhos). Nas abas Efeitos extras e Aura, quando o item equipado tem cores de opção, elas aparecem numa fileira de discos acima da lista (fora da paginação: ficam à vista em qualquer página). Peças e decalques só os da conta. Tudo é conferido de novo antes de ir para o
   carro (peça, decalque, boost ou neon que a conta não tem volta para o gratuito; cor livre só
   precisa ser válida).
 - **Decalques** (aba do Estúdio com a estrela, grátis; `scripts/car/car_decals.gd`): adesivos SVG
@@ -1054,11 +1353,26 @@ e a meta de longo prazo). Catálogo e regras em `scripts/economy/shop_catalog.gd
   bots usam o de fábrica. No controle, ↑/↓ andam pelos sliders (←/→ ajustam). Fica salvo no perfil
   (`equipped.setup`) e vale na corrida. Potência, desgaste e regras não entram
   (são iguais para todos). Catálogo em `scripts/economy/car_setup.gd`.
-- **Galeria:** mesmo layout do Estúdio (abas Peças, Decalques, Boost, Neon e Aura, grade de 2 colunas); cada item
+- **Aba Peças (Estúdio e Galeria):** dentro da aba, uma sub-aba por tipo de peça, da frente para a
+  traseira (Asa dianteira, Bico, Cob. dianteira, Canopy, Retrovisores, Sidepods, Cob. do motor, Cob.
+  traseira, Asa traseira, Rodas; `StudioPanel.PART_TABS`), acima da grade e fora da paginação; a nota diz
+  quantas peças daquele tipo a conta tem. A sub-aba aberta é a mesma nos dois painéis e fica lembrada
+  (`StudioPanel.part_slot`). No Estúdio a câmera da garagem vai até a peça da sub-aba aberta.
+- **Galeria:** mesmo layout do Estúdio (abas Peças, Body kits, Decalques, Boost, Neon, Aura, Efeitos extras e Sons, grade de 2 colunas); cada item
   com arte, raridade e selo ("✓", "FALTA", "GRÁTIS"). Clicar mostra **no carro** como ficaria (sem
   equipar): a câmera orbita até a peça (ou até a lateral, onde o decalque aparece) e a centraliza,
-  alternando o sentido a cada clique (horário, anti-horário). O cartão de detalhes traz raridade, roleta, chance exata, quanto devolve
-  se sair repetida e o botão Equipar (se for sua) ou Girar na roleta (se faltar).
+  alternando o sentido a cada clique (horário, anti-horário). O cartão de detalhes traz o nome, a raridade e a roleta; passando o
+  mouse na raridade, um tooltip mostra o estado, a chance exata e quanto devolve se sair repetida. O
+  botão Equipar (se for sua) ou Girar na roleta (se faltar) fica embaixo da paginação. Num body
+  kit, o tooltip da descrição lista as oito peças dele (em verde as que a conta já tem). O ícone da
+  aba Body kits é um pictograma da folha `abas` (`tools/build_icons.py`, id `kit`).
+  A aba **Body kits** traz os oito kits (Vega, Sirius, Altair, Spica, Antares, Capella, Rigel,
+  Polaris) como itens do tipo `kit`, todos lendários, quatro em cada roleta da loja
+  (`ShopCatalog.KITS` diz as oito peças de cada um). Clicar num kit mostra o carro inteiro dele,
+  Equipar equipa as oito peças de uma vez, e quem ganha um kit ganha também as oito peças
+  (`PlayerProfile._give`), que passam a aparecer na aba Peças e no Estúdio; kit repetido devolve
+  créditos como qualquer item. O pictograma da aba é desenhado no código (`StudioPanel.IconTab`,
+  `GalleryPanel.CODE_ICONS`), sem imagem na folha `abas`.
 - **Origem dos itens** (Estúdio e Galeria): a coleção da conta no servidor e a deste aparelho
   podem ser diferentes; o selo diz de onde vem o que é de um lado só — **CONTA** (só no servidor),
   **APARELHO** (só aqui), e apagados, sem dar para usar agora, **SÓ ONLINE** (offline, item só da
@@ -1070,6 +1384,34 @@ e a meta de longo prazo). Catálogo e regras em `scripts/economy/shop_catalog.gd
 - **Loja:** só tickets. Nenhum cosmético se compra direto; sem rotação nem ofertas. As paletas da
   interface vêm todas com o jogo (troca em Configurações → Tela).
 - Não há presentes/vínculo como no Pokeru (o jogo não tem personagens para presentear).
+
+### Ícones e sprite sheets
+
+Os ícones do jogo são arte ilustrada gerada por IA (OpenAI, o mesmo modelo de imagem dos retratos
+dos engenheiros) e montada em quatro sprite sheets em `assets/ui/icons/` (com mipmaps):
+
+| Folha | Conteúdo | Célula |
+|---|---|---|
+| `perfil_icones` | os 17 ícones do card de jogador (ids = `art` do `ShopCatalog`) | 256×256 |
+| `perfil_banners` | os 14 banners do card, faixas 4:1 opacas | 1024×256 |
+| `loja` | as 10 auras e os 2 efeitos extras (`trail_<efeito>`), os sons do pedir passagem (`signal_amber`, `signal_police`, `signal_horn`, `signal_airhorn`), o brilho do boost e o neon em cinza (o jogo tinge com a cor do item), os emblemas das três roletas, ticket e créditos | 256×256 |
+| `abas` | os pictogramas brancos das abas do Estúdio e da Galeria (o jogo tinge com a cor do texto ou com a cor equipada) | 128×128 |
+
+Quem desenha é `scripts/ui/icon_atlas.gd` (`draw_fit`, `draw_cover`, `texture`); o índice de cada
+folha (`scripts/ui/icon_sheets.gd`) é gerado. Usam as folhas: o card de jogador e a Galeria
+(`CardArt`), os ladrilhos e as abas do Estúdio, os ícones das auras e dos efeitos extras (`CarParticles.draw_icon`), os sons
+do pedir passagem (`StudioPanel.draw_signal_art`), o brilho do boost e o neon na Galeria e no
+Estúdio, os cards das roletas da Loja (emblema, créditos no GIRAR, ticket no USAR TICKET) e a roleta
+do vencedor. Sem a folha (ou sem o id nela) cada lugar volta ao desenho em código de antes. As
+peças continuam com as silhuetas renderizadas do modelo 3D (`PartSilhouette`) e os decalques com
+os próprios SVG, porque mostram a forma de verdade.
+
+Para refazer ou acrescentar: `python tools/build_icons.py gerar [--folha F] [--id ID] [--refazer]`
+(precisa da chave da OpenAI, procurada como na ferramenta dos engenheiros e nunca impressa), depois
+`folhas` (monta as folhas e o índice) e `contato` (folhas com os nomes em `build/icones/`). O estilo
+e a descrição de cada ícone ficam na própria ferramenta; as imagens originais ficam em
+`tools/data/icons/src/` (fora do git) — sem elas, refazer as folhas pede gerar de novo
+(`tests/icon_atlas_test.gd`; captura: `tests/capture_icons.gd`).
 
 ## Interface: estilos Speedoru e Retrô
 
@@ -1531,7 +1873,8 @@ a tela dividida e o servidor não têm) e `scripts/ui/engineer_radio.gd` (o pain
   motivo e volta).
 - **Pedir passagem:** X (no controle, o botão Share) pisca 4 vezes a luz âmbar nos retrovisores (LED, halo e uma luz
   pequena), como a seta dos carros de rua; aparece para todos, inclusive online (vai no
-  instantâneo do carro).
+  instantâneo do carro). Junto toca o som equipado (garagem → Sons): o relé do pisca, uma buzina ou a
+  Sirene.
 - Bots respeitam tudo: sob amarela seguem o carro da frente mesmo em outra linha (não ultrapassam,
   a não ser quem está nos boxes ou envolvido) e ficam atrás do safety car.
 - O **semáforo** tem som: um bipe a cada coluna acesa e um tom agudo quando as luzes apagam.
@@ -1621,11 +1964,15 @@ outros mostram as teclas certas no meio do texto. O capítulo dos pneus fica em
 - **Neon embaixo do carro** (garagem → Pintura: "Neon embaixo do carro" + cor): brilho no chão
   (`Decal` emissivo), luzes sob o assoalho e tubos de neon nas laterais; fraco de dia e forte à noite.
 - **Aura** (rastro de partículas; `scripts/car/car_particles.gd`, `CarConfig.trail`; garagem → Aura):
-  o carro solta **raios** (arcos estalando na carroceria, raios caindo no chão, faíscas e clarões
-  azuis), **pétalas de sakura**, **estrelinhas** coloridas, **bolhas de sabão** (iridescentes, que
+  o carro solta **pétalas de sakura**, **estrelinhas** coloridas, **bolhas de sabão** (iridescentes, que
   estouram), **flocos de neve**, **fogo no chão** (uma faixa de fogo contínua atrás de cada roda
   traseira — fita virada para a câmera, presa ao chão —, brilho no asfalto, chamas curtas e brasas,
-  com luz laranja), **brasas** com fumaça escura, **chuva de moedas**
+  com luz laranja), **raios no chão** (atrás de cada roda traseira, uma faixa deitada no asfalto em
+  que fios de raio serpenteiam por onde a roda passou e ficam ali uns 2,5 s, dançando no lugar, até
+  se desfazerem em pedaços — fita presa ao chão, `car_bolt_trail.gdshader` —, com faíscas pulando do
+  chão e uma luz que pisca, tudo na cor escolhida (as mesmas oito opções dos Raios, em garagem → Aura,
+  embaixo das auras; `CarConfig.trail_color`, guardada no perfil junto com as cores dos efeitos
+  extras); parado na vitrine da garagem, uma amostra da faixa atrás de cada roda), **brasas** com fumaça escura, **chuva de moedas**
   de ouro girando, **fumaça colorida** (nas 3 cores da pintura) ou um **arco-íris** (faixa de sete
   cores saindo da traseira, `car_rainbow_trail.gdshader`, translúcida — `opacity` 0,27: a pista e os
   carros aparecem através dela — e se desfazendo no fim, com estrelinhas discretas). As formas são desenhadas no shader (`shaders/car/car_particle.gdshader`, sem textura;
@@ -1638,15 +1985,64 @@ outros mostram as teclas certas no meio do texto. O capítulo dos pneus fica em
   com o carro devagar. Somem perto da câmera. A velocidade sai do quanto o carro andou, então vale
   também nos carros dos outros jogadores online (o rastro vai no equipamento). O servidor nem cria
   (tira o `Effects` inteiro).
+- **Efeitos extras** (`scripts/car/car_extra_fx.gd`, `CarConfig.extra_fx` e `extra_fx_color`; garagem →
+  Efeitos extras; itens do tipo `fx`): não são rastro, aparecem em momentos da pilotagem, e cada um tem
+  cores de opção (`ShopCatalog.FX_COLORS`, oito por efeito; a primeira é a padrão e o perfil guarda a
+  escolhida de cada efeito em `equipped["fx_colors"]`). Um equipado por vez, junto com a aura.
+  - **Fogo de escapamento** (`exhaust_fire`, Roleta Dragão, épico): duas chamas saindo dos lados da
+    estrutura traseira, com fagulhas nos estouros fortes e uma luz na cor da chama. Aparecem ao **subir
+    a marcha** (estouro cheio), ao **reduzir** (mais fraco), ao **pisar fundo depois de aliviar** (0,25 s
+    ou mais com o pé fora), ao **aliviar em giro alto** (acima de 8.500 rpm, o mesmo momento do ronco
+    do escapamento) e, enquanto o carro **acelera no limite da
+    marcha**, de tempos em tempos (um estouro, um descanso de 0,25 a 0,6 s com a chama apagada, outro
+    estouro). A chama nunca fica acesa direto: acende, some em menos de meio segundo e pode acender de
+    novo; entre duas chamas há sempre um instante apagado (0,15 s ou mais), e um estouro pedido com a
+    chama ainda acesa não sai (reduções em sequência não viram metralhadora). Cada estouro faz o
+    **estalo do escapamento** (os sons de estouro do `CarAudio`, mais forte nos estouros mais fortes,
+    ouvido também pelos outros); com o fogo equipado os estalos avulsos do motor ficam desligados, para
+    não dobrar. A chama é uma malha em gota com o shader `car_exhaust_flame.gdshader`,
+    desenhada como desenho animado: o calor cai da saída para a ponta e do meio para a borda, um ruído
+    que corre para trás rói a forma em línguas (os vértices também incham e encolhem) e o calor vira
+    quatro bandas de cor chapadas (borda escura, corpo na cor escolhida, dentro mais claro, miolo quase
+    branco). Num estouro a chama sai comprida e, no fim, solta-se da saída; brasas na cor do fogo saem junto e a saída dá um clarão a cada estouro. O
+    tamanho vai por uniforme, não pela escala do nó (com a interpolação de física a escala chegava um
+    quadro atrasada).
+  - **Raios** (`lightning`, Roleta Neon, lendário; eram uma aura, o id do item continua
+    `trail_lightning` e quem estava com eles equipados continua): arcos elétricos finos que saltam por
+    cima da carroceria em duas direções — sete de um lado do carro ao outro, da traseira à frente (os
+    dos eixos de roda a roda), e seis de trás para a frente (sobre o bico, a cobertura do motor, os dois
+    sidepods e, dos dois lados, de roda a roda) —, com faíscas no chão e clarões, só ao **subir a marcha** (quase todos os arcos de uma
+    vez) e enquanto o carro **acelera no limite da marcha** (menos arcos ao mesmo tempo). Cada arco é
+    uma fita virada para a câmera com o shader `car_lightning_arc.gdshader`: meia elipse no plano
+    transversal do carro, quebrada em zigue-zague por nós sorteados de novo 18 vezes por segundo; a
+    cada sorteio o arco muda de forma e de altura, anda um pouco para a frente ou para trás, inclina e
+    pode ficar apagado. O risco claro tem menos de 2 cm de largura (os primeiros raios, que caíam de
+    cima para baixo, tinham uns 3,5 cm).
+  - "No limite da marcha" = com 60% ou mais de acelerador e o giro a menos de 600 rpm do teto: o giro
+    de troca (câmbio automático) ou o corte (manual); em neutro, o teto do motor girando solto (97% do
+    giro máximo); parado em 1ª (segurando no freio), o giro de largada, onde a embreagem patina. Só a
+    ré fica de fora (`rev_limit` no script). Os momentos saem da marcha, do giro e do
+    acelerador (`Trigger` no script), que todo carro tem, então valem também nos carros dos outros
+    online (vêm no instantâneo). Na vitrine da garagem o efeito se repete sozinho, de amostra; parado na
+    pista não aparece. Online o efeito e a cor vão no equipamento, como a aura; um servidor de versão
+    anterior não conhece os campos novos e o jogo mantém os do aparelho (os outros jogadores só veem
+    quando o servidor for atualizado).
 - **Faíscas de frenagem** (todo carro, não é item): numa frenagem forte o assoalho raspa e solta
   faíscas brilhantes — só se o carro estava a 250 km/h ou mais no começo da frenagem e segura o
   freio por mais de 1 s; param ao soltar o freio ou abaixo de 120 km/h
   (`CarParticles.brake_spark_state`). Valem para o jogador, os bots e os carros dos outros (o freio
   vem no snapshot).
-- **Luz de ultrapassagem** (garagem → Luz de ultrapassagem, `CarConfig.pass_light`): o pisca dos
-  retrovisores ao pedir passagem (X) é âmbar; com a **Sirene** (exclusivo da conquista Interceptor)
-  os dois LEDs alternam vermelho e azul, oito trocas por segundo, com o halo e a luz junto
-  (`F1Car.SirenBlinker`). Online vai no equipamento, como o rastro.
+- **Sons** (garagem → Sons, itens do tipo `signal`, `CarConfig.pass_light`; era a categoria "Luz de
+  ultrapassagem"): o som do carro ao pedir passagem (X), junto com o pisca dos retrovisores. Padrão: o
+  pisca âmbar com o relé ("tic-tac"). **Buzina clássica** (`horn`, Roleta Neon, incomum): duas cornetas
+  de disco, um toque curto e um comprido ("bi-biip", 0,64 s), repetida a cada segundo enquanto o pisca
+  dura. **Buzina a ar** (`airhorn`, Roleta Dragão, raro): três cornetas graves que entram subindo o tom
+  e saem caindo (1,74 s, uma vez por pedido). Com as buzinas o pisca continua âmbar. **Sirene**
+  (`police`, exclusivo da conquista Interceptor): os dois LEDs alternam vermelho e azul, oito trocas
+  por segundo, com o halo e a luz junto (`F1Car.SirenBlinker`), e toca a sirene. Os sons são gerados
+  por código (`CarSignalSounds`: as buzinas por tabela de onda, na primeira vez que o carro as
+  equipa) e tocam no carro (os outros ouvem). Na garagem a prévia pisca sem parar e a buzina toca só
+  a cada 4 s. Online vai no equipamento, como o rastro.
 - **Luz traseira de F1:** a lanterna central e os LEDs das placas da asa traseira ganham material
   próprio e piscam (~4 Hz) quando o carro freia (recuperando energia), com clarão e, à noite, luz
   vermelha no chão atrás do carro. Os LEDs do volante não são afetados.
@@ -1896,11 +2292,14 @@ Todos os sons são sintetizados por `tools/generate_car_sounds.py` (Python + num
   (`CarAudio`, em `f1_car.tscn`) mistura os dois loops vizinhos do giro atual (equal power), ajusta
   o pitch pelo rpm e troca carga/sem carga pelo acelerador; corte de ignição no limitador.
 - **Camadas:** turbo, assobio das engrenagens (forte ao aliviar), vento, pneu cantando (no limite
-  de aderência), pneu arrastando (travado/patinando), brita, grama e zebra (as batidas seguem a
-  velocidade).
+  de aderência: o guincho agudo do pneu derrapando — uma voz perto de 1,9 kHz cujo tom anda devagar e
+  treme rápido, como a borracha agarrando e soltando no asfalto, harmônicos abafados, uma segunda voz
+  em ~2,7 kHz que entra e sai, rajadas curtas e chiado de 2 a 7 kHz), pneu arrastando (travado/patinando:
+  atrito áspero de 400 Hz a 3,2 kHz), brita, grama e zebra (as batidas seguem a velocidade).
 - **Sons curtos:** trocas de marcha (subida com estalo, redução com "blip"), **ronco do escapamento**
-  ao tirar o pé em giro alto (um "brap-brap" grave por alívio: 3 a 6 pulsos de 55–85 Hz com sopro
-  filtrado, ressonância do cano e sem os agudos que davam som de pipoca), DRS e batidas
+  ao tirar o pé em giro alto (um "brap-brap" por alívio: 3 a 6 pulsos de 90–130 Hz com sopro
+  filtrado, um estalo curto no começo de cada um, ressonância do cano em 300–700 Hz e quase nada acima
+  de 4 kHz, para não virar pipoca; os mesmos sons são o estalo do Fogo de escapamento), DRS e batidas
   (detectadas por desaceleração brusca).
 - **Mixagem:** `default_bus_layout.tres` — bus `Car` (o seu carro) com compressor e um passa-baixa
   ligado só na câmera do piloto (som abafado pelo capacete); limitador no `Master`. Os sons são 3D
@@ -3366,8 +3765,9 @@ liberada pelo nível) e paga.
 - **Card de jogador**: o banner de fundo, o ícone numa moldura com a cor da raridade, nome, título,
   nível, comportamento, vitórias e o estado na sala (pronto, anfitrião, observador). Ícones e
   banners são itens das roletas (tipos `icon` e `banner` do `ShopCatalog`, 16 ícones e 13 banners,
-  mais o capacete e a grade neon que vêm com a conta); a arte é desenhada em código
-  (`scripts/ui/card_art.gd`, sem imagens para importar; alguns banners se mexem). O jogador escolhe
+  mais o capacete e a grade neon que vêm com a conta); a arte vem das sprite sheets
+  `perfil_icones` e `perfil_banners` (`scripts/ui/card_art.gd`; os banners que "se mexem" passeiam
+  devagar pela largura da imagem). O jogador escolhe
   os seus na aba PERFIL (editor do card) ou na Galeria; ficam em `equipped.card_icon` /
   `card_banner` do perfil e chegam aos outros pela sala (`_room_payload`) e pelo perfil de amigo.
 - **Torneio** (`scripts/net/tournament.gd`): na sala Custom o anfitrião troca o modo para TORNEIO e
@@ -3451,7 +3851,11 @@ liberada pelo nível) e paga.
   (`counters.race_spins`) e sorteia em `race_spin` — 5% exclusivo (2.000 créditos se já tiver
   todos), 50% 500 créditos, 30% 1.000 créditos, 15% um ticket (`ShopCatalog.WINNER_WHEEL`). A roda
   (`scripts/ui/prize_wheel.gd`) tem as fatias do tamanho das chances e para na sorteada; quem fechar
-  a tela final sem girar gira depois na aba MISSÕES.
+  a tela final sem girar gira depois na aba MISSÕES. Visual: holofote e raios girando atrás, fatias em
+  degradê com filetes dourados, aro dourado com lâmpadas (correm enquanto gira, piscam quando para),
+  pinos na borda que o ponteiro vai batendo (ele balança e faz o tique), miolo com o troféu, a fatia
+  do exclusivo brilhando, a ganhadora pulsando e a legenda das chances embaixo enquanto gira; quando
+  para, a roda sobe e diminui para o prêmio caber embaixo.
 - **Nível** = 1 + ⌊√(xp ÷ 40)⌋, xp dos contadores (volta 3, corrida 10, pódio 15, vitória 25).
   Bots liberados por nível: fácil 1, médio 3, difícil 6, mista 3.
 
@@ -3620,6 +4024,7 @@ godot --path . -s res://tests/style_shots.gd -- <pasta> <pista> [horário] [quan
 godot --headless --path . -s res://tests/style_inventory.gd -- <pista> --offline  # revisão de estilo: materiais da pista com o modo de luz, marcando os que levam contorno
 godot --path . -s res://tests/capture_boost.gd -- <pasta>    # boost, marcas de pneu, sombra, fantasia
 godot --path . -s res://tests/capture_trails.gd -- <pasta> [efeito ...]   # rastros de partículas: perseguição, lado, parado e à noite
+godot --path . -s res://tests/capture_extra_fx.gd -- <pasta> [efeito ...] --offline   # efeitos extras (fogo de escapamento, raios): troca de marcha e limite da marcha, duas cores, de dia e à noite, vitrine
 godot --headless --path . -s res://tests/split_screen_test.gd -- [pista] --offline  # tela dividida: duas metades com o mesmo mundo, dois jogadores locais, câmera e HUD de cada um, comandos por dispositivo (teclado e controle 2) e a corrida só termina quando os dois chegam
 godot --path . -s res://tests/split_screen_shots.gd -- <pasta> [pista] [horário] --offline  # screenshots da tela dividida (grid, corrida, câmera do piloto no jogador 2 e pausa)
 godot --headless --path . -s res://tests/race_test.gd -- 3 9 3  # corrida de 3 voltas, 9 bots, dificuldade mista (+ monaco, suzuka, las_vegas, sky_aerobase ou atlantis_abyss no fim = nessa pista)
@@ -3656,6 +4061,9 @@ godot --path . -s res://tests/capture_menu.gd -- <pasta>     # menu principal: i
 godot --headless --path . -s res://tests/track_carousel_test.gd # carrossel de pistas e abas Reais/Fantasia, peças por categoria na Galeria, Roleta Dragão
 godot --path . -s res://tests/capture_cards.gd -- <pasta>    # capturas: carrossel, silhuetas e partículas no Estúdio/Galeria, giro da Dragão
 godot --path . -s res://tests/part_silhouette_probe.gd -- <pasta> # folha com a silhueta de todas as peças
+godot --path . -s res://tests/capture_parts.gd -- <pasta> [lugares] --offline # cada variante de cada peça no carro, conjuntos de peças e as câmeras de bordo com cada halo/retrovisor
+godot --path . -s res://tests/capture_body_kits.gd -- <pasta> --offline # a aba Body kits da Galeria (kit selecionado, kit que falta) e a garagem com a interface recolhida
+godot --path . -s res://tests/capture_room_stage.gd -- <pasta> --offline # a sala do multiplayer em vitrine (2, 4 e 7 pilotos de mentira) e os ajustes da sala
 godot --path . -s res://tests/capture_settings.gd -- <pasta> # menu de configurações + monitor de desempenho
 godot --headless --path . -s res://tests/compile_check.gd   # carrega todos os scripts (erros de compilação)
 godot --headless --path . -s res://tests/ccd_probe.gd       # carro não "para do nada" em zebra/raspão a 320 km/h e não atravessa muros
@@ -3712,6 +4120,11 @@ godot --headless --path . -s res://tests/formation_free_test.gd  # volta de aque
 godot --headless --path . -s res://tests/steer_low_speed_test.gd # mais esterço em baixa (grampos de Mônaco), igual de 60 km/h para cima
 godot --headless --path . -s res://tests/give_up_test.gd         # desistir depois da bandeirada do primeiro; bandeira e votação à esquerda
 godot --headless --path . -s res://tests/tutorial_test.gd        # tutorial: Gerald no rádio, falas com voz, tarefas passando as etapas, pausa do tutorial
+godot --headless --path . -s res://tests/icon_atlas_test.gd      # sprite sheets de ícones: todo ícone/banner/aura/efeito extra/som/roleta/aba tem imagem, folhas com mipmaps, desenho com reserva
+godot --headless --path . -s res://tests/extra_fx_test.gd        # efeitos extras e sons: catálogo e cores de opção, perfil (cor por efeito, os Raios que eram aura, servidor antigo), momentos (troca, pisada, alívio, limite), o nó no carro, as buzinas geradas, abas do Estúdio e da Galeria
+godot --headless --path . -s res://tests/gallery_page_test.gd    # Galeria: clicar numa peça não muda a paginação (o cartão de detalhes e o botão de ação, embaixo da paginação, têm altura reservada: GalleryPanel.DETAILS_HEIGHT e ACTION_HEIGHT)
+godot --headless --path . -s res://tests/garage_inspect_test.gd  # Garagem: aba Body kits (oito kits lendários, prévia e Equipar do carro inteiro, ganhar o kit entrega as oito peças) e a interface que se recolhe para inspecionar o carro (dois cliques fora dos painéis, Y no controle)
+godot --headless --path . -s res://tests/room_stage_test.gd      # Sala do multiplayer em vitrine, com uma sala de mentira: até 4 pilotos lado a lado, mais de 4 em lista, troca de modo, ajustes, anfitrião e convidado, saída
 godot --path . -s res://tests/capture_driver.gd -- <piloto.glb> <pasta>  # prévia de um modelo de piloto no carro (sem trocar o asset)
 godot --path . -s res://tests/capture_pit_crew.gd -- <pasta> --offline  # equipe de pit stop: esperando no box, trabalho, placa, caminho aberto, volta à posição, segunda parada depois de um conserto e a troca de um pneu quadro a quadro
 godot --headless --path . -s res://tests/damage_rules_test.gd -- --offline  # toques leves não arrancam peça nem chamam o safety car; batida forte arranca e chama; peças somem quando ele sai; força da bateria

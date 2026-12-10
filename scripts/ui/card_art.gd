@@ -1,6 +1,8 @@
 extends RefCounted
-## Arte dos cards de jogador (ícones e banners), desenhada em código: nada de imagem para importar.
-## Os ids são os campos "art" dos itens dos tipos "icon" e "banner" do ShopCatalog.
+## Arte dos cards de jogador (ícones e banners). Vem das sprite sheets geradas por
+## tools/build_icons.py (IconAtlas: folhas "perfil_icones" e "perfil_banners"); sem a folha ou sem o
+## id nela, o desenho em código abaixo. Os ids são os campos "art" dos itens dos tipos "icon" e
+## "banner" do ShopCatalog.
 ##
 ## * icon(ci, art, rect, alpha): o desenho centrado no retângulo.
 ## * banner(ci, art, rect, alpha, t): o fundo preenchendo o retângulo (recortado nele); `t` (s)
@@ -10,6 +12,7 @@ extends RefCounted
 
 const DEFAULT_ICON := "helmet"
 const DEFAULT_BANNER := "grid"
+const IconAtlas := preload("res://scripts/ui/icon_atlas.gd")
 
 
 # ---------------------------------------------------------------------------
@@ -17,6 +20,8 @@ const DEFAULT_BANNER := "grid"
 # ---------------------------------------------------------------------------
 static func icon(ci: CanvasItem, art: String, rect: Rect2, alpha := 1.0) -> void:
 	if rect.size.x < 2.0 or rect.size.y < 2.0:
+		return
+	if IconAtlas.draw_fit(ci, "perfil_icones", art, rect, Color(1, 1, 1, alpha)):
 		return
 	var c := rect.get_center()
 	var r := minf(rect.size.x, rect.size.y) * 0.5 * 0.82
@@ -158,6 +163,10 @@ static func icon(ci: CanvasItem, art: String, rect: Rect2, alpha := 1.0) -> void
 static func banner(ci: CanvasItem, art: String, rect: Rect2, alpha := 1.0, t := 0.0) -> void:
 	# (controle ainda sem tamanho: nada a desenhar)
 	if rect.size.x < 2.0 or rect.size.y < 2.0:
+		return
+	# Imagem: os que "se mexem" passeiam devagar pela largura da arte
+	var pan := 0.5 + 0.5 * sin(t * 0.22) if animated(art) else 0.5
+	if IconAtlas.draw_cover(ci, "perfil_banners", art, rect, Color(1, 1, 1, alpha), pan):
 		return
 	var w := rect.size.x
 	var h := rect.size.y

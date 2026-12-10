@@ -22,7 +22,7 @@ const VIEWS := {
 	"rear_wing": [Vector3(0.0, 0.35, -1.0), Vector3.UP],
 	"sidepods": [Vector3.RIGHT, Vector3.UP],
 	"engine_cover": [Vector3.RIGHT, Vector3.UP],
-	"halo": [Vector3(0.0, 0.25, 1.0), Vector3.UP],
+	"halo": [Vector3(1.0, 0.35, 0.9), Vector3.UP],
 	"mirrors": [Vector3.RIGHT, Vector3.UP],
 	"rim": [Vector3.RIGHT, Vector3.UP, 0.3],
 }

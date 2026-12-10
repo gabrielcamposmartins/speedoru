@@ -1,6 +1,7 @@
 """Gera os sons do carro (WAV mono 16 bits, 44,1 kHz) em assets/audio/car/.
 
-    python tools/generate_car_sounds.py
+    python tools/generate_car_sounds.py                 # todos
+    python tools/generate_car_sounds.py backfire tire   # só os que começam com esses nomes
 
 Tudo é sintetizado (não há gravações):
   * engine_on_<rpm>.wav / engine_off_<rpm>.wav — V6 turbo de 4 tempos em vários giros, com e sem
@@ -13,6 +14,7 @@ Os loops são periódicos por construção (síntese no domínio da frequência 
 número inteiro de ciclos), então repetem sem clique. Ajuste as constantes e rode de novo.
 """
 import os
+import sys
 import wave
 
 import numpy as np
@@ -218,24 +220,55 @@ def wind():
     return x * np.clip(gust, 0.3, 2.0)
 
 
+def _slow(rng, n, hi, order=2):
+    """Curva lenta periódica (-1 a 1 aprox.): ruído do gerador [rng] filtrado abaixo de [hi] Hz."""
+    x = spectrum_filter(rng.standard_normal(n), lambda f: bandpass(f, 0, hi, order))
+    return x / max(np.abs(x).max(), 1e-9)
+
+
+def _loop_tone(freq_curve):
+    """Fase de um tom com frequência variável que fecha um número inteiro de ciclos no loop (sem clique)."""
+    cycles = np.sum(freq_curve) / SR
+    f = freq_curve * (max(round(cycles), 1) / cycles)
+    return 2 * np.pi * np.cumsum(f) / SR
+
+
 def tire_squeal():
+    """Pneu derrapando: o guincho agudo do stick-slip da borracha no asfalto. Uma voz principal perto de
+    1,9 kHz cujo tom anda devagar e treme rápido (a borracha agarra e solta), com harmônicos 2× e 3×
+    abafados; uma segunda voz em ~2,7 kHz que entra e sai; a intensidade pulsa em rajadas curtas
+    (o "iiiÍÍiii" do pneu) e por baixo um chiado de 2 a 7 kHz. O jogo ainda sobe o tom com a deriva e a
+    velocidade. Gerador próprio: não muda o ruído dos outros sons."""
+    rng = np.random.default_rng(91001)
     n = SR * 2
-    t = np.arange(n) / SR
     x = np.zeros(n)
-    # Tons instáveis perto de 1 kHz (pneu "cantando") com modulação lenta
-    for base in (820, 1040, 1310, 1620):
-        f = round(base * 2) / 2
-        fm = 1.0 + 0.012 * np.sin(2 * np.pi * round(RNG.uniform(2, 6) * 2) / 2 * t)
-        x += np.sin(2 * np.pi * np.cumsum(f * fm) / SR) * RNG.uniform(0.4, 1.0)
-    am = np.clip(1.0 + 4.0 * spectrum_filter(periodic_noise(n), lambda f: bandpass(f, 0, 12, 2)), 0.1, 2.0)
-    noise = spectrum_filter(periodic_noise(n), lambda f: bandpass(f, 700, 2500))
-    return x * am + 0.4 * noise / np.abs(noise).max() * 3
+    for base, level, wander, shake in ((1900.0, 1.0, 0.07, 0.012), (2720.0, 0.45, 0.05, 0.018)):
+        f = base * (1.0 + wander * _slow(rng, n, 1.2) + shake * _slow(rng, n, 28.0))
+        phase = _loop_tone(f)
+        voice = np.sin(phase) + 0.42 * np.sin(2 * phase + 0.7) + 0.16 * np.sin(3 * phase + 1.9)
+        # Entra e sai (a segunda voz bem mais que a primeira)
+        gate = np.clip(0.75 + (0.6 if level < 1.0 else 0.35) * _slow(rng, n, 3.0) * 1.6, 0.0, 1.0)
+        x += voice * level * gate
+    # Rajadas: a borracha prende e solta umas dez vezes por segundo
+    chirp = np.clip(0.7 + 0.5 * _slow(rng, n, 14.0) * 1.4, 0.15, 1.25)
+    x *= chirp
+    hiss = spectrum_filter(rng.standard_normal(n), lambda f: bandpass(f, 2000, 7000) * peak(f, 3800, 900, 4))
+    x += 0.35 * hiss / np.abs(hiss).max() * chirp
+    # Corpo da roda: um pouco de médio para não ficar um apito
+    body = spectrum_filter(rng.standard_normal(n), lambda f: bandpass(f, 600, 1600))
+    x += 0.12 * body / np.abs(body).max()
+    return spectrum_filter(x, lambda f: bandpass(f, 400, 9000))
 
 
 def tire_scrub():
+    """Pneu arrastando (travado ou patinando): o atrito chiado, um pouco mais agudo que antes (400 Hz a
+    3,2 kHz, com o pico em 900 Hz), áspero e irregular."""
+    rng = np.random.default_rng(91002)
     n = SR * 2
-    x = spectrum_filter(periodic_noise(n, 0.6), lambda f: bandpass(f, 150, 1800) * peak(f, 450, 200, 5))
-    rough = np.clip(1.0 + 5.0 * spectrum_filter(periodic_noise(n), lambda f: bandpass(f, 10, 60, 2)), 0.2, 2.5)
+    x = rng.standard_normal(n)
+    x = spectrum_filter(x, lambda f: 1.0 / np.maximum(f, 20.0) ** 0.3)
+    x = spectrum_filter(x, lambda f: bandpass(f, 400, 3200) * peak(f, 900, 300, 6))
+    rough = np.clip(1.0 + 5.0 * spectrum_filter(rng.standard_normal(n), lambda f: bandpass(f, 10, 60, 2)), 0.2, 2.5)
     return x * rough
 
 
@@ -316,10 +349,11 @@ def shift_down():
 
 
 def backfire(variant):
-    """Ronco do escapamento ao aliviar ("brap-brap"), não estalos: 3/4/6 pulsos graves (55–85 Hz,
-    ataque de alguns ms, ~55 ms de queda) com sopro de ar filtrado, em intervalos irregulares e
-    cada vez mais fracos; ressonância do cano em 180–420 Hz e nada acima de ~2,5 kHz (o que dava o
-    som de pipoca). Gerador próprio por variante: não muda o ruído dos outros sons."""
+    """Estouro do escapamento ("brap-brap"), sem virar pipoca: 3/4/6 pulsos (90–130 Hz, ataque de
+    alguns ms, ~45 ms de queda) com sopro de ar filtrado e um estalo curto no começo de cada um, em
+    intervalos irregulares e cada vez mais fracos; ressonância do cano em 300–700 Hz e quase nada acima
+    de ~4 kHz (era 55–85 Hz e 2,5 kHz: grave demais). Gerador próprio por variante: não muda o ruído
+    dos outros sons."""
     rng = np.random.default_rng(7000 + variant)
     n = int(SR * 0.75)
     x = np.zeros(n)
@@ -328,19 +362,22 @@ def backfire(variant):
     for k in range(count):
         m = int(SR * 0.2)
         t = np.arange(m) / SR
-        f0 = rng.uniform(55.0, 85.0)
+        f0 = rng.uniform(90.0, 130.0)
         f = f0 * (1.0 - 0.3 * (1.0 - np.exp(-t / 0.04)))
-        body = np.sin(2 * np.pi * np.cumsum(f) / SR) * envelope(m, 0.004, 0.055)
+        body = np.sin(2 * np.pi * np.cumsum(f) / SR) * envelope(m, 0.003, 0.045)
         noise = rng.standard_normal(m)
-        noise = spectrum_filter(noise, lambda fr: bandpass(fr, 120, 1800) / np.maximum(fr, 20.0) ** 0.35)
-        noise = noise / max(np.abs(noise).max(), 1e-9) * envelope(m, 0.003, 0.035)
-        pulse = body * 0.95 + noise * 0.55
+        noise = spectrum_filter(noise, lambda fr: bandpass(fr, 250, 3500) / np.maximum(fr, 20.0) ** 0.25)
+        noise = noise / max(np.abs(noise).max(), 1e-9) * envelope(m, 0.002, 0.03)
+        snap = rng.standard_normal(m)
+        snap = spectrum_filter(snap, lambda fr: bandpass(fr, 1200, 4500))
+        snap = snap / max(np.abs(snap).max(), 1e-9) * envelope(m, 0.0005, 0.006)
+        pulse = body * 0.9 + noise * 0.6 + snap * 0.35
         level = (1.0 - 0.12 * k) * rng.uniform(0.7, 1.0)
         i = int(start * SR)
         size = min(m, n - i)
         x[i:i + size] += pulse[:size] * level
         start += rng.uniform(0.045, 0.11)
-    x = spectrum_filter(x, lambda fr: bandpass(fr, 40, 2500) * (1.0 + 0.8 * bandpass(fr, 180, 420, 1.0)))
+    x = spectrum_filter(x, lambda fr: bandpass(fr, 70, 4000) * (1.0 + 0.9 * bandpass(fr, 300, 700, 1.0)))
     return np.tanh(x * 1.4)
 
 
@@ -414,6 +451,17 @@ def drs():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    only = sys.argv[1:]
+    if only:
+        # Só os pedidos (cada um com o gerador dele; os outros arquivos ficam como estão)
+        jobs = {"backfire": lambda: [save(f"backfire_{v}.wav", backfire(v)) for v in (1, 2, 3)],
+                "tire_squeal": lambda: save("tire_squeal.wav", tire_squeal(), rms=0.2),
+                "tire_scrub": lambda: save("tire_scrub.wav", tire_scrub(), rms=0.2)}
+        for name, job in jobs.items():
+            if any(name.startswith(o) for o in only):
+                job()
+                print("gerado:", name)
+        return
     for rpm in ENGINE_RPMS:
         save(f"engine_on_{rpm}.wav", engine_loop(rpm, True), rms=0.2)
         save(f"engine_off_{rpm}.wav", engine_loop(rpm, False), rms=0.14)

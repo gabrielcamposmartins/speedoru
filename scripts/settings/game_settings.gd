@@ -40,7 +40,7 @@ const ACTIONS := [
 	["repair_car", "Reparar o carro", "Carro"],
 	["pit_limiter", "Limitador de velocidade (boxes e bandeira amarela)", "Corrida"],
 	["go_to_pit", "Voltar aos boxes (pede confirmação)", "Corrida"],
-	["pass_signal", "Pedir passagem (pisca a luz dos retrovisores)", "Corrida"],
+	["pass_signal", "Pedir passagem (pisca os retrovisores e toca o som equipado)", "Corrida"],
 	["vote_yes", "Votar sim · no controle: abre a votação (A aceita, B recusa) ou leva o carro quebrado ao box", "Corrida"],
 	["pit_soft", "Pneu (largada e pit stop): macio", "Corrida"],
 	["pit_medium", "Pneu (largada e pit stop): médio", "Corrida"],

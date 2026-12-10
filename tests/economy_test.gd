@@ -58,15 +58,38 @@ func _run() -> void:
 				all_variants = false
 				print("    variante sem roleta: ", slot, "/", v)
 	_check(all_variants, "toda variante não padrão cai em alguma roleta")
+	# Body kits: oito, todos lendários, numa roleta da loja, cada um com oito peças que existem,
+	# têm item na loja e não estão em outro kit
+	var kits := ShopCatalog.items_of_type("kit")
+	var kits_ok := kits.size() == 8 and ShopCatalog.KITS.size() == 8
+	var kit_parts_seen := {}
+	for id in kits:
+		var kit_item: Dictionary = ShopCatalog.ITEMS[id]
+		var kit := ShopCatalog.kit_parts(id)
+		if kit_item["rarity"] != ShopCatalog.Rarity.LEGENDARY or kit.size() != 8 or not kit_item["roulette"] in ShopCatalog.shop_roulettes():
+			kits_ok = false
+		for slot: String in kit:
+			var part := PlayerProfile.part_item(slot, str(kit[slot]))
+			if not CarPartCatalog.has_variant(slot, str(kit[slot])) or part == "" or kit_parts_seen.has(part):
+				kits_ok = false
+				print("    kit com peça inválida ou repetida: ", id, " ", slot, "/", kit[slot])
+			kit_parts_seen[part] = true
+	_check(kits_ok, "oito Body kits lendários, cada um com oito peças que existem e são só dele")
+	_check(ShopCatalog.kit_parts("part_nose_pointed").is_empty() and ShopCatalog.type_info("kit")[1] == "Body kits",
+		"só item do tipo kit tem peças de kit; a aba se chama Body kits")
 	var profile_free := profile.owned_variants("driver")
 	_check("racer_guy" in profile_free and "racer_girl" in profile_free and CarPartCatalog.default_variant("driver") == "racer_guy",
 		"piloto e pilota liberados sem loja (racer_guy é o padrão)")
 	var only_parts_decals := true
 	for id in ShopCatalog.ITEMS:
-		var shop_types := ["part", "decal", "boost", "neon", "trail", "icon", "banner"]
-		if not ShopCatalog.ITEMS[id]["type"] in (shop_types + ["signal", "title"] if ShopCatalog.is_exclusive(id) else shop_types):
+		var shop_types := ["part", "kit", "decal", "boost", "neon", "trail", "fx", "signal", "icon", "banner"]
+		if not ShopCatalog.ITEMS[id]["type"] in (shop_types + ["title"] if ShopCatalog.is_exclusive(id) else shop_types):
 			only_parts_decals = false
 			print("    tipo fora do lugar: ", id)
+		# Sons: nas roletas da loja só as buzinas (a Sirene é exclusiva)
+		if ShopCatalog.ITEMS[id]["type"] == "signal" and ShopCatalog.is_exclusive(id) == (ShopCatalog.signal_of(id) in CarSignalSounds.HORNS):
+			only_parts_decals = false
+			print("    som fora do lugar: ", id)
 		# Card de jogador: todo ícone/banner tem a sua arte (id próprio, diferente da padrão)
 		if ShopCatalog.ITEMS[id]["type"] in ["icon", "banner"]:
 			var art := str(ShopCatalog.ITEMS[id].get("art", ""))
@@ -81,7 +104,7 @@ func _run() -> void:
 		if ShopCatalog.ITEMS[id]["type"] == "decal" and not CarDecals.is_preset(ShopCatalog.decal_of(id)):
 			only_parts_decals = false
 			print("    decalque inexistente: ", id)
-	_check(only_parts_decals, "roletas só com peças, decalques, boost, neon, partículas, ícones e banners (que existem); títulos e luzes só exclusivos")
+	_check(only_parts_decals, "roletas só com peças, Body kits, decalques, boost, neon, partículas, efeitos extras, buzinas, ícones e banners (que existem); títulos e a Sirene só exclusivos")
 	_check(not ShopCatalog.ITEMS.has("trail_sparks") and not CarParticles.EFFECTS.has("sparks")
 		and ShopCatalog.effect_of("trail_rainbow") == "rainbow", "faíscas fora da loja; arco-íris na Roleta Neon")
 	var pool_ok := true
@@ -100,6 +123,9 @@ func _run() -> void:
 	var models_ok := true
 	for slot in CarPartCatalog.all_slots():
 		for v in CarPartCatalog.variants(slot):
+			# (variante sem modelo: "sem cobertura" nas rodas)
+			if not CarPartCatalog.has_model(slot, v):
+				continue
 			var path := CarPartCatalog.wheel_part_path(slot, v, "front") if CarPartCatalog.is_wheel_slot(slot) 				else CarPartCatalog.part_path(slot, v)
 			if not ResourceLoader.exists(path):
 				models_ok = false
@@ -175,6 +201,21 @@ func _run() -> void:
 	_check(profile.equipped["livery"] == "", "cores próprias = combinação própria")
 	profile.equip_livery("livery_aurora")
 	_check(profile.equipped["primary"] == "00e5c0" and profile.equipped["livery"] == "livery_aurora", "pintura pronta grátis aplica as 3 cores")
+	# Pinturas dos body kits: uma por kit, só de quem tem o kit, e com o esquema Clássico
+	var kit_paint_ok := ShopCatalog.KIT_PAINTS.size() == ShopCatalog.KITS.size()
+	for pid: String in ShopCatalog.KIT_PAINTS:
+		kit_paint_ok = kit_paint_ok and ShopCatalog.KITS.has(ShopCatalog.KIT_PAINTS[pid]["kit"]) \
+				and not ShopCatalog.item(ShopCatalog.paint_kit(pid)).is_empty() and ShopCatalog.colors_of(pid).size() == 3
+	_check(kit_paint_ok, "cada body kit tem a sua pintura de três cores")
+	profile.equipped["paint_scheme"] = 3
+	profile.equip_livery("livery_kit_vega")
+	_check(profile.equipped["primary"] == "00e5c0" and int(profile.equipped["paint_scheme"]) == 3, "pintura de kit recusada sem o kit")
+	profile.owned["kit_vega"] = true
+	profile.equip_livery("livery_kit_vega")
+	_check(profile.equipped["primary"] == "e97aa2" and profile.equipped["accent"] == "4fd9a3" and int(profile.equipped["paint_scheme"]) == 0
+			and profile.equipped["livery"] == "livery_kit_vega", "pintura de kit: as 3 cores da referência e o esquema Clássico")
+	profile.owned.erase("kit_vega")
+	profile.equip_livery("livery_aurora")
 	profile.set_decal("sidepods", "sakura")
 	_check(not profile.equipped["decals"].has("sidepods"), "decalque não possuído é recusado")
 	profile.set_decal("sidepods", "estrela")
@@ -239,7 +280,7 @@ func _run() -> void:
 	profile.clamp_equipped()
 	profile.apply_to_config(cfg)
 	_check(profile.equipped["trail"] == "" and cfg.trail == "", "trava: rastro perdido sai do carro")
-	_check(PlayerProfile.sanitize_equipped({"trail": "trail_lightning"})["trail"] == "trail_lightning"
+	_check(PlayerProfile.sanitize_equipped({"trail": "trail_rainbow"})["trail"] == "trail_rainbow"
 		and PlayerProfile.sanitize_equipped({"trail": "nada"})["trail"] == "", "rastro passa pela validação do servidor")
 	var saved := PlayerProfile.sanitize_equipped({"paint_scheme": 7})
 	_check(saved["paint_scheme"] == 7, "esquema passa pela validação do servidor")

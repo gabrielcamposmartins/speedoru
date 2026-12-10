@@ -5,6 +5,17 @@ extends RefCounted
 ##
 ## Cada peça fica em res://assets/car/parts/<slot>/<variante>.glb (gerado por
 ## blender/build_f1_car.py). Todas compartilham a origem do carro, então montar é só instanciar.
+## A primeira variante de cada lugar é o carro base (Fórmula 1); as outras, as ganháveis, são do
+## tema supercarro futurista (pontões, coberturas das rodas, cockpit fechado de vidro, asas em aro e
+## em V...). Os ids das variantes são antigos e ficam (estão nos perfis e nas contas): só os nomes
+## acompanham a forma. Uma variante com "empty" não tem modelo (o padrão das coberturas das rodas é
+## não ter): veja has_model().
+##
+## As ganháveis formam oito KITS, cada um desenhado a partir de um carro de referência
+## (refs/highspeed_etoile/mapa_pecas.json): Vega, Sirius, Altair, Spica, Antares, Capella, Rigel e
+## Polaris. Cada lugar do carro tem uma variante de cada kit, com o nome do kit e na mesma ordem;
+## montar as oito peças de um kit dá o carro inteiro. Fora dos kits: Estelar (bico e asa traseira
+## exclusivos) e o Aeroscreen.
 ## Pneus e rodas ficam em <slot>/<variante>_<front|rear>.glb, com origem no cubo da roda.
 ##
 ## "stats" são deltas aplicados à aerodinâmica do F1Car:
@@ -18,73 +29,106 @@ const SLOTS := {
 	}},
 	"nose": {"label": "Bico", "variants": {
 		"standard": {"label": "Padrão"},
-		"pointed": {"label": "Pontudo", "stats": {"drag": -0.02, "downforce": -0.10, "balance": -0.01}},
-		"duckbill": {"label": "Bico de pato", "stats": {"drag": 0.02, "downforce": 0.08, "balance": 0.01}},
-		"shark": {"label": "Tubarão", "stats": {"drag": -0.03, "downforce": -0.05, "balance": -0.005}},
-		"hammer": {"label": "Tubarão-martelo", "stats": {"drag": 0.02, "downforce": 0.05, "balance": 0.01}},
-		"dragon_snout": {"label": "Focinho de dragão", "stats": {"drag": 0.01}},
-		"drill": {"label": "Broca", "stats": {"drag": -0.02, "downforce": -0.03}},
-		"tusks": {"label": "Presas", "stats": {"drag": 0.015}},
-		"lance": {"label": "Lança", "stats": {"drag": -0.025, "downforce": -0.06, "balance": -0.01}},
+		"pointed": {"label": "Vega", "stats": {"drag": -0.02, "downforce": -0.10, "balance": -0.01}},
+		"hammer": {"label": "Sirius", "stats": {"drag": 0.02, "downforce": 0.05, "balance": 0.01}},
+		"duckbill": {"label": "Altair", "stats": {"drag": 0.02, "downforce": 0.08, "balance": 0.01}},
+		"drill": {"label": "Spica", "stats": {"drag": -0.02, "downforce": -0.03}},
+		"tusks": {"label": "Antares", "stats": {"drag": 0.015}},
+		"dragon_snout": {"label": "Capella", "stats": {"drag": 0.01}},
+		"shark": {"label": "Rigel", "stats": {"drag": -0.03, "downforce": -0.05, "balance": -0.005}},
+		"polaris": {"label": "Polaris", "stats": {"drag": 0.01}},
+		"lance": {"label": "Estelar", "stats": {"drag": -0.025, "downforce": -0.06, "balance": -0.01}},
 	}},
 	"front_wing": {"label": "Asa dianteira", "variants": {
 		"standard": {"label": "Alta carga (4 elementos)"},
-		"lowdf": {"label": "Baixa carga (3 elementos)", "stats": {"drag": -0.04, "downforce": -0.35, "balance": -0.03}},
-		"gull": {"label": "Gaivota", "stats": {"drag": 0.02, "downforce": 0.15, "balance": 0.02}},
-		"biplane": {"label": "Biplano", "stats": {"drag": 0.07, "downforce": 0.30, "balance": 0.04}},
-		"bat": {"label": "Morcego", "stats": {"drag": 0.03, "downforce": 0.10, "balance": 0.01}},
-		"ring": {"label": "Anel", "stats": {"drag": -0.01, "downforce": 0.05}},
-		"delta": {"label": "Delta", "stats": {"drag": -0.02, "downforce": 0.05, "balance": 0.01}},
-		"scales": {"label": "Escamas", "stats": {"drag": 0.01}},
+		"gull": {"label": "Vega", "stats": {"drag": 0.02, "downforce": 0.15, "balance": 0.02}},
+		"biplane": {"label": "Sirius", "stats": {"drag": 0.07, "downforce": 0.30, "balance": 0.04}},
+		"bat": {"label": "Altair", "stats": {"drag": 0.03, "downforce": 0.10, "balance": 0.01}},
+		"ring": {"label": "Spica", "stats": {"drag": -0.01, "downforce": 0.05}},
+		"scales": {"label": "Antares", "stats": {"drag": 0.01}},
+		"delta": {"label": "Capella", "stats": {"drag": -0.02, "downforce": 0.05, "balance": 0.01}},
+		"lowdf": {"label": "Rigel", "stats": {"drag": -0.04, "downforce": -0.35, "balance": -0.03}},
+		"polaris": {"label": "Polaris", "stats": {"drag": 0.03, "downforce": 0.10, "balance": 0.01}},
 	}},
 	"rear_wing": {"label": "Asa traseira", "variants": {
 		"standard": {"label": "Média carga"},
-		"lowdf": {"label": "Baixa carga (Monza)", "stats": {"drag": -0.12, "downforce": -0.60, "balance": 0.03}},
-		"highdf": {"label": "Alta carga (Mônaco)", "stats": {"drag": 0.10, "downforce": 0.50, "balance": -0.03}},
-		"dragon": {"label": "Dragão", "stats": {"drag": 0.06, "downforce": 0.30, "balance": -0.02}},
-		"twin": {"label": "Dupla", "stats": {"drag": 0.20, "downforce": 0.85, "balance": -0.05}},
-		"butterfly": {"label": "Borboleta", "stats": {"drag": 0.08, "downforce": 0.35, "balance": -0.02}},
-		"phoenix": {"label": "Fênix", "stats": {"drag": 0.10, "downforce": 0.45, "balance": -0.03}},
-		"omega": {"label": "Ômega", "stats": {"drag": 0.06, "downforce": 0.30}},
-		"blade": {"label": "Lâmina", "stats": {"drag": -0.08, "downforce": -0.30, "balance": 0.02}},
-		"royal": {"label": "Coroa Real", "stats": {"drag": 0.09, "downforce": 0.40, "balance": -0.025}},
+		"lowdf": {"label": "Vega", "stats": {"drag": -0.12, "downforce": -0.60, "balance": 0.03}},
+		"dragon": {"label": "Sirius", "stats": {"drag": 0.06, "downforce": 0.30, "balance": -0.02}},
+		"omega": {"label": "Altair", "stats": {"drag": 0.06, "downforce": 0.30}},
+		"highdf": {"label": "Spica", "stats": {"drag": 0.10, "downforce": 0.50, "balance": -0.03}},
+		"twin": {"label": "Antares", "stats": {"drag": 0.20, "downforce": 0.85, "balance": -0.05}},
+		"blade": {"label": "Capella", "stats": {"drag": -0.08, "downforce": -0.30, "balance": 0.02}},
+		"phoenix": {"label": "Rigel", "stats": {"drag": 0.10, "downforce": 0.45, "balance": -0.03}},
+		"butterfly": {"label": "Polaris", "stats": {"drag": 0.08, "downforce": 0.35, "balance": -0.02}},
+		"royal": {"label": "Estelar", "stats": {"drag": 0.09, "downforce": 0.40, "balance": -0.025}},
 	}},
 	"sidepods": {"label": "Sidepods", "variants": {
 		"downwash": {"label": "Downwash"},
-		"slim": {"label": "Zeropod", "stats": {"drag": -0.03, "downforce": -0.10}},
-		"gills": {"label": "Guelras", "stats": {"drag": -0.01, "downforce": 0.04}},
-		"jet": {"label": "Turbina", "stats": {"drag": 0.02, "downforce": 0.10}},
-		"scales": {"label": "Escamas de dragão", "stats": {"drag": 0.01}},
-		"vents": {"label": "Persianas", "stats": {"drag": -0.01}},
-		"bulge": {"label": "Musculoso", "stats": {"drag": 0.04, "downforce": 0.06}},
-		"periscope": {"label": "Periscópio", "stats": {"drag": 0.03, "downforce": 0.02}},
+		"gills": {"label": "Vega", "stats": {"drag": -0.01, "downforce": 0.04}},
+		"bulge": {"label": "Sirius", "stats": {"drag": 0.04, "downforce": 0.06}},
+		"slim": {"label": "Altair", "stats": {"drag": -0.03, "downforce": -0.10}},
+		"periscope": {"label": "Spica", "stats": {"drag": 0.03, "downforce": 0.02}},
+		"jet": {"label": "Antares", "stats": {"drag": 0.02, "downforce": 0.10}},
+		"vents": {"label": "Capella", "stats": {"drag": -0.01}},
+		"scales": {"label": "Rigel", "stats": {"drag": 0.01}},
+		"polaris": {"label": "Polaris", "stats": {"drag": 0.01}},
 	}},
 	"engine_cover": {"label": "Cobertura do motor", "variants": {
 		"standard": {"label": "Padrão"},
-		"sharkfin": {"label": "Barbatana", "stats": {"drag": 0.01, "balance": -0.01}},
-		"spine": {"label": "Espinha de dragão", "stats": {"drag": 0.01, "balance": -0.005}},
-		"twing": {"label": "Asa em T", "stats": {"drag": 0.03, "downforce": 0.10, "balance": -0.01}},
-		"horns": {"label": "Chifres", "stats": {"drag": 0.02}},
-		"scales": {"label": "Escamas", "stats": {"drag": 0.01}},
-		"twin_airbox": {"label": "Entrada dupla", "stats": {"drag": 0.01}},
-		"exhaust": {"label": "Escapamentos", "stats": {"drag": 0.01, "downforce": 0.02, "balance": -0.005}},
+		"twin_airbox": {"label": "Vega", "stats": {"drag": 0.01}},
+		"sharkfin": {"label": "Sirius", "stats": {"drag": 0.01, "balance": -0.01}},
+		"spine": {"label": "Altair", "stats": {"drag": 0.01, "balance": -0.005}},
+		"twing": {"label": "Spica", "stats": {"drag": 0.03, "downforce": 0.10, "balance": -0.01}},
+		"antares": {"label": "Antares", "stats": {"drag": 0.01}},
+		"exhaust": {"label": "Capella", "stats": {"drag": 0.01, "downforce": 0.02, "balance": -0.005}},
+		"scales": {"label": "Rigel", "stats": {"drag": 0.01}},
+		"horns": {"label": "Polaris", "stats": {"drag": 0.02}},
 	}},
 	"floor": {"label": "Assoalho", "variants": {"standard": {"label": "Efeito solo"}}},
 	"halo": {"label": "Halo", "variants": {
 		"standard": {"label": "Padrão"},
-		"winged": {"label": "Com aletas", "stats": {"drag": 0.01, "downforce": 0.03}},
-		"crown": {"label": "Coroa", "stats": {"drag": 0.01}},
-		"airfoil": {"label": "Com asa", "stats": {"drag": 0.015, "downforce": 0.04}},
-		"ribbed": {"label": "Costelas", "stats": {"drag": 0.005}},
-		"horned": {"label": "Com chifres", "stats": {"drag": 0.01}},
+		# (cockpit_shift: com este canopy o piloto, o cockpit e os retrovisores avançam — veja COCKPIT_SHIFT)
+		"winged": {"label": "Vega", "stats": {"drag": 0.01, "downforce": 0.03}, "cockpit_shift": true},
+		"crown": {"label": "Sirius", "stats": {"drag": 0.01}, "cockpit_shift": true},
+		"ribbed": {"label": "Altair", "stats": {"drag": 0.005}, "cockpit_shift": true},
+		"horned": {"label": "Spica", "stats": {"drag": 0.01}},
+		"antares": {"label": "Antares", "stats": {"drag": 0.01}, "cockpit_shift": true},
+		"capella": {"label": "Capella", "stats": {"drag": 0.01}, "cockpit_shift": true},
+		"rigel": {"label": "Rigel", "stats": {"drag": 0.005}, "cockpit_shift": true},
+		"polaris": {"label": "Polaris", "stats": {"drag": 0.005}, "cockpit_shift": true},
+		"airfoil": {"label": "Aeroscreen", "stats": {"drag": 0.015, "downforce": 0.04}},
 	}},
 	"mirrors": {"label": "Retrovisores", "variants": {
 		"standard": {"label": "Padrão"},
-		"bullet": {"label": "Bala", "stats": {"drag": -0.005}},
-		"eye": {"label": "Olho", "stats": {}},
+		"bullet": {"label": "Cápsula", "stats": {"drag": -0.005}},
+		"eye": {"label": "Câmera", "stats": {}},
 		"fin": {"label": "Aleta", "stats": {"drag": 0.003}},
-		"spiked": {"label": "Espinhos", "stats": {"drag": 0.005}},
-		"winglet": {"label": "Com asinha", "stats": {"drag": 0.005, "downforce": 0.02}},
+		"spiked": {"label": "Delta", "stats": {"drag": 0.005}},
+		"winglet": {"label": "Asa", "stats": {"drag": 0.005, "downforce": 0.02}},
+	}},
+	# Coberturas das rodas (só visual, sem efeito na aerodinâmica): a dianteira e a traseira são
+	# escolhidas à parte; a dianteira prende-se ao monocoque e a traseira ao ombro do sidepod (blender/build_f1_car.py)
+	"fender_front": {"label": "Cobertura dianteira", "variants": {
+		"none": {"label": "Sem cobertura", "empty": true},
+		"petals": {"label": "Vega"},
+		"sirius": {"label": "Sirius"},
+		"shell": {"label": "Altair"},
+		"drop": {"label": "Spica"},
+		"ribbon": {"label": "Antares"},
+		"wave": {"label": "Capella"},
+		"rigel": {"label": "Rigel"},
+		"polaris": {"label": "Polaris"},
+	}},
+	"fender_rear": {"label": "Cobertura traseira", "variants": {
+		"none": {"label": "Sem cobertura", "empty": true},
+		"petals": {"label": "Vega"},
+		"sirius": {"label": "Sirius"},
+		"shell": {"label": "Altair"},
+		"drop": {"label": "Spica"},
+		"ribbon": {"label": "Antares"},
+		"wave": {"label": "Capella"},
+		"rigel": {"label": "Rigel"},
+		"polaris": {"label": "Polaris"},
 	}},
 	"suspension_front": {"label": "Suspensão dianteira", "variants": {"standard": {"label": "Pushrod"}}},
 	"suspension_rear": {"label": "Suspensão traseira", "variants": {"standard": {"label": "Pullrod"}}},
@@ -149,12 +193,12 @@ const WHEEL_SLOTS := {
 	}},
 	"rim": {"label": "Roda", "variants": {
 		"covered": {"label": "Com calota"},
-		"spoked": {"label": "Raiada"},
+		"spoked": {"label": "Raios de luz"},
 		"turbine": {"label": "Turbina"},
 		"star": {"label": "Estrela"},
-		"mesh": {"label": "Colmeia"},
-		"yspoke": {"label": "Raios em Y"},
-		"disc": {"label": "Disco"},
+		"mesh": {"label": "Hexa"},
+		"yspoke": {"label": "Tri-lâmina"},
+		"disc": {"label": "Disco aero"},
 		"shuriken": {"label": "Shuriken"},
 	}},
 }
@@ -201,8 +245,26 @@ static func variant_label(slot: String, variant: String) -> String:
 	return slot_info(slot).get("variants", {}).get(variant, {}).get("label", variant)
 
 
+## Cabine avançada: nos carros de referência a cabine fica mais à frente que num Fórmula 1. Com um
+## canopy marcado com "cockpit_shift", o piloto, o cockpit (banco, volante), os retrovisores e as
+## câmeras de bordo (piloto, capô e T-Cam) avançam esta distância (m), e o monocoque usado é o de abertura
+## avançada (`chassis/forward.glb`, gerado com o mesmo valor em blender/build_f1_car.py). Só visual.
+const COCKPIT_SHIFT := 0.45
+## Peças que avançam junto com o piloto.
+const COCKPIT_SHIFT_SLOTS := ["cockpit", "driver", "mirrors"]
+
+
+static func cockpit_shift(halo_variant: String) -> float:
+	return COCKPIT_SHIFT if bool(slot_info("halo").get("variants", {}).get(halo_variant, {}).get("cockpit_shift", false)) else 0.0
+
+
 static func variant_stats(slot: String, variant: String) -> Dictionary:
 	return slot_info(slot).get("variants", {}).get(variant, {}).get("stats", {})
+
+
+## A variante tem modelo? (o padrão das coberturas das rodas, "none", é não ter peça nenhuma)
+static func has_model(slot: String, variant: String) -> bool:
+	return not bool(slot_info(slot).get("variants", {}).get(variant, {}).get("empty", false))
 
 
 static func part_path(slot: String, variant: String) -> String:

@@ -149,6 +149,14 @@ func _run() -> void:
 	_check(not r.get("ok", true), "senha errada recusada")
 	r = await b.request("room_join", {"id": room_id, "password": "x"})
 	_check(r.get("ok", false), "B entrou com a senha")
+	# A sala manda o visual do carro de cada membro (a vitrine da sala mostra os carros)
+	await _wait_for(func() -> bool: return ((a.room as Dictionary).get("members", []) as Array).size() == 2, 5.0)
+	var with_car := 0
+	for m: Dictionary in (a.room as Dictionary).get("members", []):
+		var look: Variant = m.get("car")
+		if look is Dictionary and (look as Dictionary).has("primary") and (look as Dictionary).has("parts") and not (look as Dictionary).has("setup"):
+			with_car += 1
+	_check(with_car == 2, "a sala traz o visual do carro de cada membro (sem a engenharia)")
 	r = await b.request("room_settings", {"laps": 3})
 	_check(not r.get("ok", true), "só o anfitrião muda a sala")
 	r = await a.request("room_settings", {"laps": 3, "bots": false, "difficulty": 0, "drs": 1, "track": "monaco"})

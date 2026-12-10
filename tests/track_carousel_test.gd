@@ -122,7 +122,7 @@ func _run() -> void:
 	_check(next.pos > 2.3 and next.pos < 3.0, "o carrossel refeito continua o giro (%.2f)" % next.pos)
 	ro.queue_free()
 	next.queue_free()
-	# Galeria: peças por lugar do carro
+	# Galeria: peças por lugar do carro (uma sub-aba por lugar; a grade mostra o lugar aberto)
 	var gallery := GalleryPanel.new()
 	root.add_child(gallery)
 	gallery.setup()
@@ -130,9 +130,9 @@ func _run() -> void:
 	gallery._rebuild()
 	await process_frame
 	var heads := []
-	for c in gallery._grid.get_children():
-		if c is Label and not c.is_queued_for_deletion():
-			heads.append((c as Label).text)
+	for c in gallery._subtabs.get_children():
+		if c is StudioPanel.SubTab and not c.is_queued_for_deletion():
+			heads.append((c as StudioPanel.SubTab).label)
 	var slots := []
 	for id in ShopCatalog.items_of_type("part"):
 		var slot: String = ShopCatalog.item(id)["slot"]

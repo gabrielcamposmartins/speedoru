@@ -7,6 +7,7 @@ extends VBoxContainer
 ## o resultado (nova ou repetida, com a devolução).
 
 const MIN_SPIN_TIME := 2.2
+const IconAtlas := preload("res://scripts/ui/icon_atlas.gd")
 
 var _profile: PlayerProfile
 var _content: VBoxContainer
@@ -65,12 +66,26 @@ func _roulette_card(rid: String) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	panel.add_child(box)
+	# Emblema da roleta (folha "loja") ao lado do nome
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	box.add_child(head)
+	var emblem_tex := IconAtlas.texture("loja", "roulette_" + rid)
+	if emblem_tex:
+		var emblem := TextureRect.new()
+		emblem.texture = emblem_tex
+		emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		emblem.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		emblem.custom_minimum_size = Vector2(56, 56)
+		head.add_child(emblem)
 	var title := Label.new()
 	title.text = str(info["name"]).to_upper()
 	title.add_theme_font_override("font", Retro.display(800))
 	title.add_theme_font_size_override("font_size", 20)
 	title.add_theme_color_override("font_color", info["color"])
-	box.add_child(title)
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(title)
 	var theme_l := Label.new()
 	theme_l.text = "Tema: " + info["theme"]
 	theme_l.theme_type_variation = "RetroMuted"
@@ -109,6 +124,7 @@ func _roulette_card(rid: String) -> Control:
 	b.text = "GIRAR · %s" % PlayerProfile.format_credits(ShopCatalog.TICKET_PRICE)
 	b.theme_type_variation = "PrimaryButton"
 	b.custom_minimum_size = Vector2(0, 46)
+	_button_icon(b, "credits", 28)
 	b.disabled = _profile.credits < ShopCatalog.TICKET_PRICE
 	if b.disabled:
 		b.tooltip_text = "Créditos insuficientes"
@@ -119,10 +135,25 @@ func _roulette_card(rid: String) -> Control:
 		var tb := Button.new()
 		tb.text = "USAR TICKET · %d" % _profile.tickets
 		tb.custom_minimum_size = Vector2(0, 40)
+		_button_icon(tb, "ticket", 26)
 		tb.tooltip_text = "Tickets ganhos na roleta do vencedor: cada um é um giro grátis."
 		tb.pressed.connect(_spin.bind(rid, true))
 		box.add_child(tb)
 	return panel
+
+
+## Ícone da folha "loja" num botão (créditos, ticket), no tamanho dado.
+static func _button_icon(b: Button, id: String, px: int) -> void:
+	var tex := IconAtlas.texture("loja", id)
+	if tex == null:
+		return
+	b.icon = tex
+	b.add_theme_constant_override("icon_max_width", px)
+	# A arte já tem as cores: o tema não tinge o ícone (só apaga um pouco desligado)
+	for state in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+		b.add_theme_color_override(state, Color.WHITE)
+	b.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.45))
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 static func _pct(p: float) -> String:

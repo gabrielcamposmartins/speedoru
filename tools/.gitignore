@@ -8,3 +8,5 @@ data/engineers/*/voice_compare/
 data/engineers/*/voice_identity_2*
 data/engineers/*/contact_sheet.png
 data/engineers/*/audios_faltando.json
+# Ícones: as imagens originais da IA (~85 MB; as folhas montadas ficam em assets/ui/icons)
+data/icons/src/

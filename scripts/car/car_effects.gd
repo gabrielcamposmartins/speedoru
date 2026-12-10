@@ -12,6 +12,7 @@ extends CarEffectsCore
 ##  * Neon embaixo do carro (CarConfig.neon_enabled / neon_color): brilho no chão (Decal emissivo),
 ##    luzes sob o assoalho e tubos de neon nas laterais; bem mais forte à noite.
 ##  * Rastro de partículas equipável (CarConfig.trail): ver CarParticles.
+##  * Efeito extra equipável (CarConfig.extra_fx: fogo de escapamento, raios): ver car_extra_fx.gd.
 ##  * Luz traseira de F1 (lanterna central + LEDs das placas da asa): pisca quando o carro freia
 ##    (recuperando energia para a bateria); apagada/fraca no resto do tempo.
 ## A cada quadro roda no código nativo (CarEffectsCore, native/src/fx.rs); aqui são montados os
@@ -26,6 +27,9 @@ extends CarEffectsCore
 @export var shadow_opacity_night := 0.66
 const SHADOW_BOX := Vector3(3.4, 1.0, 7.2)
 const SHADOW_SHADER := "res://shaders/car/car_ground_shadow.gdshader"
+## Efeitos extras (carregado ao montar: com preload este script, o do efeito e a cena do carro se
+## carregariam em círculo).
+const EXTRA_FX := "res://scripts/car/car_extra_fx.gd"
 
 var car: F1Car
 var _skids: Array[TrailRibbon] = []
@@ -114,6 +118,10 @@ func _setup() -> void:
 	particles.name = "Particles"
 	particles.car = car
 	add_child(particles)
+	var extra: Node3D = (load(EXTRA_FX) as GDScript).new()
+	extra.name = "ExtraFx"
+	extra.set("car", car)
+	add_child(extra)
 	car.parts_ready.connect(_on_parts_ready.call_deferred)
 	_on_parts_ready.call_deferred()
 	_core_setup(car, _skids, _trails, _dust, _lights, _dust_material, _neon_decal, _neon_lights, _neon_tubes,

@@ -120,6 +120,9 @@ func _on_config_changed() -> void:
 	_core_config_changed()
 	if not is_node_ready() or config == null:
 		return
+	# Buzina equipada: o som é gerado agora (uma vez só), não no primeiro toque no meio da corrida
+	if config.pass_light in CarSignalSounds.HORNS and not Engine.is_editor_hint() and not NetProtocol.is_server_process():
+		CarSignalSounds.horn(config.pass_light)
 	assembly.sync(config, get_wheels())
 	_cache_animated_parts()
 	_update_stats()
@@ -144,9 +147,10 @@ func get_steering_wheel_rest() -> Transform3D:
 
 # ---------------------------------------------------------------------------
 # Pedir passagem: pisca a luz dos retrovisores (como a seta dos carros de rua). O tempo do pisca
-# corre no F1CarCore (signal_time / signal_on); aqui ficam as luzes e o som. Com a luz "Sirene"
-# (CarConfig.pass_light = "police"), os dois LEDs alternam vermelho e azul enquanto acesos e toca a
-# sirene; no âmbar, o relé do pisca (CarSignalSounds).
+# corre no F1CarCore (signal_time / signal_on); aqui ficam as luzes e o som (CarConfig.pass_light, o
+# item de som equipado): "" = pisca âmbar com o relé do pisca; "police" (Sirene) = os dois LEDs
+# alternam vermelho e azul enquanto acesos e toca a sirene; "horn" e "airhorn" (buzinas) = pisca
+# âmbar e, no lugar do relé, a buzina (CarSignalSounds).
 # ---------------------------------------------------------------------------
 const SIGNAL_COLOR := Color(1.0, 0.62, 0.08)
 const SIREN_COLORS := [Color(1.0, 0.08, 0.1), Color(0.1, 0.35, 1.0)]
@@ -180,7 +184,8 @@ func _show_signal_leds(on: bool) -> void:
 
 
 ## Som do pisca: o relé a cada acender/apagar no âmbar; a sirene em loop enquanto a Sirene pisca
-## (continua entre uma piscada e outra e para SignalSound.SIREN_HOLD s depois da última).
+## (continua entre uma piscada e outra e para SignalSound.SIREN_HOLD s depois da última); a buzina
+## toca inteira ao acender e só recomeça numa piscada depois de ter acabado.
 func _signal_audio(on: bool, style: String) -> void:
 	if NetProtocol.is_server_process():
 		return
@@ -193,6 +198,10 @@ func _signal_audio(on: bool, style: String) -> void:
 	if style == "police":
 		if on:
 			_signal_sound.siren_on()
+	elif style in CarSignalSounds.HORNS:
+		if on:
+			# (na garagem a prévia pisca sem parar: ali a buzina toca só de vez em quando)
+			_signal_sound.horn(style, SignalSound.HORN_PREVIEW_GAP if get_meta("showcase", false) else 0.0)
 	else:
 		_signal_sound.relay(on)
 
@@ -206,6 +215,12 @@ class SignalSound extends AudioStreamPlayer3D:
 	## Volumes (dB) do relé e da sirene; o motor fica por volta de 0 dB no bus dos carros.
 	const RELAY_DB := 10.0
 	const SIREN_DB := 8.0
+	const HORN_DB := 8.0
+	## Buzina: intervalo mínimo (s) entre o começo de um toque e o do seguinte, na pista e na prévia
+	## da garagem.
+	const HORN_GAP := 0.9
+	const HORN_PREVIEW_GAP := 4.0
+	var _horn_at := -100.0
 
 	func _ready() -> void:
 		bus = &"Master"
@@ -217,6 +232,19 @@ class SignalSound extends AudioStreamPlayer3D:
 		set_process(false)
 		stream = CarSignalSounds.relay(on)
 		volume_db = RELAY_DB
+		play()
+
+	## Buzina: toca inteira; uma piscada só a repete depois que ela acabou e que passou o intervalo
+	## mínimo (HORN_GAP, ou [param min_gap] se for maior). Outra buzina toca na hora.
+	func horn(style: String, min_gap: float) -> void:
+		var wave := CarSignalSounds.horn(style)
+		var now := Time.get_ticks_msec() / 1000.0
+		if stream == wave and (playing or now - _horn_at < maxf(min_gap, HORN_GAP)):
+			return
+		_horn_at = now
+		set_process(false)
+		stream = wave
+		volume_db = HORN_DB
 		play()
 
 	func siren_on() -> void:

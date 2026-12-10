@@ -7,8 +7,13 @@ extends HBoxContainer
 ## grade de 2 colunas em que toda opção tem o mesmo tamanho (TILE).
 ## * Pinturas prontas (grátis) aplicam as 3 cores de uma vez; cada cor (carro, capacete, macacão,
 ##   rodas) é livre: seletor de qualquer cor e sugestões. Boost e neon: as cores ganhas nas roletas.
-## * Aura: o rastro que o carro solta (bolhas, estrelas, fogo no chão, raios…), dos ganhos.
-## * Peças: as variantes ganhas (a padrão sempre), com o efeito na aerodinâmica no tooltip.
+## * Aura: o rastro que o carro solta (bolhas, estrelas, fogo no chão…), dos ganhos.
+## * Efeitos extras: o efeito que aparece nas trocas de marcha e no limite do giro (fogo de
+##   escapamento, raios), dos ganhos, e a cor dele (as opções de ShopCatalog.FX_COLORS).
+## * Sons: o som do pedir passagem (o pisca, a Sirene, as buzinas), dos ganhos.
+## * Peças: as variantes ganhas (a padrão sempre), com o efeito na aerodinâmica no tooltip, uma
+##   sub-aba por tipo de peça (o lugar do carro: asa dianteira, bico, coberturas…); a câmera da
+##   garagem vai até a peça da sub-aba aberta.
 ## * Engenharia: o comportamento do carro (aerodinâmica, freios, pneus, direção, câmbio,
 ##   suspensão, assistências), com slider, ajuste grosso/fino e explicação de cada parâmetro.
 ## * Decalques: SVG (padrão ganho ou da pasta do jogador) em cada lugar do carro, com cor livre
@@ -19,6 +24,7 @@ extends HBoxContainer
 ## Cada escolha vai para o Profile (que confere e salva) e para o carro na hora.
 
 const CardArt := preload("res://scripts/ui/card_art.gd")
+const IconAtlas := preload("res://scripts/ui/icon_atlas.gd")
 const PAGED_BOX := preload("res://scripts/ui/paged_box.gd")
 
 const TILE := Vector2(148, 92)
@@ -38,7 +44,8 @@ const CATEGORIES := [
 	["boost", "Brilho do boost"],
 	["neon", "Neon embaixo do carro"],
 	["trail", "Aura"],
-	["signal", "Luz de ultrapassagem"],
+	["fx", "Efeitos extras"],
+	["signal", "Sons"],
 	["parts", "Peças"],
 ]
 ## Explicação de cada aba (tooltip).
@@ -57,9 +64,10 @@ const CATEGORY_TIPS := {
 	"rim": "Cor das rodas.",
 	"boost": "Cor do brilho das rodas, do rastro e das partículas quando o boost está ligado. Ganhe mais cores nas roletas.",
 	"neon": "Luz de neon embaixo do carro (fica mais forte à noite). As cores saem nas roletas.",
-	"trail": "A aura que o carro solta: bolhas, estrelinhas, fogo no chão, raios… Mais forte em velocidade; aparece para todos online. Saem nas roletas.",
+	"trail": "A aura que o carro solta: bolhas, estrelinhas, fogo no chão… Mais forte em velocidade; aparece para todos online. Saem nas roletas.",
+	"fx": "Efeitos que aparecem em momentos da pilotagem: fogo de escapamento e raios nas trocas de marcha e acelerando no limite do giro, na cor que você escolher. Saem nas roletas.",
 	"parts": "Peças de desempenho que você ganhou: trocam aderência por velocidade.",
-	"signal": "A luz que pisca nos retrovisores quando você pede passagem (tecla X). A Sirene, vermelha e azul, é prêmio da conquista Interceptor.",
+	"signal": "O som do carro ao pedir passagem (tecla X), junto com o pisca dos retrovisores. As buzinas saem nas roletas; a Sirene, com luz vermelha e azul, é prêmio da conquista Interceptor.",
 }
 
 var car: F1Car
@@ -82,12 +90,28 @@ const DECAL_FOCUS := {"sidepods": "sidepods", "nose": "nose", "airbox": "airbox"
 signal focus_request(key: String)
 ## Abas que acendem a luz no carro da garagem (prévia): o pedido de foco leva o nome da aba.
 const LIGHT_PREVIEW := ["boost", "signal"]
+## Abas que só levam a câmera da garagem até o lugar do efeito (o pedido de foco leva o nome da aba).
+const CAMERA_TABS := ["fx"]
+## Sub-abas da aba Peças (Estúdio e Galeria), da frente para a traseira do carro: [lugar, nome curto]
+## (o nome inteiro, CarPartCatalog.slot_label, fica no tooltip e na nota). Lugar com peças que não
+## está aqui entra no fim, com o nome inteiro.
+const PART_TABS := [["front_wing", "Asa dianteira"], ["nose", "Bico"], ["fender_front", "Cob. dianteira"],
+	["halo", "Canopy"], ["mirrors", "Retrovisores"], ["sidepods", "Sidepods"], ["engine_cover", "Cob. do motor"],
+	["fender_rear", "Cob. traseira"], ["rear_wing", "Asa traseira"], ["rim", "Rodas"]]
+## Sub-aba de peças aberta (lugar do carro), a mesma no Estúdio e na Galeria e lembrada entre as
+## aberturas do painel ("" = a primeira).
+static var part_slot := ""
 
 var _profile: PlayerProfile
 var _tabs: VBoxContainer
 var _title: Label
 var _note: Label
 var _grid: GridContainer
+## Cores de opção do efeito equipado (abas Efeitos extras e Aura): uma fileira de discos entre a nota e
+## a lista, fora da paginação (fica à vista em qualquer página). Escondida nas outras abas.
+var _swatches: VBoxContainer
+## Sub-abas da aba Peças (um botão por tipo de peça), também fora da paginação.
+var _subtabs: HFlowContainer
 ## Garagem do menu (ligar antes do setup): no lugar da rolagem, a grade de opções fica num
 ## paginador (`pager`, scripts/ui/paged_box.gd) e a coluna de abas em outro, compacto
 ## (`tabs_pager`): as abas, o título e a página de opções ficam sempre à vista. O painel precisa de
@@ -138,6 +162,17 @@ func setup(target: F1Car, _compact := false) -> void:
 	_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_legend.visible = false
 	right.add_child(_legend)
+	_swatches = VBoxContainer.new()
+	_swatches.name = "EffectColors"
+	_swatches.add_theme_constant_override("separation", 4)
+	_swatches.visible = false
+	right.add_child(_swatches)
+	_subtabs = HFlowContainer.new()
+	_subtabs.name = "PartTabs"
+	_subtabs.add_theme_constant_override("h_separation", 4)
+	_subtabs.add_theme_constant_override("v_separation", 4)
+	_subtabs.visible = false
+	right.add_child(_subtabs)
 	_grid = GridContainer.new()
 	_grid.columns = 2
 	_grid.add_theme_constant_override("h_separation", 8)
@@ -218,12 +253,16 @@ func _build() -> void:
 			if pager and category != cat[0]:
 				pager.reset()
 			var was_decals := category == "decals"
-			var was_light := category in LIGHT_PREVIEW
+			var was_light := category in LIGHT_PREVIEW or category in CAMERA_TABS or category == "parts"
 			category = cat[0]
 			if category == "decals" and not was_decals:
 				focus_request.emit(DECAL_FOCUS.get(decal_slot, ""))
-			elif category in LIGHT_PREVIEW:
-				# Boost e luz de ultrapassagem: a garagem acende a luz no carro parado
+			elif category == "parts":
+				# Peças: a câmera vai até a peça da sub-aba aberta
+				focus_request.emit(_part_focus())
+			elif category in LIGHT_PREVIEW or category in CAMERA_TABS:
+				# Boost e som do pedir passagem: a garagem acende a luz no carro parado; efeitos
+				# extras: a câmera vai para a traseira, onde eles aparecem
 				focus_request.emit(category)
 			elif was_decals or was_light:
 				focus_request.emit("")
@@ -231,6 +270,12 @@ func _build() -> void:
 		_tabs.add_child(t)
 	for c in _grid.get_children():
 		c.queue_free()
+	for c in _swatches.get_children():
+		c.queue_free()
+	_swatches.visible = false
+	for c in _subtabs.get_children():
+		c.queue_free()
+	_subtabs.visible = false
 	_pad = null
 	_decal_sliders.clear()
 	_grid.columns = 1 if category in ["engineering", "decals", "skin"] else 2
@@ -243,9 +288,17 @@ func _build() -> void:
 		"livery":
 			_note.text = "%d prontas · grátis · salve as suas combinações" % ShopCatalog.PAINTS.size()
 			_build_custom_paints()
+			# As pinturas dos body kits (as cores do carro de referência de cada kit): as dos kits da conta
+			# primeiro; as dos outros, apagadas, depois das prontas
+			if ShopCatalog.KIT_PAINTS.keys().any(func(k: String) -> bool: return _profile.owns(ShopCatalog.paint_kit(k))):
+				_section("DOS SEUS BODY KITS · EXCLUSIVAS")
+				_kit_paint_tiles(true)
 			_section("PRONTAS")
 			for id in ShopCatalog.PAINTS:
 				_tile(id, ShopCatalog.PAINTS[id]["name"], eq["livery"] == id, _profile.equip_livery.bind(id))
+			if ShopCatalog.KIT_PAINTS.keys().any(func(k: String) -> bool: return not _profile.owns(ShopCatalog.paint_kit(k))):
+				_section("DE OUTROS BODY KITS · GANHE O KIT")
+				_kit_paint_tiles(false)
 		"primary", "secondary", "accent", "helmet", "suit", "rim":
 			_note.text = "qualquer cor · seletor ou sugestões"
 			_color_tiles(category)
@@ -303,10 +356,34 @@ func _build() -> void:
 				if _origin(t, id):
 					t.pressed.connect(_profile.equip_trail.bind(id))
 				_add(t)
+			# Aura com cores de opção (Raios no chão): as cores dela, numa fileira acima da lista
+			_effect_color_strip(str(eq.get("trail", "")))
+		"fx":
+			var have := _profile.collection_count("fx")
+			_note.text = ("%d de %d efeitos · nas trocas de marcha e no limite do giro" % [have.x, have.y]) if have.x > 0 \
+				else "nenhum efeito extra ainda · ganhe nas roletas Neon e Dragão"
+			var none := OptionTile.new()
+			none.title = "Nenhum"
+			none.art_kind = "off"
+			none.selected = str(eq.get("fx", "")) == ""
+			none.pressed.connect(_profile.equip_fx.bind(""))
+			_add(none)
+			for id in _profile.owned_of_type("fx", true):
+				var t := OptionTile.new()
+				t.item_id = id
+				t.title = ShopCatalog.item(id)["name"]
+				t.art_kind = "trail"
+				t.selected = str(eq.get("fx", "")) == id
+				if _origin(t, id):
+					t.pressed.connect(_profile.equip_fx.bind(id))
+				_add(t)
+			# A cor do efeito equipado: as opções dele, numa fileira acima da lista
+			_effect_color_strip(str(eq.get("fx", "")))
 		"signal":
-			_note.text = "pisca nos retrovisores ao pedir passagem (X)"
+			var have := _profile.collection_count("signal")
+			_note.text = "%d de %d sons · toca ao pedir passagem (X)" % [have.x, have.y]
 			var amber := OptionTile.new()
-			amber.title = "Âmbar"
+			amber.title = "Pisca"
 			amber.art_kind = "signal"
 			amber.selected = str(eq.get("signal", "")) == ""
 			amber.pressed.connect(_profile.equip_signal.bind(""))
@@ -477,6 +554,34 @@ func _build_finishes() -> void:
 
 
 ## Título de seção na grade de 2 colunas (ocupa a linha inteira).
+## Cores de opção do efeito de um item equipado (efeito extra, ou aura que tem cores): o nome do
+## efeito e uma fileira de discos (ColorSwatch) acima da lista, sempre à vista.
+func _effect_color_strip(item_id: String) -> void:
+	var effect := ShopCatalog.effect_of(item_id)
+	var options := ShopCatalog.fx_colors(effect)
+	if options.is_empty():
+		return
+	var head := Label.new()
+	head.text = "COR · %s" % str(ShopCatalog.item(item_id)["name"]).to_upper()
+	head.theme_type_variation = "RetroKicker"
+	head.add_theme_font_size_override("font_size", 11)
+	_swatches.add_child(head)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	_swatches.add_child(row)
+	var current := _profile.fx_color(effect).to_html(false)
+	for o: Array in options:
+		var tone := Color(str(o[1]))
+		var swatch := ColorSwatch.new()
+		swatch.name = "FxColor_" + tone.to_html(false)
+		swatch.color = tone
+		swatch.selected = tone.to_html(false) == current
+		swatch.tooltip_text = str(o[0])
+		swatch.pressed.connect(_profile.set_fx_color.bind(effect, tone))
+		row.add_child(swatch)
+	_swatches.visible = true
+
+
 func _section(text: String) -> void:
 	var head := Label.new()
 	head.text = text
@@ -538,36 +643,99 @@ func _build_custom_paints() -> void:
 
 ## Peças separadas por categoria (cada lugar do carro: bico, asas, sidepods…), com o título da
 ## categoria e quantas variantes a conta tem dela.
+## Lugares do carro com peças para trocar no Estúdio (mais de uma variante), na ordem das sub-abas.
+func _part_slots() -> Array:
+	return part_tab_slots(CarPartCatalog.all_slots().filter(func(s: String) -> bool: return CarPartCatalog.variants(s).size() >= 2))
+
+
+## Ponto da câmera da garagem para a sub-aba de peças aberta (o próprio lugar, se ele está em PART_TABS:
+## todos esses têm ponto em MainMenu.FOCUS; "" = volta à órbita).
+func _part_focus() -> String:
+	var slots := _part_slots()
+	var s: String = part_slot if part_slot in slots else (str(slots[0]) if not slots.is_empty() else "")
+	for tab: Array in PART_TABS:
+		if tab[0] == s:
+			return s
+	return ""
+
+
+## [param slots] na ordem das sub-abas da aba Peças (PART_TABS); os que não estão lá vão no fim.
+static func part_tab_slots(slots: Array) -> Array:
+	var out := []
+	for tab: Array in PART_TABS:
+		if tab[0] in slots:
+			out.append(tab[0])
+	for s in slots:
+		if not s in out:
+			out.append(s)
+	return out
+
+
+## Nome de um lugar do carro na nota e no tooltip da sub-aba: o do catálogo, menos o halo, cujas peças a
+## loja chama de Canopy.
+static func part_name(slot: String) -> String:
+	return "Canopy" if slot == "halo" else CarPartCatalog.slot_label(slot)
+
+
+## Nome curto de um lugar do carro na sub-aba (PART_TABS; senão o nome inteiro).
+static func part_tab_label(slot: String) -> String:
+	for tab: Array in PART_TABS:
+		if tab[0] == slot:
+			return tab[1]
+	return CarPartCatalog.slot_label(slot)
+
+
+## Monta as sub-abas da aba Peças em [param box]: um botão por lugar de [param slots], o de [param current]
+## marcado; clicar chama [param on_pick] com o lugar. [param counts]: lugar -> "ganhas de total" (tooltip).
+static func fill_part_tabs(box: HFlowContainer, slots: Array, current: String, counts: Dictionary, on_pick: Callable) -> void:
+	for s: String in slots:
+		var b := SubTab.new()
+		# (o nome do nó pode vir trocado enquanto as sub-abas antigas não saem da árvore: o lugar vai em slot)
+		b.name = "PartTab_" + s
+		b.slot = s
+		b.label = part_tab_label(s)
+		b.selected = s == current
+		b.tooltip_text = part_name(s) + (" · " + str(counts[s]) if counts.has(s) else "")
+		b.pressed.connect(on_pick.bind(s))
+		box.add_child(b)
+	box.visible = not slots.is_empty()
+
+
 func _build_parts() -> void:
 	var eq := _profile.equipped
-	for slot in CarPartCatalog.all_slots():
-		var total := CarPartCatalog.variants(slot).size()
-		if total < 2:
-			continue
-		var owned := _profile.owned_variants(slot, true)
-		var head := Label.new()
-		head.text = "%s · %d de %d" % [CarPartCatalog.slot_label(slot).to_upper(), _profile.owned_variants(slot).size(), total]
-		head.theme_type_variation = "RetroKicker"
-		head.add_theme_font_size_override("font_size", 11)
-		_grid.add_child(head)
-		_grid.add_child(Control.new())
-		var current: String = eq["parts"].get(slot, CarPartCatalog.default_variant(slot))
-		for variant in owned:
-			var t := OptionTile.new()
-			t.title = CarPartCatalog.variant_label(slot, variant)
-			t.subtitle = _stat_badge(slot, variant)
-			t.art_kind = "part"
-			t.part_slot = slot
-			t.part_variant = variant
-			t.selected = variant == current
-			t.tip_title = "%s: %s" % [CarPartCatalog.slot_label(slot), t.title]
-			t.tip_rows = _stats_rows(slot, variant)
-			var item := PlayerProfile.part_item(slot, variant)
-			if item == "" or _origin(t, item):
-				t.pressed.connect(_profile.equip_part.bind(slot, variant))
-			_add(t)
-		if owned.size() % 2 == 1:
-			_grid.add_child(Control.new())
+	var slots := _part_slots()
+	if slots.is_empty():
+		return
+	if not part_slot in slots:
+		part_slot = slots[0]
+	var counts := {}
+	for s: String in slots:
+		counts[s] = "%d de %d" % [_profile.owned_variants(s).size(), CarPartCatalog.variants(s).size()]
+	fill_part_tabs(_subtabs, slots, part_slot, counts, func(s: String) -> void:
+		if s == part_slot:
+			return
+		part_slot = s
+		if pager:
+			pager.reset()
+		focus_request.emit(_part_focus())
+		_build())
+	var slot: String = part_slot
+	_note.text = "%s · %s · trocam aderência por velocidade" % [part_name(slot), counts[slot]]
+	var current: String = eq["parts"].get(slot, CarPartCatalog.default_variant(slot))
+	for variant in _profile.owned_variants(slot, true):
+		var t := OptionTile.new()
+		t.title = CarPartCatalog.variant_label(slot, variant)
+		t.subtitle = _stat_badge(slot, variant)
+		t.art_kind = "part"
+		t.part_slot = slot
+		t.part_variant = variant
+		t.selected = variant == current
+		t.tip_title = "%s: %s" % [CarPartCatalog.slot_label(slot), t.title]
+		t.tip_rows = _stats_rows(slot, variant)
+		var item := PlayerProfile.part_item(slot, variant)
+		if item == "" or _origin(t, item):
+			t.pressed.connect(_profile.equip_part.bind(slot, variant))
+		_add(t)
 
 
 func _build_decals() -> void:
@@ -920,11 +1088,31 @@ func _build_engineering() -> void:
 				_grid.add_child(row)
 
 
-## Arte de uma luz de ultrapassagem: dois retrovisores com o LED aceso ([param style] "police" =
-## sirene vermelha e azul).
+## Buzina desenhada à mão (sem a imagem na folha): a corneta com a boca para a direita e as ondas do
+## som; [param air] = a buzina a ar, comprida e cromada (a clássica é curta e vermelha).
+static func draw_horn(ci: CanvasItem, c: Vector2, s: float, air: bool, alpha: float) -> void:
+	var body := Color(0.8, 0.84, 0.9, alpha) if air else Color(0.86, 0.2, 0.18, alpha)
+	var dark := Color(0.12, 0.13, 0.17, alpha)
+	var back := -26.0 if air else -13.0
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(back, -2.5) * s, c + Vector2(-2, -3.5) * s, c + Vector2(7, -11) * s,
+		c + Vector2(10, -11) * s, c + Vector2(10, 11) * s, c + Vector2(7, 11) * s, c + Vector2(-2, 3.5) * s, c + Vector2(back, 2.5) * s]), body)
+	ci.draw_rect(Rect2(c + Vector2(back - 5.0, -5.0) * s, Vector2(6, 10) * s), dark)
+	ci.draw_rect(Rect2(c + Vector2(9, -11) * s, Vector2(2.5, 22) * s), dark)
+	for k in 3:
+		ci.draw_arc(c + Vector2(11, 0) * s, (6.0 + k * 5.0) * s, -0.75, 0.75, 12, Color(1.0, 0.85, 0.3, (0.95 - k * 0.25) * alpha),
+			2.0 * s, true)
+
+
+## Arte de um som do pedir passagem: os dois retrovisores com o LED aceso ([param style] "" = pisca
+## âmbar, "police" = sirene vermelha e azul) ou a buzina ("horn", "airhorn").
 static func draw_signal_art(ci: CanvasItem, art: Rect2, style: String, alpha: float) -> void:
+	if IconAtlas.draw_fit(ci, "loja", "signal_" + (style if style != "" else "amber"), art, Color(1, 1, 1, alpha)):
+		return
 	var c := art.get_center()
 	var s := minf(art.size.x, art.size.y * 1.6) / 70.0
+	if style in CarSignalSounds.HORNS:
+		draw_horn(ci, c, s, style == "airhorn", alpha)
+		return
 	var cols := [F1Car.SIGNAL_COLOR, F1Car.SIGNAL_COLOR]
 	if style == "police":
 		cols = [F1Car.SIREN_COLORS[0], F1Car.SIREN_COLORS[1]]
@@ -961,7 +1149,13 @@ func _tab_tint(kind: String) -> Color:
 		"neon":
 			return Color(str(eq["neon"])) if eq["neon_on"] and str(eq["neon"]) != "" else Retro.c("muted")
 		"trail":
+			var aura := ShopCatalog.effect_of(str(eq.get("trail", "")))
+			if not ShopCatalog.fx_colors(aura).is_empty():
+				return _profile.fx_color(aura)
 			return Retro.c("accent") if str(eq.get("trail", "")) != "" else Retro.c("muted")
+		"fx":
+			var fx := ShopCatalog.effect_of(str(eq.get("fx", "")))
+			return _profile.fx_color(fx) if fx != "" else Retro.c("muted")
 		"signal":
 			return Color(1.0, 0.62, 0.08) if str(eq.get("signal", "")) == "" else Retro.c("accent")
 	return Retro.c("text_2")
@@ -990,6 +1184,23 @@ func _origin(t: OptionTile, item_id: String) -> bool:
 		t.focus_mode = Control.FOCUS_NONE
 		t.tip_text = "Está na sua conta do servidor: conecte para usar." if b[0] == "SÓ ONLINE" else "Só neste aparelho: este servidor não aceita os itens do aparelho."
 	return usable
+
+
+## Pinturas dos body kits (ShopCatalog.KIT_PAINTS): as dos kits que a conta tem (owned) ou as dos que
+## faltam, apagadas e sem clique.
+func _kit_paint_tiles(owned: bool) -> void:
+	for id: String in ShopCatalog.KIT_PAINTS:
+		if _profile.owns(ShopCatalog.paint_kit(id)) != owned:
+			continue
+		var kit_name := str(ShopCatalog.KIT_PAINTS[id]["name"])
+		_tile(id, kit_name, _profile.equipped["livery"] == id, _profile.equip_livery.bind(id))
+		var kt := _grid.get_child(_grid.get_child_count() - 1) as OptionTile
+		if kt == null:
+			continue
+		kt.name = "KitPaint_" + str(ShopCatalog.KIT_PAINTS[id]["kit"])
+		kt.subtitle = "cores do kit" if owned else "ganhe o body kit"
+		kt.tip_text = "As três cores do carro que inspirou o kit, nos mesmos lugares (aplica o esquema Clássico)." if owned 				else "Exclusiva de quem tem o body kit %s (Galeria > Body kits)." % kit_name
+		kt.disabled = not owned
 
 
 func _tile(id: String, title: String, selected: bool, on_press: Callable) -> void:
@@ -1178,9 +1389,11 @@ class OptionTile extends Button:
 				draw_circle(art.get_center(), art.size.y * 0.36, Color(color, a_mul))
 				draw_arc(art.get_center(), art.size.y * 0.36, 0, TAU, 32, Color(0, 0, 0, 0.45), 1.5)
 			"glow":
-				for g in 4:
-					draw_circle(art.get_center(), art.size.y * (0.55 - g * 0.07), Color(color, 0.1))
-				draw_circle(art.get_center(), art.size.y * 0.26, Color(color, a_mul))
+				# Brilho do boost: a chama em cinza da folha, tingida com a cor (ou o disco de antes)
+				if not IconAtlas.draw_fit(self, "loja", "boost", art.grow(-2.0), Color(color, a_mul)):
+					for g in 4:
+						draw_circle(art.get_center(), art.size.y * (0.55 - g * 0.07), Color(color, 0.1))
+					draw_circle(art.get_center(), art.size.y * 0.26, Color(color, a_mul))
 			"signal":
 				StudioPanel.draw_signal_art(self, art, ShopCatalog.signal_of(item_id), a_mul)
 				if ShopCatalog.ITEMS.has(item_id):
@@ -1261,8 +1474,67 @@ class OptionTile extends Button:
 			draw_rect(r.grow(3.0), Retro.c("accent_2"), false, 2.0)
 
 
-## Aba da coluna: só o ícone (desenhado à mão), nome no tooltip.
+## Sub-aba de texto (os tipos de peça dentro da aba Peças, no Estúdio e na Galeria).
+class SubTab extends Button:
+	const FONT_SIZE := 11
+	var label := ""
+	## Lugar do carro da sub-aba (aba Peças).
+	var slot := ""
+	var selected := false
+
+	func _ready() -> void:
+		flat = true
+		var w := Retro.body(700).get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+		custom_minimum_size = Vector2(ceilf(w) + 16.0, 26)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		if selected:
+			draw_rect(r, Color(Retro.c("accent"), 0.28))
+			draw_rect(Rect2(0, size.y - 2.0, size.x, 2.0), Retro.c("accent"))
+		elif is_hovered():
+			draw_rect(r, Color(Retro.c("accent"), 0.12))
+		draw_rect(r, Retro.line(2 if selected else 1), false, 1.0)
+		if has_focus():
+			draw_rect(r.grow(2.0), Retro.c("accent_2"), false, 2.0)
+		draw_string(Retro.body(700), Vector2(8, size.y * 0.5 + 4.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
+			Retro.c("text") if selected or is_hovered() else Retro.c("text_2"))
+
+
+## Cor de opção de um efeito (abas Efeitos extras e Aura): um disco pequeno na cor; o nome fica no tooltip.
+class ColorSwatch extends Button:
+	var color := Color.WHITE
+	var selected := false
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(30, 30)
+		flat = true
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5 - 5.0
+		draw_circle(c, r, color)
+		draw_arc(c, r, 0, TAU, 28, Color(0, 0, 0, 0.5), 1.5, true)
+		if selected:
+			draw_arc(c, r + 3.0, 0, TAU, 32, Retro.c("accent"), 2.0, true)
+		elif is_hovered():
+			draw_arc(c, r + 3.0, 0, TAU, 32, Retro.line(3), 1.0, true)
+		if has_focus():
+			draw_rect(Rect2(Vector2.ZERO, size), Retro.c("accent_2"), false, 2.0)
+
+
+## Aba da coluna: só o ícone (pictograma da folha "abas" ou desenho à mão), nome no tooltip.
 class IconTab extends Button:
+	## Abas cujo ícone leva a cor equipada (`tint`).
+	const TINTED_TABS := ["primary", "secondary", "accent", "helmet", "suit", "rim", "boost", "neon", "trail", "fx", "signal"]
 	var icon_kind := "livery"
 	var selected := false
 	var tint := Color.WHITE
@@ -1292,7 +1564,26 @@ class IconTab extends Button:
 			draw_rect(r.grow(2.0), Retro.c("accent_2"), false, 2.0)
 		var c := size * 0.5
 		var ink := Retro.c("text") if selected or is_hovered() else Retro.c("text_2")
+		# Pictograma da folha "abas", tingido com a cor equipada (abas de cor) ou com a do texto;
+		# sem a folha, o desenho à mão abaixo
+		var fields := ["primary", "secondary", "accent"]
+		# (a aba de sons guarda o id antigo, "signal"; o pictograma dela é o alto-falante, "sound")
+		var glyph := "paint" if icon_kind in fields else ("sound" if icon_kind == "signal" else icon_kind)
+		var gcol := ink
+		if icon_kind in TINTED_TABS and tint != Color.WHITE:
+			gcol = tint if tint.get_luminance() >= 0.28 else tint.lerp(ink, 0.55)
+		if IconAtlas.draw_fit(self, "abas", glyph, Rect2(c - Vector2(15, 15), Vector2(30, 30)), gcol):
+			if icon_kind in fields:
+				var num: String = {"primary": "1", "secondary": "2", "accent": "3"}[icon_kind]
+				draw_string(Retro.display(900), Vector2(size.x - 14, size.y - 6), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ink)
+			return
 		match icon_kind:
+			"kit":
+				# Body kits: um carro visto de cima (corpo em gota e as quatro rodas)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -13), c + Vector2(4, -6), c + Vector2(5, 6), c + Vector2(3, 13),
+					c + Vector2(-3, 13), c + Vector2(-5, 6), c + Vector2(-4, -6)]), ink)
+				for p: Vector2 in [Vector2(-10, -8), Vector2(10, -8), Vector2(-10, 9), Vector2(10, 9)]:
+					draw_rect(Rect2(c + p - Vector2(2.5, 4), Vector2(5, 8)), ink)
 			"livery":
 				var cols := [Retro.c("accent"), Color.WHITE, Retro.c("accent_2")]
 				for i in 3:
@@ -1328,13 +1619,18 @@ class IconTab extends Button:
 				draw_colored_polygon(CarParticles._star_points(c + Vector2(5, -3), 9.0, 4.0, 5, -PI / 2.0), tint)
 				draw_colored_polygon(CarParticles._star_points(c + Vector2(-8, -9), 4.5, 2.0, 5, -PI / 2.0), ink)
 				draw_circle(c + Vector2(12, 9), 2.5, ink)
+			"fx":
+				# Efeitos extras: uma chama (na cor do efeito equipado) e um raio
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-10, 12), c + Vector2(-13, 3), c + Vector2(-9, -3), c + Vector2(-8, 2),
+					c + Vector2(-4, -12), c + Vector2(1, -2), c + Vector2(2, 6), c + Vector2(-2, 12)]), tint)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(10, -12), c + Vector2(3, 0), c + Vector2(8, 0), c + Vector2(4, 12),
+					c + Vector2(14, -3), c + Vector2(9, -3), c + Vector2(13, -12)]), ink)
 			"signal":
-				# Dois LEDs de retrovisor, um em cada cor da luz equipada
-				var cols := [tint, tint] if tint != Retro.c("accent") else [F1Car.SIREN_COLORS[0], F1Car.SIREN_COLORS[1]]
-				for k in 2:
-					var p := c + Vector2(-8 if k == 0 else 8, 0)
-					draw_rect(Rect2(p - Vector2(6, 4), Vector2(12, 8)), ink, false, 1.5)
-					draw_circle(p, 3.5, cols[k])
+				# Sons: alto-falante com duas ondas
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-13, -4), c + Vector2(-8, -4), c + Vector2(-2, -10), c + Vector2(-2, 10),
+					c + Vector2(-8, 4), c + Vector2(-13, 4)]), tint)
+				draw_arc(c + Vector2(-1, 0), 6.0, -0.9, 0.9, 10, tint, 2.0, true)
+				draw_arc(c + Vector2(-1, 0), 11.5, -0.9, 0.9, 12, Color(tint, 0.7), 2.0, true)
 			"title":
 				# Faixa de título com uma estrela
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-14, -5), c + Vector2(14, -5), c + Vector2(11, 0), c + Vector2(14, 5),

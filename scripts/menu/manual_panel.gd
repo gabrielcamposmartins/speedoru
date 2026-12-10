@@ -31,9 +31,9 @@ static func chapters() -> Array:
 
 [b]Multiplayer › Online[/b]: salas com amigos, fila de corrida rápida, torneios, ranking, missões do dia e perfil. O servidor oficial já vem escolhido; a engrenagem ao lado dele abre as opções de outro endereço e de hospedar o seu.
 
-[b]Garagem[/b]: o Estúdio (cores, peças, decalques, aura, engenharia do carro), a Galeria (sua coleção), a Loja (roletas) e o Piloto (capacete e macacão).
+[b]Garagem[/b]: o Estúdio (cores, peças, decalques, aura, efeitos extras, sons, engenharia do carro), a Galeria (sua coleção), a Loja (roletas) e o Piloto (capacete e macacão).
 
-[b]Créditos[/b]: cada volta completada paga créditos (mais com bots mais difíceis). Com eles você gira as roletas da Loja, que dão peças, decalques, luzes, auras e os ícones e banners do seu card de jogador. Item repetido devolve parte do valor.
+[b]Créditos[/b]: cada volta completada paga créditos (mais com bots mais difíceis). Com eles você gira as roletas da Loja, que dão peças, decalques, luzes, auras, efeitos extras, buzinas e os ícones e banners do seu card de jogador. Item repetido devolve parte do valor.
 
 [b]Antes de correr[/b]: dê umas voltas no treino livre para conhecer a pista. A linha ideal no asfalto mostra onde frear (tecla %s liga e desliga)."""],
 		["CONTROLES", ""],
@@ -44,7 +44,7 @@ static func chapters() -> Array:
 
 [b]Vácuo[/b]: atrás de outro carro, acima de uns 80 km/h, o ar empurra menos e você ganha velocidade. Cole na reta e saia para o lado na hora de passar. Quando você ultrapassa na pista, a torcida vibra e as bordas da tela piscam em verde.
 
-[b]Pedir passagem[/b]: %s pisca a luz dos retrovisores para o carro da frente."""],
+[b]Pedir passagem[/b]: %s pisca a luz dos retrovisores para o carro da frente e toca o som equipado (o pisca, uma buzina ou a Sirene)."""],
 		["BOXES E PIT STOP", """[b]Pit stop obrigatório[/b]: nas corridas, quem não para pelo menos uma vez é desclassificado.
 
 [b]Entrada[/b]: siga a pista dos boxes e pare na sua vaga, que tem a borda acesa. A equipe troca os quatro pneus em 2 a 4 segundos. A parada só passa disso quando falta alguma peça no carro, arrancada numa batida: aí são mais 5 segundos para recolocá-la. Peça só amassada é consertada dentro do tempo normal. A placa na frente do carro fica na face vermelha a parada inteira e só vira para a verde na hora em que você é liberado.

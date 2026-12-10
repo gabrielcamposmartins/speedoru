@@ -9,7 +9,10 @@ extends Node3D
 
 signal parts_rebuilt
 
-## Camada de render da cabeça do piloto: a câmera de 1ª pessoa a remove do cull_mask.
+## Camada de render da cabeça do piloto: a câmera de 1ª pessoa a remove do cull_mask. O vidro do
+## cockpit fechado (malhas "CockpitGlass*" dos halos Canopy e Aeroscreen: vidro transparente,
+## material "Glass" do CarLivery, mais as molduras finas que cruzariam a vista) vai nela também:
+## aparece em todas as câmeras menos na do piloto e na do capô, que ficam dentro dele.
 const HEAD_LAYER := 1 << 9
 ## Camada extra das malhas do carro (a luz de contorno do Daylight só ilumina esta camada).
 const CAR_LAYER := 1 << 10
@@ -37,6 +40,9 @@ var _wheel_nodes := {}  # "slot:NomeDaRoda" -> Node3D
 
 ## O piloto que recebeu o enfeite do capacete (sem tipo: pode já ter sido liberado).
 var _look_driver: Variant = null
+## Quanto o piloto, o cockpit e os retrovisores estão avançados (m; `CarPartCatalog.cockpit_shift`
+## do canopy montado). As câmeras de bordo (piloto, capô e T-Cam) somam o mesmo valor.
+var cockpit_shift := 0.0
 
 
 func sync(config: CarConfig, wheels: Array) -> void:
@@ -44,11 +50,22 @@ func sync(config: CarConfig, wheels: Array) -> void:
 		return
 	livery.update_from_config(config)
 	var changed := false
+	var shift := CarPartCatalog.cockpit_shift(config.get_part("halo"))
 	for slot in CarPartCatalog.SLOTS:
 		var variant := config.get_part(slot)
+		# (cabine avançada: o monocoque é o de abertura avançada, que não é peça de escolher)
+		if slot == "chassis" and shift > 0.0:
+			variant = "forward"
 		if _built.get(slot, "") == variant and is_instance_valid(_nodes.get(slot)):
 			continue
 		_replace_part(slot, variant)
+		changed = true
+	if changed or not is_equal_approx(shift, cockpit_shift):
+		cockpit_shift = shift
+		for slot: String in CarPartCatalog.COCKPIT_SHIFT_SLOTS:
+			var node := _nodes.get(slot) as Node3D
+			if is_instance_valid(node):
+				node.position = Vector3(0.0, 0.0, shift)
 		changed = true
 	for slot in CarPartCatalog.WHEEL_SLOTS:
 		var variant := config.get_part(slot)
@@ -121,14 +138,18 @@ static func _tag_car_layer(node: Node) -> void:
 func _replace_part(slot: String, variant: String) -> void:
 	_discard(_nodes.get(slot))
 	_nodes.erase(slot)
-	var node := _instantiate(CarPartCatalog.part_path(slot, variant))
+	# (variante sem modelo — "sem cobertura" nas rodas — não monta nada)
+	var node := _instantiate(CarPartCatalog.part_path(slot, variant)) if CarPartCatalog.has_model(slot, variant) else null
 	if node:
 		node.name = slot
 		add_child(node)
 		_tag_car_layer(node)
-		for pattern in ["DriverHelmet*", "DriverHead*"]:
+		for pattern in ["DriverHelmet*", "DriverHead*", "CockpitGlass*"]:
 			for head in node.find_children(pattern, "VisualInstance3D", true, false):
 				(head as VisualInstance3D).layers = HEAD_LAYER
+				# O vidro não faz sombra (o cockpit não escurece quando ele some na câmera do piloto)
+				if pattern == "CockpitGlass*" and head is GeometryInstance3D:
+					(head as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_tag_interior(slot, node)
 		_tune_render(slot, node)
 		_nodes[slot] = node

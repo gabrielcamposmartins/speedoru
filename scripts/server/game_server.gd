@@ -1067,7 +1067,9 @@ func _room_payload(room: Dictionary) -> Dictionary:
 			"level": Progression.level_of(s["account"]["counters"]), "ready": room["ready"].get(m, false), "host": m == room["host"],
 			"spectator": room["spectators"].has(m), "behavior": Behavior.of(s["account"]["counters"]),
 			"icon": str(eq.get("card_icon", "")), "banner": str(eq.get("card_banner", "")),
-			"wins": int(s["account"]["counters"].get("wins", 0)), "races": int(s["account"]["counters"].get("races", 0))})
+			"wins": int(s["account"]["counters"].get("wins", 0)), "races": int(s["account"]["counters"].get("races", 0)),
+			# (o visual do carro, para a sala mostrar o carro de cada um; cliente antigo ignora)
+			"car": PlayerProfile.look_of(eq)})
 	var tour := {}
 	if room.get("tour") != null:
 		# (com o torneio em andamento: quantas já foram e os pneus que restam a cada conta)

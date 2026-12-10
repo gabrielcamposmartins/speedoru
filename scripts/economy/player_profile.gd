@@ -6,7 +6,7 @@ extends Node
 ## Regras (ver ShopCatalog):
 ## * spin(roleta): cobra o ticket (2.500 créditos ou um ticket ganho), sorteia com gerador
 ##   criptográfico e entrega na mesma operação; repetida devolve 30% do preço de tabela. As roletas
-##   têm peças, decalques, boost, neon e rastros de partículas.
+##   têm peças, decalques, boost, neon, rastros de partículas, efeitos extras e sons.
 ## * grant_item(id): prêmio (conquista, missão da semana, roleta do vencedor); repetida também vira
 ##   créditos. Os exclusivos (títulos, Sirene) não saem nas roletas da loja.
 ## * Cores livres: carro (3 cores), capacete, macacão e rodas aceitam qualquer cor; as pinturas
@@ -84,7 +84,11 @@ static func default_equipped() -> Dictionary:
 		"neon_on": false, "neon": def["neon"],
 		# Rastro de partículas: id do item ("" = nenhum)
 		"trail": "",
-		# Luz de ultrapassagem: id do item ("" = âmbar padrão)
+		# Efeito extra: id do item ("" = nenhum) e a cor escolhida de cada efeito ({efeito: "rrggbb"};
+		# efeito fora da lista = a cor padrão dele)
+		"fx": "",
+		"fx_colors": {},
+		# Som do pedir passagem: id do item ("" = o pisca âmbar padrão)
 		"signal": "",
 		"parts": {},
 		"paint_finish": 0,
@@ -179,11 +183,15 @@ func from_dict(d: Dictionary) -> void:
 	var keep_local := mode == "remote" and eq is Dictionary \
 		and float(eq.get("edited", 0.0)) < float(equipped.get("edited", 0.0))
 	if not keep_local:
+		var before := equipped
 		equipped = default_equipped()
 		if eq is Dictionary:
 			for key in equipped:
 				if eq.has(key):
 					equipped[key] = eq[key]
+				elif mode == "remote" and before.has(key):
+					# Servidor de uma versão anterior, que não conhece este campo: vale o do aparelho
+					equipped[key] = before[key]
 			_keep_old_setup(eq)
 	var st: Variant = d.get("stats", {})
 	if st is Dictionary:
@@ -205,6 +213,37 @@ func owned_titles() -> Array[String]:
 
 
 ## Equipamento pedido pelo cliente (servidor): aceita só o que a conta tem.
+## O que do equipamento aparece no carro. A sala do multiplayer mostra o carro de cada jogador: o
+## servidor manda só isto (sem a engenharia nem os itens do card).
+const LOOK_KEYS := ["livery", "primary", "secondary", "accent", "helmet", "suit", "rim", "boost", "neon_on", "neon",
+	"parts", "paint_finish", "paint_scheme", "rim_finish", "decals", "skin"]
+
+
+## O visual do carro de um equipamento (as chaves de LOOK_KEYS).
+static func look_of(eq: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in LOOK_KEYS:
+		if eq.has(key):
+			var value: Variant = eq[key]
+			out[key] = (value as Dictionary).duplicate(true) if value is Dictionary else value
+	return out
+
+
+## Aplica um visual (look_of) à configuração de um carro sem conferir a posse dos itens: é o carro
+## de outro jogador, que o servidor já aceitou. O que faltar no visual fica no padrão.
+static func apply_look(config: CarConfig, look: Dictionary) -> void:
+	if config == null:
+		return
+	var tmp := PlayerProfile.new()
+	tmp.mode = "server"
+	for id in ShopCatalog.ITEMS:
+		tmp.owned[id] = true
+	tmp.equipped = default_equipped()
+	tmp.apply_requested_equipped(look_of(look))
+	tmp.apply_to_config(config)
+	tmp.free()
+
+
 func apply_requested_equipped(eq: Dictionary) -> void:
 	for key in equipped:
 		if eq.has(key):
@@ -413,6 +452,12 @@ func _give(id: String) -> Dictionary:
 		stats["duplicates"] += 1
 	else:
 		owned[id] = true
+		# Body kit: o carro inteiro — a conta ganha também as oito peças dele (as que já tinha ficam como estão)
+		var kit := ShopCatalog.kit_parts(id)
+		for slot: String in kit:
+			var part := part_item(slot, str(kit[slot]))
+			if part != "":
+				owned[part] = true
 	return {"ok": true, "item": id, "dup": dup, "refund": refund, "rarity": ShopCatalog.item(id)["rarity"]}
 
 
@@ -468,7 +513,14 @@ static func format_credits(amount: int) -> String:
 # ---------------------------------------------------------------------------
 ## Aplica uma pintura pronta (grátis): as três cores do carro.
 func equip_livery(id: String) -> void:
-	if not ShopCatalog.PAINTS.has(id):
+	var kit := ShopCatalog.paint_kit(id)
+	if kit != "":
+		# Pintura de body kit: só de quem tem o kit, e vem com o esquema Clássico (as cores nos
+		# lugares em que o carro de referência as tem)
+		if not owns(kit):
+			return
+		equipped["paint_scheme"] = 0
+	elif not ShopCatalog.PAINTS.has(id):
 		return
 	var cols := ShopCatalog.colors_of(id)
 	equipped["livery"] = id
@@ -596,7 +648,32 @@ func equip_trail(id: String) -> void:
 	_commit()
 
 
-## Equipa uma luz de ultrapassagem (id do item; "" volta ao âmbar).
+## Equipa um efeito extra (id do item; "" tira).
+func equip_fx(id: String) -> void:
+	if id != "" and (ShopCatalog.item(id).get("type", "") != "fx" or not owns(id)):
+		return
+	equipped["fx"] = id
+	_commit()
+
+
+## Escolhe a cor de um efeito que tem cores (efeito extra ou a aura Raios no chão): uma das opções
+## dele (ShopCatalog.FX_COLORS); outra cor não vale.
+func set_fx_color(effect: String, color: Color) -> void:
+	if ShopCatalog.fx_colors(effect).is_empty():
+		return
+	var chosen: Dictionary = (equipped.get("fx_colors", {}) as Dictionary).duplicate()
+	chosen[effect] = color.to_html(false)
+	equipped["fx_colors"] = chosen
+	_commit()
+
+
+## Cor de um efeito extra: a escolhida ou, sem escolha, a padrão dele.
+func fx_color(effect: String) -> Color:
+	var chosen: Variant = equipped.get("fx_colors", {})
+	return ShopCatalog.fx_color(effect, str((chosen as Dictionary).get(effect, "")) if chosen is Dictionary else "")
+
+
+## Equipa um som do pedir passagem (id do item; "" volta ao pisca âmbar).
 func equip_signal(id: String) -> void:
 	if id != "" and (ShopCatalog.item(id).get("type", "") != "signal" or not owns(id)):
 		return
@@ -620,6 +697,12 @@ func has_neon() -> bool:
 
 ## Pintura pronta com exatamente as três cores atuais ("" = combinação própria).
 func _matching_livery() -> String:
+	if int(equipped.get("paint_scheme", 0)) == 0:
+		for id: String in ShopCatalog.KIT_PAINTS:
+			var kc := ShopCatalog.colors_of(id)
+			if owns(ShopCatalog.paint_kit(id)) and kc[0].to_html(false) == equipped["primary"] \
+					and kc[1].to_html(false) == equipped["secondary"] and kc[2].to_html(false) == equipped["accent"]:
+				return id
 	for id in ShopCatalog.PAINTS:
 		var cols := ShopCatalog.colors_of(id)
 		if cols[0].to_html(false) == equipped["primary"] and cols[1].to_html(false) == equipped["secondary"] \
@@ -757,7 +840,22 @@ func clamp_equipped() -> void:
 			parts.erase(slot)
 	equipped["neon_on"] = bool(equipped.get("neon_on", false)) and str(equipped["neon"]) != ""
 	var trail := str(equipped.get("trail", ""))
+	var fx := str(equipped.get("fx", ""))
+	# Os Raios eram aura e viraram efeito extra: quem estava com eles como aura continua com eles
+	if fx == "" and ShopCatalog.item(trail).get("type", "") == "fx":
+		fx = trail
 	equipped["trail"] = trail if ShopCatalog.item(trail).get("type", "") == "trail" and owns(trail) else ""
+	equipped["fx"] = fx if ShopCatalog.item(fx).get("type", "") == "fx" and owns(fx) else ""
+	# Cor de cada efeito extra: só efeitos que existem e só as cores de opção deles
+	var chosen := {}
+	if equipped.get("fx_colors") is Dictionary:
+		var asked: Dictionary = equipped["fx_colors"]
+		for effect in asked:
+			var wanted := str(asked[effect])
+			if Color.html_is_valid(wanted) and not ShopCatalog.fx_colors(str(effect)).is_empty() \
+					and ShopCatalog.fx_color(str(effect), wanted).to_html(false) == Color(wanted).to_html(false):
+				chosen[str(effect)] = Color(wanted).to_html(false)
+	equipped["fx_colors"] = chosen
 	var sig := str(equipped.get("signal", ""))
 	equipped["signal"] = sig if ShopCatalog.item(sig).get("type", "") == "signal" and owns(sig) else ""
 	for kind in ["icon", "banner"]:
@@ -852,6 +950,17 @@ func apply_to_config(config: CarConfig) -> void:
 	var trail := ShopCatalog.effect_of(str(equipped["trail"]))
 	if config.trail != trail:
 		config.trail = trail
+	# (aura com cores de opção, como os Raios no chão: a cor fica guardada junto com as dos efeitos extras)
+	if not ShopCatalog.fx_colors(trail).is_empty():
+		var trail_tint := fx_color(trail)
+		if config.trail_color != trail_tint:
+			config.trail_color = trail_tint
+	var fx := ShopCatalog.effect_of(str(equipped["fx"]))
+	if config.extra_fx != fx:
+		config.extra_fx = fx
+	var fx_tint := fx_color(fx)
+	if config.extra_fx_color != fx_tint:
+		config.extra_fx_color = fx_tint
 	var sig := ShopCatalog.signal_of(str(equipped["signal"]))
 	if config.pass_light != sig:
 		config.pass_light = sig

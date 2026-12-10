@@ -86,9 +86,25 @@ const RIM_FINISHES := ["Polido", "Cromado", "Acetinado", "Fosco"]
 	set(value):
 		trail = value
 		emit_changed()
+## Cor do rastro, nos que têm cores de opção (ShopCatalog.FX_COLORS: os Raios no chão).
+@export var trail_color := Color("8fd8ff"):
+	set(value):
+		trail_color = value
+		emit_changed()
 
-## Luz de ultrapassagem (os LEDs dos retrovisores ao pedir passagem): "" âmbar, "police" sirene
-## (vermelho e azul alternando).
+## Efeito extra (id do car_extra_fx.gd: "exhaust_fire" fogo de escapamento, "lightning" raios; "" =
+## nenhum) e a cor dele (uma das opções de ShopCatalog.FX_COLORS).
+@export var extra_fx := "":
+	set(value):
+		extra_fx = value
+		emit_changed()
+@export var extra_fx_color := Color("ff7a1a"):
+	set(value):
+		extra_fx_color = value
+		emit_changed()
+
+## Som e luz do pedir passagem (os LEDs dos retrovisores): "" pisca âmbar com o relé, "police" sirene
+## (vermelho e azul alternando), "horn" e "airhorn" buzinas (pisca âmbar).
 @export var pass_light := "":
 	set(value):
 		pass_light = value

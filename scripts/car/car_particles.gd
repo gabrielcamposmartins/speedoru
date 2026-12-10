@@ -1,23 +1,25 @@
 class_name CarParticles
 extends Node3D
 ## Rastro de partículas equipável (itens "trail" das roletas, CarConfig.trail): o carro solta
-## bolhas, estrelinhas, fogo no chão, raios, pétalas, neve, brasas, moedas, fumaça ou um arco-íris.
+## bolhas, estrelinhas, fogo no chão, raios no chão, pétalas, neve, brasas, moedas, fumaça ou um
+## arco-íris. (Os raios em volta do carro são um efeito extra, que aparece nas trocas de marcha:
+## scripts/car/car_extra_fx.gd.)
 ## Além do rastro, todo carro solta faíscas do assoalho numa frenagem forte: começando a frear a
 ## 250 km/h ou mais e segurando o freio por mais de BRAKE_SPARK_HOLD s (não é item da loja).
 ## Filho do Effects do carro (o servidor nem cria: tira o Effects inteiro). As partículas nascem
-## no mundo (ficam para trás formando o rastro), exceto os raios que estalam na carroceria.
+## no mundo (ficam para trás formando o rastro).
 ## Parado, só na garagem (vitrine) o efeito aparece, fraco; cheio a partir de ~140 km/h. A velocidade
 ## vem do quanto o carro andou no quadro, então vale também para os carros dos outros jogadores.
 ## As formas são desenhadas no shader (shaders/car/car_particle.gdshader), sem textura.
 
 ## id do efeito -> nome (o mesmo dos itens da loja).
 const EFFECTS := {
-	"lightning": "Raios",
 	"sakura": "Pétalas de sakura",
 	"stars": "Estrelinhas",
 	"bubbles": "Bolhas de sabão",
 	"snow": "Flocos de neve",
 	"fire": "Fogo no chão",
+	"volt": "Raios no chão",
 	"embers": "Brasas",
 	"coins": "Chuva de moedas",
 	"smoke": "Fumaça colorida",
@@ -33,6 +35,12 @@ enum Orient { BILLBOARD, VELOCITY, UPRIGHT }
 const FULL_SPEED := 40.0
 ## Escala do tamanho de todas as partículas (e da faixa de fogo).
 const SIZE := 0.6
+## Raios no chão: largura da faixa atrás de cada roda traseira (m), quanto tempo ela fica no asfalto (s)
+## e o comprimento da amostra parada da vitrine (m).
+const BOLT_TRAIL_WIDTH := 0.8
+const BOLT_TRAIL_LIFE := 2.5
+const BOLT_STREAK_LENGTH := 3.4
+const BOLT_TRAIL_SHADER := "res://shaders/car/car_bolt_trail.gdshader"
 ## Faíscas de frenagem: velocidade mínima ao começar a frear (km/h), freio mínimo, quanto tempo
 ## freando até soltar faíscas (s) e até que velocidade continuam (km/h).
 const BRAKE_SPARK_KMH := 250.0
@@ -46,6 +54,8 @@ var effect := ""
 var _key := ""
 var _emitters: Array[GPUParticles3D] = []
 var _ribbons: Array[TrailRibbon] = []
+## Amostras paradas (só na vitrine, com o carro parado): a faixa de raios atrás de cada roda traseira.
+var _streaks: Array[MeshInstance3D] = []
 var _wheels: Array[VehicleWheel3D] = []
 var _light: OmniLight3D
 var _light_energy := 0.0
@@ -62,6 +72,8 @@ var _brake_armed := false
 static var _shader: Shader
 static var _fire_shader: Shader
 static var _rainbow_shader: Shader
+static var _bolt_shader: Shader
+static var _streak_mesh: ArrayMesh
 
 
 func _enter_tree() -> void:
@@ -145,6 +157,11 @@ func _process(delta: float) -> void:
 				pt.turbulence_influence_min = tb.x * k
 				pt.turbulence_influence_max = tb.y * k
 	_update_ribbons()
+	# As fitas presas ao chão só existem com o carro andando: parado na vitrine, a amostra
+	var parked := showcase and _speed < 2.0
+	for streak in _streaks:
+		if streak.visible != parked:
+			streak.visible = parked
 	_update_light(f, 1.0 if showcase else clampf(f * 6.0, 0.0, 1.0), delta)
 
 
@@ -161,12 +178,15 @@ static func brake_spark_state(time: float, armed: bool, kmh: float, brake: float
 	return [time, armed, armed and time > BRAKE_SPARK_HOLD and kmh >= BRAKE_SPARK_MIN_KMH]
 
 
-## Confere o efeito do carro (e as cores, que a fumaça usa) e remonta se mudou.
+## Confere o efeito do carro (e as cores: a fumaça usa as do carro, os raios no chão a escolhida) e
+## remonta se mudou.
 func _sync() -> void:
 	var want := car.config.trail if car and car.config and EFFECTS.has(car.config.trail) else ""
 	var key := want
 	if want == "smoke":
 		key += car.config.primary_color.to_html() + car.config.secondary_color.to_html() + car.config.accent_color.to_html()
+	elif want == "volt":
+		key += car.config.trail_color.to_html()
 	if key == _key:
 		return
 	_key = key
@@ -181,6 +201,7 @@ func _clear() -> void:
 		c.queue_free()
 	_emitters.clear()
 	_ribbons.clear()
+	_streaks.clear()
 	_light = null
 
 
@@ -235,28 +256,22 @@ func _build(id: String) -> void:
 			pe.color_initial_ramp = _palette([Color("ffb347"), Color("ff7a1a"), Color("ffd27a")])
 			pe.color_ramp = _alpha_ramp([[0.0, 1.0], [0.6, 0.9], [1.0, 0.0]])
 			_add_light(Color(1.0, 0.45, 0.1), Vector3(0, 0.5, rear_z - 0.8), 7.0)
-		"lightning":
-			# Arcos estalando na carroceria e raios caindo no chão: presos ao carro
-			var arcs := _emitter(Shape.BOLT, Orient.BILLBOARD, Vector2(0.45, 1.35), 30, 0.16, 0.55, true)
-			arcs.position = Vector3(0, 0.55, -0.3)
-			var pa := _box(arcs, Vector3(0.9, 0.3, 2.2), Vector3.UP, 0.0, 0.0, 0.0, Vector3.ZERO)
-			_spin(pa, 0.0)
-			pa.scale_min = 0.6
-			pa.scale_max = 1.3
-			pa.color_initial_ramp = _palette([Color("9fe6ff"), Color("d0b3ff"), Color("ffffff")])
-			var strikes := _emitter(Shape.BOLT, Orient.UPRIGHT, Vector2(0.8, 2.0), 14, 0.2, 0.12, true)
-			# O raio vai do chão até ~2 × SIZE de altura
-			strikes.position = Vector3(0, 1.0 * SIZE, -1.6)
-			var ps := _box(strikes, Vector3(1.1, 0.1, 1.4), Vector3.UP, 0.0, 0.0, 0.0, Vector3.ZERO)
-			ps.color_initial_ramp = _palette([Color("8fd8ff"), Color("b48cff")])
-			var sparks := _emitter(Shape.SPARK, Orient.VELOCITY, Vector2(0.05, 0.45), 90, 0.4, 0.2)
-			sparks.position = Vector3(0, 0.1, -1.6)
-			var pk := _box(sparks, Vector3(0.9, 0.05, 1.0), Vector3.UP, 70.0, 2.0, 5.0, Vector3(0, -9.8, 0))
-			_motion(sparks, 0.8, 0.0, 10.0)
+		"volt":
+			# Por roda traseira: uma faixa de raios deitada no asfalto, que fica um tempo por onde a
+			# roda passou (fita presa ao chão, como o brilho do fogo), e a amostra parada da vitrine;
+			# faíscas pulando do chão e uma luz azulada que pisca com os raios
+			var tone := car.config.trail_color
+			for w in _wheels:
+				_bolt_ribbon(w, tone)
+				_bolt_streak(w, tone)
+			var sparks := _emitter(Shape.SPARK, Orient.VELOCITY, Vector2(0.04, 0.38), 70, 0.38, 0.4)
+			sparks.position = Vector3(0, 0.1, rear_z - 0.3)
+			var pk := _box(sparks, Vector3(0.95, 0.04, 0.5), Vector3.UP, 65.0, 1.5, 4.5, Vector3(0, -9.8, 0))
+			_motion(sparks, 0.7, 0.0, 8.0)
 			pk.particle_flag_align_y = true
-			pk.color_initial_ramp = _palette([Color("9fe6ff"), Color("ffffff")])
+			pk.color_initial_ramp = _palette([tone.lightened(0.3), Color("ffffff"), _bolt_shade(tone)])
 			pk.color_ramp = _alpha_ramp([[0.0, 1.0], [1.0, 0.0]])
-			_add_light(Color(0.55, 0.75, 1.0), Vector3(0, 0.9, -0.6), 8.0)
+			_add_light(tone.lightened(0.2), Vector3(0, 0.5, rear_z - 0.8), 7.0)
 		"sakura":
 			var e := _emitter(Shape.PETAL, Orient.BILLBOARD, Vector2(0.32, 0.32), 200, 2.8, 0.35)
 			e.position = Vector3(0, 0.9, -2.2)
@@ -521,6 +536,68 @@ func _fire_ribbon(ribbon_name: String, mode: TrailRibbon.Mode, width: float, lif
 	_ribbons.append(ribbon)
 
 
+## Segunda cor dos raios no chão: a escolhida com o matiz um pouco adiante (o azul puxa para o violeta).
+static func _bolt_shade(tone: Color) -> Color:
+	return Color.from_hsv(fposmod(tone.h + 0.08, 1.0), tone.s, tone.v)
+
+
+func _bolt_material(tone: Color) -> ShaderMaterial:
+	if _bolt_shader == null:
+		_bolt_shader = load(BOLT_TRAIL_SHADER)
+	var mat := ShaderMaterial.new()
+	mat.shader = _bolt_shader
+	mat.set_shader_parameter("tint", tone)
+	mat.set_shader_parameter("tint_2", _bolt_shade(tone))
+	return mat
+
+
+## Faixa de raios que segue o contato de uma roda, deitada no asfalto, e fica ali BOLT_TRAIL_LIFE s.
+func _bolt_ribbon(wheel: VehicleWheel3D, tone: Color) -> void:
+	var ribbon := TrailRibbon.new()
+	ribbon.name = "BoltTrail"
+	ribbon.mode = TrailRibbon.Mode.GROUND
+	ribbon.width = BOLT_TRAIL_WIDTH
+	ribbon.lifetime = BOLT_TRAIL_LIFE
+	# (a 300 km/h são uns 200 m de faixa: mais pontos e mais espaçados que os do fogo)
+	ribbon.max_points = 420
+	ribbon.min_spacing = 0.5
+	ribbon.fade_start = 0.0
+	ribbon.taper = false
+	ribbon.color = Color.WHITE
+	ribbon.material_override = _bolt_material(tone)
+	add_child(ribbon)
+	# Os pontos já são de mundo (top_level): sem isto a fita herda onde o carro estava ao criá-la
+	ribbon.global_transform = Transform3D.IDENTITY
+	ribbon.set_meta("wheel", wheel)
+	ribbon.set_meta("lift", 0.04)
+	_ribbons.append(ribbon)
+
+
+## Amostra parada da faixa de raios (vitrine da garagem): uma placa no chão atrás da roda, com o mesmo
+## shader, que some ao longo do comprimento (UV.y de 0, na roda, a 1).
+func _bolt_streak(wheel: VehicleWheel3D, tone: Color) -> void:
+	if _streak_mesh == null:
+		var half := BOLT_TRAIL_WIDTH * 0.5
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-half, 0, 0), Vector3(half, 0, 0),
+			Vector3(-half, 0, -BOLT_STREAK_LENGTH), Vector3(half, 0, -BOLT_STREAK_LENGTH)])
+		arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)])
+		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 3, 0, 3, 1])
+		_streak_mesh = ArrayMesh.new()
+		_streak_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var streak := MeshInstance3D.new()
+	streak.name = "BoltStreak"
+	streak.mesh = _streak_mesh
+	streak.material_override = _bolt_material(tone)
+	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	streak.position = Vector3(wheel.position.x, 0.04, wheel.position.z - 0.1)
+	streak.visible = false
+	add_child(streak)
+	_streaks.append(streak)
+
+
 func _add_light(color: Color, pos: Vector3, reach: float) -> void:
 	_light = OmniLight3D.new()
 	_light.name = "TrailLight"
@@ -561,14 +638,13 @@ func _update_ribbons() -> void:
 
 
 ## [param lit]: 0 apagada (parado fora da garagem) a 1.
-func _update_light(f: float, lit: float, delta: float) -> void:
+func _update_light(f: float, lit: float, _delta: float) -> void:
 	if _light == null:
 		return
-	if effect == "lightning":
-		# Clarões curtos e aleatórios
-		if randf() < delta * (3.0 + 9.0 * f) * lit:
-			_light_energy = randf_range(3.0, 6.0)
-		_light_energy = maxf(_light_energy - delta * 40.0, 0.0)
+	if effect == "volt":
+		# Pisca aos saltos, como os raios do chão (um valor sorteado 12 vezes por segundo)
+		var flick := 0.35 + 0.65 * fposmod(sin(floorf(_time * 12.0) * 12.9898) * 43758.5453, 1.0)
+		_light_energy = (1.0 + 2.2 * f) * lit * flick
 	else:
 		_light_energy = (1.0 + 2.2 * f) * lit * (0.75 + 0.25 * sin(_time * 23.0) * sin(_time * 7.3 + 1.0))
 	_light.light_energy = _light_energy
@@ -578,8 +654,11 @@ func _update_light(f: float, lit: float, delta: float) -> void:
 # ---------------------------------------------------------------------------
 # Ícone (Estúdio, Galeria, roleta)
 # ---------------------------------------------------------------------------
-## Desenha o ícone de um efeito num retângulo (2D, à mão).
+## Desenha o ícone de um efeito (aura ou efeito extra) num retângulo: a imagem da folha "loja"
+## (trail_<id>) ou, sem ela, o desenho à mão.
 static func draw_icon(ci: CanvasItem, id: String, r: Rect2, alpha := 1.0) -> void:
+	if preload("res://scripts/ui/icon_atlas.gd").draw_fit(ci, "loja", "trail_" + id, r, Color(1, 1, 1, alpha)):
+		return
 	var c := r.get_center()
 	var s := minf(r.size.x, r.size.y) / 46.0
 	var a := alpha
@@ -607,6 +686,29 @@ static func draw_icon(ci: CanvasItem, id: String, r: Rect2, alpha := 1.0) -> voi
 					var pts := PackedVector2Array([base + Vector2(-8 * k, 0) * s, base + Vector2(-7 * k, -10 * h * k) * s,
 						base + Vector2(-1, -30 * h * k) * s, base + Vector2(3 * k, -16 * h * k) * s, base + Vector2(8 * k, -8 * h * k) * s,
 						base + Vector2(7 * k, 0) * s])
+					ci.draw_colored_polygon(pts, Color(layer[0], a))
+		"volt":
+			# Um raio correndo deitado no asfalto, com faíscas pulando dele
+			ci.draw_rect(Rect2(c + Vector2(-26, 13) * s, Vector2(52, 3) * s), Color(0.3, 0.36, 0.48, 0.6 * a))
+			var path := PackedVector2Array([Vector2(-25, 10), Vector2(-15, 1), Vector2(-9, 9), Vector2(1, -3), Vector2(7, 8),
+				Vector2(16, -1), Vector2(25, 7)])
+			for i in path.size():
+				path[i] = c + path[i] * s
+			ci.draw_polyline(path, Color("8fd8ff", 0.45 * a), 6.0 * s, true)
+			ci.draw_polyline(path, Color("ffffff", a), 2.2 * s, true)
+			for sp: Vector2 in [Vector2(-18, -9), Vector2(4, -15), Vector2(19, -11)]:
+				ci.draw_line(c + sp * s, c + (sp + Vector2(2, -6)) * s, Color("b48cff", a), 1.6 * s)
+		"exhaust_fire":
+			# Duas saídas de escapamento (à esquerda) soltando chamas para a direita
+			for row: float in [-9.0, 9.0]:
+				var base := c + Vector2(-20, row) * s
+				ci.draw_rect(Rect2(base + Vector2(-4, -4.5) * s, Vector2(9, 9) * s), Color(0.55, 0.6, 0.68, a))
+				ci.draw_rect(Rect2(base + Vector2(3, -3) * s, Vector2(3, 6) * s), Color(0.12, 0.13, 0.17, a))
+				for layer in [[Color("e8360a"), 1.0], [Color("ff8a1a"), 0.72], [Color("ffe08a"), 0.42]]:
+					var k: float = layer[1]
+					var lean := (-2.0 if row < 0.0 else 2.0) * (1.0 - k)
+					var pts := PackedVector2Array([base + Vector2(6, -6.5 * k) * s, base + Vector2(6 + 16 * k, -7.5 * k) * s,
+						base + Vector2(6 + 38 * k, lean) * s, base + Vector2(6 + 18 * k, 7.0 * k) * s, base + Vector2(6, 6.5 * k) * s])
 					ci.draw_colored_polygon(pts, Color(layer[0], a))
 		"lightning":
 			var bolt := PackedVector2Array([Vector2(4, -26), Vector2(-8, -2), Vector2(2, -2), Vector2(-6, 26), Vector2(12, -6),

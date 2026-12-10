@@ -49,3 +49,13 @@ sudo docker compose logs -f server
 O Compose sobe o `libsql-server` (o servidor do Turso) sem porta publicada: só o servidor do jogo o
 alcança. Os dados ficam no volume `speedoru_db-data`, e as skins enviadas pelos jogadores no
 `speedoru_server-data`. Para usar o Turso na nuvem, veja o comentário no `compose.yml`.
+
+## Desligamento automático
+
+A VM se desliga sozinha depois de 60 min sem ninguém jogando: o `speedoru-idle.timer` roda o
+`speedoru-idle-check` a cada minuto, que conta as conexões UDP na porta 7350 com resposta do
+servidor (ASSURED no conntrack) e as salas correndo no log. A contagem recomeça a cada boot, então a
+VM recém-ligada tem 1 hora de folga. Para instalar ou mudar o limite, copie `idle-shutdown/` para a
+VM e rode `sudo bash install.sh [minutos]`. Para pausar (um deploy longo, por exemplo):
+`sudo touch /etc/speedoru-idle.disable` (apague o arquivo para voltar). Log:
+`journalctl -t speedoru-idle`.

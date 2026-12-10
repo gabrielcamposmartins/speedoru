@@ -29,6 +29,13 @@ const Weather := preload("res://scripts/race/weather.gd")
 const TyreStock := preload("res://scripts/net/tyre_stock.gd")
 
 static var tab := "rooms"
+## Sala: "stage" = a vitrine (os carros dos pilotos na garagem) ou "settings" = os ajustes da sala
+## (pista, voltas, classificatória, senha), na tela de duas colunas.
+static var room_view := "stage"
+## Sala em lista (mais de quatro pilotos): o piloto escolhido, cujo cartão e carro aparecem.
+static var stage_pick := ""
+## Até quantos pilotos a sala mostra os carros lado a lado; acima disso, a lista.
+const STAGE_ROW_MAX := 4
 ## Aba Servidor: a engrenagem está aberta (outro endereço, salvos, histórico e hospedar)?
 static var server_advanced := false
 ## Última sonda do servidor oficial ("", "checking", "up", "down") e quando foi (ms).
@@ -54,6 +61,9 @@ var _confirm_remove := ""
 var _rebuild_queued := false
 ## Sala em que o jogador está (para saber quando ele entra/sai, e não a cada atualização dela).
 var _room_id := ""
+## A vitrine da sala (fora do painel, sobre a garagem) e o modo dela: "row" ou "list".
+var _stage: Control
+var stage_mode := ""
 ## Carrossel de pistas da sala (o novo, ao refazer a tela, continua o giro deste).
 var _carousel: TrackCarousel
 ## Torneio: a pista que o carrossel mostra agora (a que o botão ADICIONAR põe na lista).
@@ -133,6 +143,10 @@ func _queue_rebuild() -> void:
 
 func _focusables() -> Array[Control]:
 	var out: Array[Control] = []
+	if is_instance_valid(_stage) and not _stage.is_queued_for_deletion():
+		# (na vitrine o painel está escondido: os controles são os dela)
+		_collect_focusable(_stage, out)
+		return out
 	_collect_focusable(self, out)
 	return out
 
@@ -237,6 +251,10 @@ func _on_message(type: String, data: Dictionary) -> void:
 			var id := str((data.get("room", {}) as Dictionary).get("id", ""))
 			var moved := id != _room_id
 			_room_id = id
+			if moved:
+				# (sala nova: abre na vitrine)
+				room_view = "stage"
+				stage_pick = ""
 			if tab == "rooms" or (moved and tab in ["party", "friends"]):
 				_queue_rebuild()
 		"party":
@@ -257,10 +275,16 @@ func _rebuild() -> void:
 	for c in _footer.get_children():
 		c.queue_free()
 	_footer.visible = false
+	_clear_stage()
 	# A sala ocupa a tela quase toda (cards dos pilotos ao lado dos ajustes); as outras abas, o
 	# painel normal. As dicas do controle e o que os botões fazem recomeçam a cada montagem.
 	var in_room: bool = net != null and net.online and tab == "rooms" and not (net.room as Dictionary).is_empty()
 	ui.set_wide(in_room, 0.62, true)
+	# Na vitrine da sala o painel some e a garagem mostra os carros dos pilotos
+	var stage: bool = in_room and room_view == "stage"
+	ui.set_stage(stage)
+	if not stage and ui.menu and ui.menu.has_method("hide_lobby"):
+		ui.menu.call("hide_lobby")
 	ui.pad_actions = {}
 	ui.set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"]])
 	if net == null or not net.online:
@@ -311,7 +335,10 @@ func _rebuild() -> void:
 	match tab:
 		"rooms":
 			if net.room.is_empty():
+				room_view = "stage"
 				_build_lobby()
+			elif room_view == "stage":
+				_build_room_stage()
 			else:
 				_build_room()
 		"friends":
@@ -1058,7 +1085,7 @@ func _build_room() -> void:
 	top.add_child(_label(state_text, "RetroMuted"))
 	# Duas colunas: a corrida (pista, torneio, ajustes) | os pilotos (cards) e as ações
 	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 18)
+	cols.add_theme_constant_override("separation", 10)
 	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_child(cols)
 	var left := VBoxContainer.new()
@@ -1088,6 +1115,398 @@ func _link_room() -> void:
 	if net == null or (net.room as Dictionary).is_empty() or tab != "rooms":
 		return
 	link_spatial([_tabs, _content, _footer])
+
+
+# ---------------------------------------------------------------------------
+# Sala em vitrine
+# ---------------------------------------------------------------------------
+func _clear_stage() -> void:
+	if is_instance_valid(_stage):
+		_stage.queue_free()
+	_stage = null
+
+
+func _exit_tree() -> void:
+	_clear_stage()
+
+
+## O visual do carro de um membro da sala: o próprio vem do perfil deste aparelho (muda na hora); o
+## dos outros, do que o servidor manda ("car"; servidor antigo não manda: carro padrão).
+func _member_look(m: Dictionary, me: String) -> Dictionary:
+	if str(m.get("id", "")) == me:
+		var profile := get_node_or_null("/root/Profile") as PlayerProfile
+		if profile:
+			return PlayerProfile.look_of(profile.equipped)
+	var look: Variant = m.get("car")
+	return (look as Dictionary) if look is Dictionary else {}
+
+
+## Estado do piloto na sala: PRONTO (verde) ou AGUARDANDO...
+func _stage_chip(m: Dictionary) -> PanelContainer:
+	var ready: bool = m.get("ready", false)
+	var chip := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Retro.c("good") if ready else Color(Retro.c("bg"), 0.85)
+	sb.border_color = Retro.c("good") if ready else Retro.c("muted")
+	sb.set_border_width_all(1)
+	sb.content_margin_left = 18.0
+	sb.content_margin_right = 18.0
+	sb.content_margin_top = 5.0
+	sb.content_margin_bottom = 5.0
+	chip.add_theme_stylebox_override("panel", sb)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := _label("✓ PRONTO" if ready else "AGUARDANDO...", "", 12, Retro.c("bg") if ready else Retro.c("text_2"))
+	l.add_theme_font_override("font", Retro.display(800))
+	chip.add_child(l)
+	return chip
+
+
+## Linha de um piloto na lista (sala com mais de quatro): coroa do anfitrião, ícone, nome, nível,
+## comportamento e pronto. Clicar escolhe o piloto, cujo carro aparece na garagem.
+func _stage_row(m: Dictionary, me: String, selected: bool) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 46)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.set_meta("member", str(m["id"]))
+	if selected:
+		b.theme_type_variation = "PrimaryButton"
+	b.pressed.connect(func() -> void:
+		stage_pick = str(m["id"])
+		_queue_rebuild())
+	var h := HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 10.0
+	h.offset_right = -12.0
+	h.add_theme_constant_override("separation", 10)
+	b.add_child(h)
+	var crown := _label("♛" if m.get("host", false) else "", "", 18, Retro.c("warn"))
+	crown.custom_minimum_size = Vector2(22, 0)
+	crown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_child(crown)
+	var icon := StageIcon.new()
+	icon.art = ShopCatalog.card_art(str(m.get("icon", "")), "icon")
+	h.add_child(icon)
+	var name_l := _label(str(m.get("name", "")), "", 15)
+	name_l.add_theme_font_override("font", Retro.body(700))
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_l.clip_text = true
+	if str(m["id"]) == me and not selected:
+		name_l.add_theme_color_override("font_color", Retro.c("accent_2"))
+	h.add_child(name_l)
+	if m.get("spectator", false):
+		h.add_child(_label("OBSERVADOR", "RetroMuted", 11))
+	else:
+		h.add_child(_label("NV %d" % int(m.get("level", 1)), "" if selected else "RetroMuted", 12))
+		var score := int(m.get("behavior", Behavior.START))
+		var bl := _label(str(score), "", 14, Retro.c("text") if selected else Retro.c(Behavior.band_color_token(score)))
+		bl.custom_minimum_size = Vector2(30, 0)
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		bl.tooltip_text = "Comportamento %d (%s)" % [score, Behavior.band_name(score)]
+		h.add_child(bl)
+		var ready: bool = m.get("ready", false)
+		var rl := _label("✓" if ready else "…", "", 16, Retro.c("text") if selected else (Retro.c("good") if ready else Retro.c("muted")))
+		rl.custom_minimum_size = Vector2(20, 0)
+		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		h.add_child(rl)
+	for c in h.get_children():
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		(c as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+## Sala em vitrine. Até quatro pilotos: os carros lado a lado na garagem, com o cartão de cada um
+## por cima e o estado embaixo. Mais de quatro: a lista dos pilotos à esquerda e, à direita, o
+## cartão e o carro do escolhido. Em cima, o nome da sala e o resumo da corrida; embaixo, as ações.
+## Os ajustes da sala ficam em CONFIGURAÇÕES DA SALA (a tela de duas colunas).
+func _build_room_stage() -> void:
+	var room: Dictionary = net.room
+	var me: String = net.account.get("id", "")
+	var host: bool = room.get("host", "") == me
+	var st: Dictionary = room.get("settings", {})
+	var lobby: bool = room.get("state", "lobby") == "lobby"
+	var custom: bool = room.get("kind", "") == "custom"
+	var tour: Array = (st.get("tournament", []) as Array) if st.get("tournament") is Array else []
+	var members: Array = room.get("members", [])
+	var racers: Array = members.filter(func(m: Dictionary) -> bool: return not m.get("spectator", false))
+	var watchers: Array = members.filter(func(m: Dictionary) -> bool: return m.get("spectator", false))
+	var seats := int(st.get("max", NetProtocol.MAX_ROOM_PLAYERS))
+	stage_mode = "row" if racers.size() <= STAGE_ROW_MAX else "list"
+	_stage = Control.new()
+	_stage.name = "RoomStage"
+	_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui._body.add_child(_stage)
+	# Cabeçalho: a sala e o resumo da corrida
+	var top := PanelContainer.new()
+	top.name = "StageTop"
+	top.add_theme_stylebox_override("panel", Retro.panel_style(10.0, 0.86))
+	top.anchor_right = 1.0
+	top.offset_left = 24.0
+	top.offset_right = -24.0
+	top.offset_top = 14.0
+	top.offset_bottom = 62.0
+	_stage.add_child(top)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 10)
+	top.add_child(bar)
+	var title := _label("SALA: " + ("🔒 " if room.get("locked", false) else "") + str(room.get("name", "")), "", 20)
+	title.name = "StageTitle"
+	title.add_theme_font_override("font", Retro.display(800))
+	bar.add_child(title)
+	var track_id := str(st.get("track", "monza"))
+	var chips: Array[String] = []
+	chips.append(("TORNEIO · %d PISTAS" % tour.size()) if not tour.is_empty() else "CORRIDA ÚNICA")
+	if tour.is_empty():
+		chips.append(RaceSettings.track_name(track_id).to_upper())
+		for cat: Array in RaceSettings.CATEGORIES:
+			if cat[0] == RaceSettings.category_of(track_id):
+				chips.append(str(cat[1]).to_upper())
+	chips.append("%d VOLTAS" % int(st.get("laps", 5)))
+	for text in chips:
+		var tag := Retro.tag_label(text, 11)
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.add_child(tag)
+	_spacer(bar)
+	if not lobby:
+		bar.add_child(_label("Em corrida", "RetroMuted"))
+	var count := _label("%d/%d JOGADORES%s" % [racers.size(), seats,
+		("  ·  %d OBSERVADOR%s" % [watchers.size(), "ES" if watchers.size() > 1 else ""]) if not watchers.is_empty() else ""], "", 14)
+	count.name = "StageCount"
+	count.add_theme_font_override("font", Retro.display(700))
+	bar.add_child(count)
+	if stage_mode == "row":
+		# Os carros lado a lado: cartão por cima, estado embaixo (as posições vêm da câmera da garagem)
+		var looks: Array = []
+		for i in STAGE_ROW_MAX:
+			if i < racers.size():
+				var m: Dictionary = racers[i]
+				looks.append(_member_look(m, me))
+				var card := PLAYER_CARD.new()
+				card.name = "StageCard%d" % i
+				card.compact = true
+				var d := m.duplicate()
+				d["me"] = m["id"] == me
+				d["host"] = false
+				card.data = d
+				if m.get("host", false):
+					var crown := _label("♛", "", 22, Retro.c("warn"))
+					crown.name = "StageCrown%d" % i
+					crown.tooltip_text = "Anfitrião da sala"
+					crown.mouse_filter = Control.MOUSE_FILTER_PASS
+					_stage.add_child(crown)
+				card.tooltip_text = "Comportamento %d (%s): decide a posição de largada." % [int(m.get("behavior", Behavior.START)),
+					Behavior.band_name(int(m.get("behavior", Behavior.START)))]
+				_stage.add_child(card)
+				var chip := _stage_chip(m)
+				chip.name = "StageStatus%d" % i
+				_stage.add_child(chip)
+			else:
+				looks.append(null)
+				if i < seats:
+					var free := _label("Vaga livre", "RetroMuted", 13)
+					free.name = "StageFree%d" % i
+					_stage.add_child(free)
+		if ui.menu and ui.menu.has_method("show_lobby"):
+			ui.menu.call("show_lobby", "row", looks)
+	else:
+		# A lista dos pilotos e, ao lado, o cartão e o carro do escolhido
+		var pick := stage_pick
+		if not members.any(func(m: Dictionary) -> bool: return str(m["id"]) == pick):
+			pick = me if members.any(func(m: Dictionary) -> bool: return str(m["id"]) == me) else str(members[0]["id"])
+		stage_pick = pick
+		var list_panel := PanelContainer.new()
+		list_panel.name = "StageList"
+		list_panel.add_theme_stylebox_override("panel", Retro.panel_style(12.0, 0.86))
+		list_panel.anchor_right = 0.44
+		list_panel.anchor_bottom = 1.0
+		list_panel.offset_left = 24.0
+		list_panel.offset_top = 76.0
+		list_panel.offset_bottom = -96.0
+		_stage.add_child(list_panel)
+		var scroll := ScrollContainer.new()
+		scroll.follow_focus = true
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		list_panel.add_child(scroll)
+		var rows := VBoxContainer.new()
+		rows.name = "Rows"
+		rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rows.add_theme_constant_override("separation", 4)
+		scroll.add_child(rows)
+		var chosen := {}
+		for m: Dictionary in racers + watchers:
+			rows.add_child(_stage_row(m, me, str(m["id"]) == pick))
+			if str(m["id"]) == pick:
+				chosen = m
+		for k in clampi(seats - racers.size(), 0, 2):
+			var free := _label("      Vaga livre", "RetroMuted", 13)
+			free.custom_minimum_size = Vector2(0, 40)
+			free.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			rows.add_child(free)
+		var card := PLAYER_CARD.new()
+		card.name = "StageCard"
+		var d := chosen.duplicate()
+		d["me"] = str(chosen.get("id", "")) == me
+		card.data = d
+		card.anchor_left = 0.47
+		card.anchor_right = 0.47
+		card.offset_top = 84.0
+		card.offset_right = 320.0
+		card.offset_bottom = 176.0
+		_stage.add_child(card)
+		if not chosen.get("spectator", false):
+			var chip := _stage_chip(chosen)
+			chip.name = "StageStatus"
+			chip.anchor_left = 0.47
+			chip.anchor_right = 0.47
+			chip.offset_left = 332.0
+			chip.offset_top = 112.0
+			_stage.add_child(chip)
+		if ui.menu and ui.menu.has_method("show_lobby"):
+			ui.menu.call("show_lobby", "single", [_member_look(chosen, me)])
+			ui.menu.set("car_shift", 0.24)
+	# Ações
+	var actions := HBoxContainer.new()
+	actions.name = "StageActions"
+	actions.anchor_top = 1.0
+	actions.anchor_bottom = 1.0
+	actions.anchor_right = 1.0
+	actions.offset_left = 24.0
+	actions.offset_right = -24.0
+	actions.offset_top = -84.0
+	actions.offset_bottom = -42.0
+	actions.add_theme_constant_override("separation", 10)
+	_stage.add_child(actions)
+	var cfg := _button("⚙  CONFIGURAÇÕES DA SALA", func() -> void:
+		room_view = "settings"
+		_rebuild()
+		ui._focus_screen.call_deferred(), false, 270)
+	cfg.name = "SettingsButton"
+	cfg.tooltip_text = "Pista, voltas, classificatória, senha e as outras abas (amigos, grupo, missões, ranking)"
+	actions.add_child(cfg)
+	var leave := _button("Sair da sala", func() -> void: _ask("room_leave"), false, 130)
+	leave.name = "LeaveButton"
+	actions.add_child(leave)
+	_spacer(actions)
+	var my_ready := false
+	var watching := false
+	for m: Dictionary in members:
+		if str(m["id"]) == me:
+			my_ready = m.get("ready", false)
+			watching = m.get("spectator", false)
+	var hints := [[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Abas"]]
+	if lobby:
+		var starter: bool = host and room.get("kind", "") != "queue"
+		if room.get("kind", "") != "queue":
+			var wb := _button("CORRER" if watching else "SÓ ASSISTIR", func() -> void: _ask("room_spectate", {"on": not watching}), false, 140)
+			wb.name = "WatchButton"
+			wb.tooltip_text = "Voltar a correr na próxima largada" if watching else "Entrar na corrida só como observador (sem carro)"
+			actions.add_child(wb)
+		if custom:
+			var inv := _button("CONVIDAR", func() -> void: _stage_invite(), false, 150)
+			inv.name = "InviteButton"
+			inv.tooltip_text = "Chamar um amigo que está online para esta sala"
+			actions.add_child(inv)
+		if not watching:
+			var rb := _button("✔ PRONTO" if my_ready else "MARCAR PRONTO", func() -> void: _ask("room_ready", {"ready": not my_ready}), not my_ready and not starter, 190)
+			rb.name = "ReadyButton"
+			actions.add_child(rb)
+			# Controle: quem não larga a sala marca pronto com Start; o anfitrião, com Triângulo/Y
+			if not starter:
+				ui._pad_primary(rb)
+				hints.append([JOY_BUTTON_START, "Pronto"])
+			elif not ui.pad_actions.has(JOY_BUTTON_Y):
+				ui._pad_primary(rb, JOY_BUTTON_Y)
+		if starter:
+			var go := _button("INICIAR TORNEIO" if not tour.is_empty() else "INICIAR CORRIDA", func() -> void: _ask("room_start"), true, 230)
+			go.name = "StartButton"
+			actions.add_child(go)
+			ui._pad_primary(go)
+			hints.append([JOY_BUTTON_START, "Iniciar"])
+	else:
+		actions.add_child(_label("A corrida desta sala está acontecendo.", "RetroMuted"))
+	for c in actions.get_children():
+		if c is Button:
+			(c as Button).custom_minimum_size.y = 42.0
+	ui.set_hints(hints)
+	_stage.resized.connect(_place_stage)
+	_link_stage()
+	if _friends.is_empty():
+		net.send_to_server("friends")
+
+
+## Põe os cartões e os estados sobre os carros (modo de até quatro pilotos): as posições vêm da
+## câmera da garagem (MainMenu.lobby_anchor).
+func _place_stage() -> void:
+	if not is_instance_valid(_stage) or stage_mode != "row" or ui.menu == null or not ui.menu.has_method("lobby_anchor"):
+		return
+	for i in STAGE_ROW_MAX:
+		var top: Vector2 = ui.menu.call("lobby_anchor", i, "top")
+		var bottom: Vector2 = ui.menu.call("lobby_anchor", i, "bottom")
+		var card := _stage.get_node_or_null("StageCard%d" % i) as Control
+		if card:
+			var cs := card.get_combined_minimum_size()
+			card.size = cs
+			card.position = Vector2(top.x - cs.x * 0.5, top.y - cs.y)
+			var crown := _stage.get_node_or_null("StageCrown%d" % i) as Control
+			if crown:
+				crown.position = card.position + Vector2(14.0, -26.0)
+		var chip := _stage.get_node_or_null("StageStatus%d" % i) as Control
+		if chip:
+			var hs := chip.get_combined_minimum_size()
+			chip.size = hs
+			chip.position = Vector2(bottom.x - hs.x * 0.5, bottom.y)
+		var free := _stage.get_node_or_null("StageFree%d" % i) as Control
+		if free:
+			var fs := free.get_combined_minimum_size()
+			free.position = Vector2(top.x - fs.x * 0.5, top.y + 40.0)
+
+
+## Controle na vitrine: os quatro lados pela posição na tela, assim que ela assentar.
+func _link_stage() -> void:
+	for i in 2:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	if is_instance_valid(_stage) and _stage.is_inside_tree():
+		_place_stage()
+		link_spatial([_stage])
+
+
+## CONVIDAR (vitrine): a lista dos amigos online que não estão correndo nem nesta sala.
+func _stage_invite() -> void:
+	var room: Dictionary = net.room
+	var online_friends := (_friends.get("friends", []) as Array).filter(func(f: Dictionary) -> bool:
+		return f["online"] and not f["in_race"] and not (room.get("members", []) as Array).any(func(m: Dictionary) -> bool: return m["id"] == f["id"]))
+	if online_friends.is_empty():
+		ui.toast("Nenhum amigo online para convidar agora.")
+		return
+	if not is_instance_valid(_stage):
+		return
+	var pm := PopupMenu.new()
+	for f: Dictionary in online_friends:
+		pm.add_item(str(f["name"]))
+	pm.id_pressed.connect(func(i: int) -> void:
+		var r := await _ask("room_invite", {"id": online_friends[i]["id"]})
+		if r.get("ok", false):
+			ui.toast("Convite enviado"))
+	pm.popup_hide.connect(pm.queue_free)
+	_stage.add_child(pm)
+	var anchor := _stage.get_node_or_null("StageActions/InviteButton") as Control
+	var at := Vector2i(anchor.get_screen_position()) if anchor else Vector2i(200, 200)
+	pm.popup(Rect2i(at - Vector2i(0, 28 * online_friends.size() + 16), Vector2i(220, 0)))
+
+
+## Ícone do card de um piloto (linha da lista).
+class StageIcon extends Control:
+	var art := ""
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(34, 34)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		preload("res://scripts/ui/card_art.gd").icon(self, art, Rect2(Vector2.ZERO, size))
 
 
 ## Coluna da corrida: modo (corrida única ou torneio), pista(s) e ajustes.
@@ -1139,7 +1558,7 @@ func _build_room_race(box: VBoxContainer, room: Dictionary, st: Dictionary, tour
 		_build_tour_list(box, tour, editable, st, room)
 	var grid := GridContainer.new()
 	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 6)
 	box.add_child(grid)
 	_setting(grid, "Voltas", NetProtocol.ROOM_LAPS.map(func(x: int) -> String: return str(x)), NetProtocol.ROOM_LAPS.find(int(st.get("laps", 5))), editable,
@@ -1288,6 +1707,8 @@ func _build_room_players(box: VBoxContainer, room: Dictionary, st: Dictionary, m
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(cell)
 		var card := PLAYER_CARD.new()
+		# (versão baixa: os cartões grandes ficam na vitrine da sala, e as duas colunas cabem na tela)
+		card.compact = true
 		var d := m.duplicate()
 		d["me"] = m["id"] == me
 		card.data = d
@@ -1322,7 +1743,7 @@ func _build_room_players(box: VBoxContainer, room: Dictionary, st: Dictionary, m
 	for k in mini(free, maxi(4 - all_members.size(), 0) + (all_members.size() % 2)):
 		var slot := PanelContainer.new()
 		slot.add_theme_stylebox_override("panel", Retro.panel_style(6.0, 0.25))
-		slot.custom_minimum_size = Vector2(0, 92)
+		slot.custom_minimum_size = Vector2(0, 62)
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var l := _label("lugar vago", "RetroMuted", 12)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1350,7 +1771,7 @@ func _build_room_players(box: VBoxContainer, room: Dictionary, st: Dictionary, m
 	box.add_child(_label("CLASSIFICATÓRIA", "RetroKicker"))
 	var qgrid := GridContainer.new()
 	qgrid.columns = 4
-	qgrid.add_theme_constant_override("h_separation", 12)
+	qgrid.add_theme_constant_override("h_separation", 8)
 	qgrid.add_theme_constant_override("v_separation", 6)
 	box.add_child(qgrid)
 	_setting(qgrid, "Voltas", RaceSettings.QUALI_LAP_NAMES, int(st.get("quali_laps", 0)), editable,
@@ -1374,6 +1795,13 @@ func _build_room_players(box: VBoxContainer, room: Dictionary, st: Dictionary, m
 	# Ações: no rodapé do painel, sempre à vista
 	var actions := _footer
 	_footer.visible = true
+	var back_stage := _button("◄ VER A SALA", func() -> void:
+		room_view = "stage"
+		_rebuild()
+		ui._focus_screen.call_deferred(), false, 150)
+	back_stage.name = "StageButton"
+	back_stage.tooltip_text = "Voltar à vitrine da sala (os carros dos pilotos)"
+	actions.add_child(back_stage)
 	var my_ready := false
 	var watching := false
 	for m: Dictionary in room.get("members", []):

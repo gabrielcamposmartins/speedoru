@@ -28,7 +28,10 @@ extends RefCounted
 ## um cliente antigo ficaria com a pista seca enquanto o servidor a molha).
 ## 16: mais esterço em baixa velocidade (a física mudou: um cliente antigo preveria outro carro),
 ## comando "give_up" (desistir depois da bandeirada) e a volta de aquecimento sem segurar ninguém.
-const VERSION := 16
+## 17: catálogo novo da loja (body kits, peças novas, efeitos extras, sons e auras: um cliente antigo não
+## conhece os itens que o servidor sorteia), o visual do carro de cada piloto na sala ("car") e os
+## efeitos extras no equipamento ("fx", "fx_colors").
+const VERSION := 17
 ## O servidor aceita o carro (skins, peças e engenharia) que o jogador traz do aparelho, sem
 ## conferir se a conta tem os itens.
 ## PENDENTE (produção): desligar e validar no servidor que a conta tem as skins e peças.

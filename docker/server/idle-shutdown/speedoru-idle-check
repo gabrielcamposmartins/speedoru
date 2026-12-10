@@ -1,0 +1,43 @@
+#!/bin/bash
+# Desliga a VM do servidor do Speedoru depois de IDLE_MIN minutos sem ninguém jogando.
+# Roda a cada minuto pelo speedoru-idle.timer (systemd). Instalação: docker/server/idle-shutdown/install.sh
+#
+# "Alguém jogando" = uma conexão UDP na porta 7350 com tráfego nos dois sentidos (ASSURED na tabela
+# do conntrack; o cliente ENet manda ping o tempo todo enquanto está conectado, e a entrada some uns
+# 2 min depois do último pacote) ou uma sala correndo no último log do servidor. Pacote solto de
+# scanner da internet não conta: o servidor não responde, e a entrada fica UNREPLIED.
+#
+# O relógio da última atividade fica em /run (some a cada boot): a VM recém-ligada tem IDLE_MIN
+# minutos de folga mesmo sem ninguém entrar.
+#
+# Para pausar sem desinstalar: sudo touch /etc/speedoru-idle.disable   (apague para voltar)
+# Log: journalctl -t speedoru-idle
+
+IDLE_MIN=60
+[ -r /etc/default/speedoru-idle ] && . /etc/default/speedoru-idle
+
+STATE_DIR=/run/speedoru-idle
+LAST="$STATE_DIR/last-activity"
+mkdir -p "$STATE_DIR"
+now=$(date +%s)
+[ -s "$LAST" ] || echo "$now" > "$LAST"
+
+conexoes=$(grep 'dport=7350 ' /proc/net/nf_conntrack 2>/dev/null | grep -c 'ASSURED')
+salas=$(cd /srv/speedoru 2>/dev/null && docker compose logs --since 3m server 2>/dev/null |
+    grep -o 'salas correndo: [0-9]*' | tail -1 | grep -o '[0-9]*$')
+
+if [ "${conexoes:-0}" -gt 0 ] || [ "${salas:-0}" -gt 0 ]; then
+    echo "$now" > "$LAST"
+    exit 0
+fi
+
+parado=$(( (now - $(cat "$LAST")) / 60 ))
+if [ -e /etc/speedoru-idle.disable ]; then
+    exit 0
+fi
+if [ "$parado" -ge "$IDLE_MIN" ]; then
+    logger -t speedoru-idle "ninguém jogando há $parado min (limite $IDLE_MIN): desligando a VM"
+    systemctl poweroff
+elif [ $(( parado % 10 )) -eq 0 ] && [ "$parado" -gt 0 ]; then
+    logger -t speedoru-idle "ninguém jogando há $parado min (desliga com $IDLE_MIN)"
+fi

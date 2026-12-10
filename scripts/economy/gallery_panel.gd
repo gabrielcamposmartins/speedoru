@@ -5,12 +5,17 @@ extends HBoxContainer
 ##
 ## Responde "o que me falta e onde consigo": cada peça mostra a arte, a raridade e o estado
 ## ("✓" sua, "FALTA", "GRÁTIS"). Clicar numa peça mostra no carro como ficaria (sem equipar; a
-## câmera vai até a peça) e o cartão de detalhes: raridade, roleta onde cai, chance exata, quanto
-## devolve se sair repetida e o botão Equipar (se for sua) ou Ir à loja (se faltar).
+## câmera vai até a peça) e o cartão de detalhes: nome, raridade e roleta onde cai (com o estado, a
+## chance exata e quanto devolve se sair repetida no tooltip). O botão Equipar (se for sua) ou Ir à
+## loja (se faltar) fica embaixo da paginação.
 
-const TYPE_ICONS := {"part": "parts", "decal": "decals", "boost": "boost", "neon": "neon", "trail": "trail", "signal": "signal",
+const TYPE_ICONS := {"part": "parts", "kit": "kit", "decal": "decals", "boost": "boost", "neon": "neon", "trail": "trail", "fx": "fx", "signal": "signal",
 	"title": "title", "icon": "icon", "banner": "banner"}
+## Abas cujo pictograma é desenhado no código (StudioPanel.IconTab), sem imagem na folha "abas"
+## (nenhuma hoje: a dos body kits ganhou o pictograma dela).
+const CODE_ICONS: Array[String] = []
 const CardArt := preload("res://scripts/ui/card_art.gd")
+const IconAtlas := preload("res://scripts/ui/icon_atlas.gd")
 const PAGED_BOX := preload("res://scripts/ui/paged_box.gd")
 
 var type := "part"
@@ -25,12 +30,23 @@ var _tabs: VBoxContainer
 var _title: Label
 var _note: Label
 var _details: VBoxContainer
+## O botão do item escolhido (Equipar / Girar na roleta…): fica embaixo da paginação.
+var _action: VBoxContainer
 var _grid: GridContainer
+## Sub-abas da aba Peças (um botão por tipo de peça; a aberta é StudioPanel.part_slot), fora da paginação.
+var _subtabs: HFlowContainer
 ## Garagem do menu (ligar antes do setup): a grade de peças fica num paginador no lugar da rolagem
 ## e a coluna de abas em outro, compacto (como no Estúdio: StudioPanel.paged).
 var paged := false
 var pager: PAGED_BOX
 var tabs_pager: PAGED_BOX
+## Altura reservada ao cartão de detalhes quando a grade é paginada. O cartão só existe com uma peça
+## escolhida e muda de altura de peça para peça; sem a reserva, cada clique numa peça mudava o
+## espaço da grade e as páginas eram refeitas (a peça clicada ia parar em outra página). Se algum
+## cartão passar da reserva ela cresce uma vez e fica.
+const DETAILS_HEIGHT := 92.0
+const ACTION_HEIGHT := 34.0
+var _details_height := DETAILS_HEIGHT
 
 
 func setup(p_menu: Node = null) -> void:
@@ -58,9 +74,15 @@ func setup(p_menu: Node = null) -> void:
 	_note.theme_type_variation = "RetroMuted"
 	_note.add_theme_font_size_override("font_size", 12)
 	right.add_child(_note)
+	_subtabs = HFlowContainer.new()
+	_subtabs.name = "PartTabs"
+	_subtabs.add_theme_constant_override("h_separation", 4)
+	_subtabs.add_theme_constant_override("v_separation", 4)
+	_subtabs.visible = false
+	right.add_child(_subtabs)
 	_details = VBoxContainer.new()
 	_details.add_theme_constant_override("separation", 4)
-	_details.custom_minimum_size = Vector2(StudioPanel.TILE.x * 2 + 8, 0)
+	_details.custom_minimum_size = Vector2(StudioPanel.TILE.x * 2 + 8, _details_height if paged else 0.0)
 	right.add_child(_details)
 	_grid = GridContainer.new()
 	_grid.columns = 2
@@ -76,6 +98,11 @@ func setup(p_menu: Node = null) -> void:
 		pager.set_content(_grid)
 	else:
 		right.add_child(_grid)
+	# (altura reservada mesmo sem item escolhido: a grade não muda de tamanho a cada clique)
+	_action = VBoxContainer.new()
+	_action.name = "Action"
+	_action.custom_minimum_size = Vector2(0, ACTION_HEIGHT)
+	right.add_child(_action)
 	if not _profile.changed.is_connected(_rebuild_deferred):
 		_profile.changed.connect(_rebuild_deferred)
 	_rebuild()
@@ -113,6 +140,9 @@ func _rebuild() -> void:
 	_build_details()
 	for c in _grid.get_children():
 		c.queue_free()
+	for c in _subtabs.get_children():
+		c.queue_free()
+	_subtabs.visible = false
 	var ids := ShopCatalog.items_of_type(type)
 	if type == "part":
 		_build_parts(ids)
@@ -121,29 +151,41 @@ func _rebuild() -> void:
 		_grid.add_child(_tile(id))
 
 
-## Peças separadas por categoria (como no Estúdio): título do lugar do carro com quantas a conta
-## tem (as que vêm com o jogo não contam) e as peças dele.
+## Peças por tipo (como no Estúdio): uma sub-aba por lugar do carro e, na grade, as peças do lugar
+## aberto; a nota diz quantas a conta tem (as que vêm com o jogo não contam).
 func _build_parts(ids: Array[String]) -> void:
-	for slot in CarPartCatalog.all_slots():
-		var of_slot := ids.filter(func(id: String) -> bool: return ShopCatalog.item(id).get("slot", "") == slot)
-		if of_slot.is_empty():
-			continue
+	var present := []
+	for id in ids:
+		var s := str(ShopCatalog.item(id).get("slot", ""))
+		if s != "" and not s in present:
+			present.append(s)
+	var slots := StudioPanel.part_tab_slots(present)
+	if slots.is_empty():
+		return
+	if not StudioPanel.part_slot in slots:
+		StudioPanel.part_slot = slots[0]
+	var counts := {}
+	for s: String in slots:
 		var have := 0
 		var total := 0
-		for id: String in of_slot:
-			if not ShopCatalog.is_free(id):
+		for id in ids:
+			if str(ShopCatalog.item(id).get("slot", "")) == s and not ShopCatalog.is_free(id):
 				total += 1
 				have += 1 if _profile.owns(id) else 0
-		var head := Label.new()
-		head.text = "%s · %d de %d" % [CarPartCatalog.slot_label(slot).to_upper(), have, total]
-		head.theme_type_variation = "RetroKicker"
-		head.add_theme_font_size_override("font_size", 11)
-		_grid.add_child(head)
-		_grid.add_child(Control.new())
-		for id: String in of_slot:
+		counts[s] = "%d de %d" % [have, total]
+	StudioPanel.fill_part_tabs(_subtabs, slots, StudioPanel.part_slot, counts, func(s: String) -> void:
+		if s == StudioPanel.part_slot:
+			return
+		StudioPanel.part_slot = s
+		selected_id = ""
+		if pager:
+			pager.reset()
+		_rebuild())
+	var slot: String = StudioPanel.part_slot
+	_note.text = "%s · %s · as que vêm com o jogo não contam" % [StudioPanel.part_name(slot), counts[slot]]
+	for id in ids:
+		if str(ShopCatalog.item(id).get("slot", "")) == slot:
 			_grid.add_child(_tile(id))
-		if of_slot.size() % 2 == 1:
-			_grid.add_child(Control.new())
 
 
 func _tile(id: String) -> StudioPanel.OptionTile:
@@ -157,7 +199,7 @@ func _tile(id: String) -> StudioPanel.OptionTile:
 			t.art_kind = "livery"
 		"boost", "neon":
 			t.art_kind = "glow"
-		"trail":
+		"trail", "fx":
 			t.art_kind = "trail"
 		"signal", "title", "icon", "banner":
 			t.art_kind = it["type"]
@@ -165,6 +207,11 @@ func _tile(id: String) -> StudioPanel.OptionTile:
 			t.art_kind = "part"
 			t.part_slot = it["slot"]
 			t.part_variant = it["variant"]
+		"kit":
+			# (a arte do kit é a silhueta da cabine dele)
+			t.art_kind = "part"
+			t.part_slot = "halo"
+			t.part_variant = str(ShopCatalog.kit_parts(id).get("halo", ""))
 		"decal":
 			t.art_kind = "decal"
 			t.decal = CarDecals.texture(ShopCatalog.decal_of(id))
@@ -237,8 +284,33 @@ func _select(id: String) -> void:
 
 
 ## Cartão de detalhes da peça selecionada.
-func _build_details() -> void:
+## Confere se o cartão de detalhes coube na altura reservada (um quadro depois, com os textos já
+## quebrados em linhas); se não coube, a reserva cresce.
+func _fit_details() -> void:
+	if not paged or not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if not is_instance_valid(_details):
+		return
+	var need := 0.0
+	var count := 0
 	for c in _details.get_children():
+		var ctl := c as Control
+		if ctl == null or ctl.is_queued_for_deletion() or not ctl.visible:
+			continue
+		need += ctl.get_combined_minimum_size().y
+		count += 1
+	need += float(_details.get_theme_constant("separation")) * maxi(count - 1, 0)
+	if need > _details_height + 0.5:
+		_details_height = ceilf(need)
+		_details.custom_minimum_size.y = _details_height
+
+
+func _build_details() -> void:
+	_fit_details()
+	for c in _details.get_children():
+		c.queue_free()
+	for c in _action.get_children():
 		c.queue_free()
 	if selected_id == "":
 		var hint := Label.new()
@@ -254,7 +326,7 @@ func _build_details() -> void:
 	name_l.add_theme_font_override("font", Retro.body(700))
 	name_l.add_theme_font_size_override("font_size", 17)
 	_details.add_child(name_l)
-	var rarity_l := Label.new()
+	var rarity_l := StudioPanel.TipLabel.new()
 	rarity_l.add_theme_font_override("font", Retro.display(700))
 	rarity_l.add_theme_font_size_override("font_size", 11)
 	if free:
@@ -265,19 +337,40 @@ func _build_details() -> void:
 		rarity_l.add_theme_color_override("font_color", ShopCatalog.RARITY_COLORS[it["rarity"]])
 	_details.add_child(rarity_l)
 	if not free:
-		var info := Label.new()
+		# (estado, chance por giro e devolução da repetida: no tooltip da raridade)
 		var state := "✓ Sua" if owned else "Falta"
 		if _where(selected_id) != "":
 			state = ("✓ Sua, " if owned else "Sua, ") + _where(selected_id)
+		var tip_rows := [["Estado", state, Retro.c("good") if owned else Retro.c("text_2")]]
 		if ShopCatalog.is_exclusive(selected_id):
-			info.text = "%s · prêmio exclusivo (conquistas, missões da semana e roleta do vencedor)" % state
+			tip_rows.append(["Como ganhar", "prêmio exclusivo (conquistas, missões da semana e roleta do vencedor)"])
 		else:
-			info.text = "%s · chance %s por giro · repetida devolve %s" % [state,
-				ShopPanel._pct(ShopCatalog.chance_of(selected_id)), PlayerProfile.format_credits(ShopCatalog.refund_of(selected_id))]
-		info.add_theme_font_size_override("font_size", 12)
-		info.add_theme_color_override("font_color", Retro.c("good") if owned else Retro.c("text_2"))
-		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_details.add_child(info)
+			tip_rows.append(["Chance por giro", ShopPanel._pct(ShopCatalog.chance_of(selected_id))])
+			tip_rows.append(["Repetida devolve", PlayerProfile.format_credits(ShopCatalog.refund_of(selected_id))])
+		rarity_l.mouse_filter = Control.MOUSE_FILTER_STOP
+		rarity_l.tooltip_text = rarity_l.text
+		rarity_l.make_tip = func() -> Control: return Retro.make_tooltip(str(it["name"]), "", tip_rows)
+	if it["type"] == "kit":
+		# Body kit: o carro inteiro. Diz quais peças vêm e quantas a conta já tem
+		var kit := ShopCatalog.kit_parts(selected_id)
+		var have := 0
+		var names := []   # linhas do tooltip: [lugar, nome da peça, cor (verde = já sua)]
+		for slot: String in kit:
+			var mine: bool = _profile.owns(PlayerProfile.part_item(slot, str(kit[slot])))
+			names.append([CarPartCatalog.slot_label(slot), CarPartCatalog.variant_label(slot, str(kit[slot])) + (" ✓" if mine else ""),
+				Retro.c("good") if mine else Retro.c("text_2")])
+			if mine:
+				have += 1
+		var kl := StudioPanel.TipLabel.new()
+		kl.text = "O carro inteiro: %d peças (%d já suas). Quem ganha o kit ganha todas." % [kit.size(), have]
+		# (os nomes das peças ficam no tooltip: passe o mouse)
+		kl.mouse_filter = Control.MOUSE_FILTER_STOP
+		kl.tooltip_text = "Peças do kit"
+		kl.make_tip = func() -> Control: return Retro.make_tooltip("Peças do " + str(it["name"]), "", names)
+		kl.theme_type_variation = "RetroMuted"
+		kl.add_theme_font_size_override("font_size", 12)
+		kl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_details.add_child(kl)
 	if it["type"] == "part":
 		var st := Label.new()
 		st.text = _stats_text(it["slot"], it["variant"])
@@ -308,7 +401,8 @@ func _build_details() -> void:
 		b.pressed.connect(func() -> void:
 			if on_go_shop.is_valid():
 				on_go_shop.call(it["roulette"]))
-	_details.add_child(b)
+	b.name = "ActionButton"
+	_action.add_child(b)
 	var sep := HSeparator.new()
 	sep.add_theme_constant_override("separation", 10)
 	_details.add_child(sep)
@@ -325,8 +419,15 @@ func _equip(id: String) -> void:
 			_profile.set_neon(true)
 		"part":
 			_profile.equip_part(it["slot"], it["variant"])
+		"kit":
+			# O carro inteiro: equipa as oito peças do kit
+			var kit := ShopCatalog.kit_parts(id)
+			for slot: String in kit:
+				_profile.equip_part(slot, str(kit[slot]))
 		"trail":
 			_profile.equip_trail(id)
+		"fx":
+			_profile.equip_fx(id)
 		"signal":
 			_profile.equip_signal(id)
 		"title":
@@ -426,7 +527,7 @@ class ItemCard extends Control:
 					var w := minf(box.size.x, box.size.y * aspect)
 					ci.draw_texture_rect(tex, Rect2(box.get_center() - Vector2(w, w / aspect) * 0.5, Vector2(w, w / aspect)), false,
 						Color(1, 1, 1, dim))
-			"trail":
+			"trail", "fx":
 				# Abaixo do selo de raridade
 				CarParticles.draw_icon(ci, ShopCatalog.effect_of(id), Rect2(art.position.x, art.position.y + art.size.y * 0.22,
 					art.size.x, art.size.y * 0.78), dim)
@@ -442,6 +543,12 @@ class ItemCard extends Control:
 			"banner":
 				CardArt.banner(ci, ShopCatalog.card_art(id, "banner"), Rect2(art.position.x + 6.0, art.position.y + art.size.y * 0.32,
 					art.size.x - 12.0, art.size.y * 0.6), dim)
+			"kit":
+				# A silhueta da cabine do kit, abaixo do selo de raridade
+				var kbox := Rect2(art.position.x + 8.0, art.position.y + art.size.y * 0.32, art.size.x - 16.0, art.size.y * 0.6)
+				if not PartSilhouette.draw(ci, "halo", str(ShopCatalog.kit_parts(id).get("halo", "")), kbox, Color(1, 1, 1, dim)):
+					ci.draw_string(Retro.display(800), art.position + Vector2(0, art.size.y * 0.62), "BODY KIT", HORIZONTAL_ALIGNMENT_CENTER,
+						art.size.x, int(art.size.y * 0.2), Color(Retro.c("accent_2"), dim))
 			"part":
 				# Abaixo do selo de raridade
 				var box := Rect2(art.position.x + 8.0, art.position.y + art.size.y * 0.32, art.size.x - 16.0, art.size.y * 0.6)
@@ -452,6 +559,10 @@ class ItemCard extends Control:
 			_:
 				var c := art.get_center()
 				var rad := art.size.y * 0.36
+				# Brilho do boost e neon: a imagem em cinza da folha tingida com a cor do item
+				if it["type"] in ["boost", "neon"] and IconAtlas.draw_fit(ci, "loja", it["type"],
+						Rect2(art.position.x + 6.0, art.position.y + art.size.y * 0.24, art.size.x - 12.0, art.size.y * 0.72), Color(cols[0], dim)):
+					return
 				if it["type"] in ["boost", "neon"]:
 					for g in 4:
 						ci.draw_circle(c, rad * (1.6 - g * 0.15), Color(cols[0], 0.08 * dim))

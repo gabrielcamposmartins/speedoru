@@ -48,6 +48,7 @@ func _init() -> void:
 		"Metal": _toon(Color("b8bcc6"), 0.2, 0.8),
 		"Helmet": _toon(Color("ffd21f"), 0.18),
 		"Visor": _toon(Color("141a33"), 0.0, 0.5, 0.5),
+		"Glass": _glass(),
 		"Suit": _toon(Color("d81e2c"), 0.6),
 		"RacerSkin": _driver_skin(),
 		# Enfeites do formato de capacete: cor do capacete, cor 3 do carro e marfim (chifres)
@@ -192,6 +193,28 @@ static func _paint(slot: int, plain: bool) -> ShaderMaterial:
 static func _ornament(color: Color) -> StandardMaterial3D:
 	var mat := _toon(color, 1.0, 0.0, 0.3)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
+## Vidro dos cockpits fechados (Canopy, Canopy de caça, Aeroscreen): transparente, de leve fumê e um
+## pouco reflexivo. A mistura com alfa pré-multiplicado deixa o brilho e o reflexo do céu inteiros
+## por cima da transparência (com a mistura comum eles sumiriam junto com o alfa); só a face de fora
+## é desenhada.
+static func _glass() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_PREMULT_ALPHA
+	# (escuro e levemente fosco, como o dos carros de referência: quase preto, com brilho acetinado)
+	# O alfa daqui é o das bordas da frente do vidro; a cor de vértice do modelo (build_f1_car.py,
+	# glass_tint) clareia o vidro até o alto, onde o piloto está (alfa 0,82): um degradê.
+	mat.albedo_color = Color(0.02, 0.026, 0.038, 0.985)
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.28
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.5
+	mat.rim_enabled = true
+	mat.rim = 0.2
+	mat.rim_tint = 0.2
 	return mat
 
 

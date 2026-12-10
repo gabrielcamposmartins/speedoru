@@ -101,7 +101,7 @@ func _run() -> void:
 		await _physics(120)
 		await _shot("trail_%s_parked.png" % id)
 		car.remove_meta("showcase")
-		if id in ["fire", "lightning", "stars", "embers"]:
+		if id in ["fire", "volt", "stars", "embers"]:
 			daylight.time_of_day = DaylightPresets.TimeOfDay.NIGHT
 			_use_camera(cam)
 			_place(55.0)

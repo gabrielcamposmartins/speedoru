@@ -41,6 +41,12 @@ var _missions_card: Control
 ## Controle: o que cada botão faz na tela atual ({botão (JOY_BUTTON_* ou PAD.LT/RT): Callable}).
 ## Cada tela preenche ao ser montada; a barra de dicas do rodapé mostra o resumo (set_hints).
 var pad_actions := {}
+## Garagem: a interface recolhida, para inspecionar o carro (dois cliques fora dos painéis, ou
+## Y/Triângulo no controle; os mesmos, ou B/Esc, trazem de volta).
+var inspecting := false
+var _inspect_tip: Label
+## Deslocamento do carro na tela atual (volta a ele ao sair da inspeção, que centra o carro).
+var _car_shift := 0.26
 var _hints: Control
 var _trigger_down := {}
 ## Painel grande da tela atual (o criado por _panel) e a etiqueta dele: set_wide() os alarga.
@@ -103,6 +109,20 @@ func _ready() -> void:
 	_hints.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hints.position = Vector2(LEFT, -28)
 	_root.add_child(_hints)
+	# Garagem: como recolher a interface (fora do _root, para continuar à vista com ela recolhida)
+	_inspect_tip = Label.new()
+	_inspect_tip.theme = Retro.theme()
+	_inspect_tip.theme_type_variation = "RetroMuted"
+	_inspect_tip.add_theme_font_size_override("font_size", 12)
+	_inspect_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_inspect_tip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_inspect_tip.offset_left = -900.0
+	_inspect_tip.offset_top = -30.0
+	_inspect_tip.offset_right = -18.0
+	_inspect_tip.offset_bottom = -8.0
+	_inspect_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inspect_tip.visible = false
+	add_child(_inspect_tip)
 	_invites = VBoxContainer.new()
 	_invites.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_invites.position = Vector2(-390, 120)
@@ -148,6 +168,21 @@ func _restyle() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Garagem: dois cliques fora dos painéis (ou Y no controle) recolhem a interface para ver o carro
+	var click := event as InputEventMouseButton
+	var double: bool = click != null and click.pressed and click.double_click and click.button_index == MOUSE_BUTTON_LEFT
+	if inspecting:
+		if double or event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause") \
+				or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed \
+				and (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y):
+			set_inspect(false)
+			get_viewport().set_input_as_handled()
+		# (com a interface recolhida nenhum outro botão age; o mouse continua girando a câmera)
+		return
+	if double and screen == "garage":
+		set_inspect(true)
+		get_viewport().set_input_as_handled()
+		return
 	# F1: o manual do jogo, de qualquer tela do menu
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1 and screen != "manual":
 		show_screen("manual")
@@ -262,6 +297,13 @@ func toast(text: String) -> void:
 # Telas
 # ---------------------------------------------------------------------------
 func show_screen(name: String) -> void:
+	if inspecting:
+		set_inspect(false)
+	# (a sala do multiplayer em vitrine esconde o degradê e põe os carros dos jogadores na garagem)
+	if _shade:
+		_shade.visible = true
+	if menu and menu.has_method("hide_lobby"):
+		menu.call("hide_lobby")
 	screen = name
 	pad_actions = {}
 	_main_panel = null
@@ -301,8 +343,9 @@ func show_screen(name: String) -> void:
 	_shade.anchor_left = 0.55 if studio else 0.0
 	_shade.anchor_right = 1.0 if studio else 0.62
 	_shade.modulate.a = 0.6 if studio else 1.0
+	_car_shift = -0.11 if studio else (0.34 if name == "garage" else 0.26)
 	if menu:
-		menu.set("car_shift", -0.11 if studio else (0.34 if name == "garage" else 0.26))
+		menu.set("car_shift", _car_shift)
 	# Dicas do rodapé (a tela de multiplayer põe as dela: set_hints)
 	match name:
 		"home":
@@ -312,10 +355,30 @@ func show_screen(name: String) -> void:
 				[JOY_BUTTON_START, "Correr"]])
 		"garage":
 			set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Trocar de aba"],
-				[[PAD.LT, PAD.RT], "Página"]])
+				[[PAD.LT, PAD.RT], "Página"], [JOY_BUTTON_Y, "Ver o carro"]])
+			pad_actions[JOY_BUTTON_Y] = func() -> void: set_inspect(true)
 		"manual":
 			set_hints([[JOY_BUTTON_B, "Voltar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Capítulo"], [[PAD.LT, PAD.RT], "Rolar o texto"]])
+	_inspect_tip.visible = name == "garage"
+	_inspect_tip.text = "Dois cliques fora dos painéis: ver só o carro"
 	_focus_screen.call_deferred()
+
+
+## Garagem: recolhe (ou traz de volta) a interface inteira, para inspecionar o visual do carro. Com ela
+## recolhida o carro vem para o meio da tela e o mouse continua girando e aproximando a câmera.
+func set_inspect(on: bool) -> void:
+	if on == inspecting or (on and screen != "garage"):
+		return
+	inspecting = on
+	_root.visible = not on
+	if menu:
+		menu.set("car_shift", 0.0 if on else _car_shift)
+		if menu.has_method("on_inspect"):
+			menu.call("on_inspect", on)
+	_inspect_tip.text = "Arraste ou use os analógicos para girar, rodinha ou gatilhos para aproximar · dois cliques, Esc, %s ou %s: voltar" \
+		% [PAD.label(JOY_BUTTON_Y), PAD.label(JOY_BUTTON_B)] if on else "Dois cliques fora dos painéis: ver só o carro"
+	if not on:
+		_focus_screen.call_deferred()
 
 
 ## Dicas de botão no rodapé: [[botão ou [botões], texto], ...].
@@ -327,13 +390,36 @@ func set_hints(items: Array) -> void:
 ## Painel principal mais largo (a sala de multiplayer, o manual): ocupa a tela quase toda e sobe
 ## até perto do topo (o logo sai). Com `on` falso volta ao tamanho normal. `tall` (a sala, que é
 ## uma tela de criação de partida): largo e até o topo, sem o saldo de créditos (como set_tall).
+## Margem lateral do painel da sala do multiplayer (o painel largo e alto).
+const WIDE_MARGIN := 20.0
+
+
 func set_wide(on: bool, normal_ratio := 0.62, tall := false) -> void:
 	if _main_panel == null or not is_instance_valid(_main_panel):
 		return
 	_main_panel.anchor_right = 1.0 if on else normal_ratio
-	_main_panel.offset_right = -LEFT if on else 0.0
+	# (a sala, alta e larga, usa a tela quase toda: as duas colunas de ajustes não cabem com a margem normal)
+	var room := on and tall
+	_main_panel.offset_left = WIDE_MARGIN if room else LEFT
+	_main_panel.offset_right = (-WIDE_MARGIN if room else -LEFT) if on else 0.0
 	_shade.anchor_right = 1.0 if on else 0.62
 	_set_panel_top(PANEL_TOP_TALL if on and tall else (PANEL_TOP_WIDE if on else PANEL_TOP), not on, not (on and tall))
+
+
+## Sala do multiplayer em vitrine (MultiplayerPanel): o painel grande, a etiqueta dele, o degradê, o
+## logo e o contador de créditos somem, e a garagem aparece inteira.
+func set_stage(on: bool) -> void:
+	if _main_panel and is_instance_valid(_main_panel):
+		_main_panel.visible = not on
+	if _main_tag and is_instance_valid(_main_tag):
+		_main_tag.visible = not on
+	if _shade:
+		_shade.visible = not on
+	if on:
+		if _logo_node:
+			_logo_node.visible = false
+		if _wallet_node:
+			_wallet_node.visible = false
 
 
 ## Telas de criação de partida (Jogar solo, tela dividida e a sala online): o painel ocupa a altura
@@ -1155,12 +1241,13 @@ func _build_side_panel() -> void:
 		box.add_child(studio)
 		studio.setup(menu.car)
 		_garage_owner = studio
-		if studio.category in StudioPanel.LIGHT_PREVIEW:
-			menu.set_light_preview(studio.category)
+		if studio.category in StudioPanel.LIGHT_PREVIEW or studio.category in StudioPanel.CAMERA_TABS:
+			menu.set_light_preview(studio.category if studio.category in StudioPanel.LIGHT_PREVIEW else "")
 			menu.focus_on("mirrors" if studio.category == "signal" else studio.category)
 		# Decalques: a câmera vai até o lugar escolhido (e volta à órbita ao sair da aba)
 		studio.focus_request.connect(func(key: String) -> void:
-			# Boost e luz de ultrapassagem: além do foco, a luz acende no carro parado
+			# Boost e som do pedir passagem: além do foco, a luz acende no carro parado (efeitos extras:
+			# só o foco, na traseira)
 			menu.set_light_preview(key if key in StudioPanel.LIGHT_PREVIEW else "")
 			if key == "":
 				menu.clear_focus()

@@ -6,9 +6,11 @@ extends RefCounted
 ## * Ticket = um giro numa roleta (2.500 créditos). Sem estoque, sem pacote, sem giro de 10, sem
 ##   desconto: cada giro é uma cobrança. Duas roletas temáticas, cada peça mora numa só.
 ## * As roletas sorteiam PEÇAS de desempenho, DECALQUES, as cores de luz (BRILHO DO BOOST e NEON),
-##   RASTROS DE PARTÍCULAS (o carro solta bolhas, estrelas, fogo no chão, raios…: CarParticles) e
-##   os ÍCONES e BANNERS do card de jogador (o cartão que aparece nas salas online; arte desenhada
-##   em código: CardArt).
+##   RASTROS DE PARTÍCULAS (a aura: o carro solta bolhas, estrelas, fogo no chão…: CarParticles), os
+##   EFEITOS EXTRAS (fogo de escapamento e raios, que aparecem nas trocas de marcha e no limite do
+##   giro, na cor que o jogador escolher entre as de FX_COLORS: car_extra_fx.gd), os SONS do pedir
+##   passagem (buzinas) e os ÍCONES e BANNERS do card de jogador (o cartão que aparece nas salas
+##   online; arte desenhada em código: CardArt).
 ##   As outras cores (carro, capacete, macacão, rodas) são livres no Estúdio; as pinturas prontas
 ##   (PAINTS) são atalhos grátis.
 ## * Cada giro sorteia um DEGRAU de raridade com fatia fixa (RARITIES) e, dentro dele, uma peça
@@ -39,11 +41,13 @@ const RARITY_PRICE := [2000, 3000, 4500, 7000, 12000]
 ## Tipos colecionáveis (ordem da Galeria): [id, nome, multiplicador de preço].
 const TYPES := [
 	["part", "Peças", 1.2],
+	["kit", "Body kits", 2.0],
 	["decal", "Decalques", 1.0],
 	["boost", "Brilho do boost", 1.0],
 	["neon", "Neon", 1.1],
 	["trail", "Aura", 1.3],
-	["signal", "Luz de ultrapassagem", 1.2],
+	["fx", "Efeitos extras", 1.3],
+	["signal", "Sons", 1.2],
 	["title", "Títulos", 1.5],
 	["icon", "Ícones do card", 0.8],
 	["banner", "Banners do card", 0.9],
@@ -114,6 +118,56 @@ const PAINTS := {
 	"livery_steel": {"name": "Cinza aço", "colors": ["6b7280", "111827", "f97316"]},
 }
 const DEFAULT_PAINT := "livery_akane"
+## Pinturas dos body kits, exclusivas de quem tem o kit (o item "kit_<nome>"): as três cores do carro de
+## referência de cada kit. Aplicadas com o esquema Clássico, caem nos mesmos lugares que na referência —
+## as peças do kit já são pintadas assim (cor 1 no corpo, cor 2 e cor 3 onde a referência as tem). Marcas,
+## adesivos e texturas ficam de fora. (as mesmas cores das prévias: SET_COLORS em build_f1_car.py e
+## tests/capture_parts.gd)
+const KIT_PAINTS := {
+	"livery_kit_vega": {"name": "Vega", "kit": "vega", "colors": ["e97aa2", "fbdcec", "4fd9a3"]},
+	"livery_kit_sirius": {"name": "Sirius", "kit": "sirius", "colors": ["3f5fe0", "eef3f8", "f0502a"]},
+	"livery_kit_altair": {"name": "Altair", "kit": "altair", "colors": ["6cbfe2", "1d3a52", "c6ee1a"]},
+	"livery_kit_spica": {"name": "Spica", "kit": "spica", "colors": ["f3f0e6", "cfcec8", "a7a59d"]},
+	"livery_kit_antares": {"name": "Antares", "kit": "antares", "colors": ["a48bd6", "f1e9f6", "e0458f"]},
+	"livery_kit_capella": {"name": "Capella", "kit": "capella", "colors": ["3f9a48", "1b1d1c", "ecd24a"]},
+	"livery_kit_rigel": {"name": "Rigel", "kit": "rigel", "colors": ["3f6b5a", "1c3a31", "8fe3a8"]},
+	"livery_kit_polaris": {"name": "Polaris", "kit": "polaris", "colors": ["d5303f", "efece4", "ffd21f"]},
+}
+
+
+## Item do body kit dono de uma pintura exclusiva ("" = não é pintura de kit).
+static func paint_kit(id: String) -> String:
+	return "kit_" + str(KIT_PAINTS[id]["kit"]) if KIT_PAINTS.has(id) else ""
+
+## Cores de opção dos efeitos que têm cor — os efeitos extras (itens "fx") e a aura Raios no chão (o
+## item é o efeito e a cor se escolhe no Estúdio): efeito -> [[nome, cor], …]; a primeira é a padrão.
+const BOLT_COLORS := [["Azul elétrico", "8fd8ff"], ["Violeta", "b48cff"], ["Amarelo", "ffe14d"], ["Vermelho", "ff5a4d"],
+	["Verde", "5dff9a"], ["Rosa", "ff7ad9"], ["Laranja", "ffa23d"], ["Branco", "ffffff"]]
+const FX_COLORS := {
+	"exhaust_fire": [["Chama", "ff7a1a"], ["Azul", "3a8dff"], ["Roxo", "b14dff"], ["Verde", "3dff7a"], ["Rosa", "ff4fa3"],
+		["Vermelho", "ff2a2a"], ["Dourado", "ffd23d"], ["Gelo", "c8f4ff"]],
+	"lightning": BOLT_COLORS,
+	# (aura, id do CarParticles: os raios no chão, com as mesmas cores dos Raios)
+	"volt": BOLT_COLORS,
+}
+
+
+## Cores de opção de um efeito ([[nome, cor], …]; vazio = o efeito não tem cor para escolher).
+static func fx_colors(effect: String) -> Array:
+	return FX_COLORS.get(effect, [])
+
+
+## Cor de um efeito extra: a pedida ("rrggbb"), se for uma das opções dele; senão a padrão.
+static func fx_color(effect: String, wanted: String) -> Color:
+	var options := fx_colors(effect)
+	if options.is_empty():
+		return Color.WHITE
+	if Color.html_is_valid(wanted):
+		for o: Array in options:
+			if Color(str(o[1])).to_html(false) == Color(wanted).to_html(false):
+				return Color(str(o[1]))
+	return Color(str(options[0][1]))
+
 
 ## Sugestões de cor por campo (nome, cor) — o seletor do Estúdio aceita qualquer cor (boost e neon
 ## não: só as cores ganhas).
@@ -139,11 +193,33 @@ const DEFAULT_BANNER := "banner_grid"
 
 ## Itens das roletas: id -> {type, name, rarity, roulette, (slot+variant | decal | color)}.
 ## Peças de desempenho trocam uma coisa por outra (nunca são melhores em tudo).
+## Body kits: as oito peças de cada kit (um por carro de referência; veja "O carro" no README). Um item do
+## tipo "kit" é o carro inteiro: quem ganha um ganha também as oito peças dele (PlayerProfile._give).
+const KITS := {
+	"vega": {"nose": "pointed", "front_wing": "gull", "fender_front": "petals", "sidepods": "gills", "halo": "winged", "engine_cover": "twin_airbox", "fender_rear": "petals", "rear_wing": "lowdf"},
+	"sirius": {"nose": "hammer", "front_wing": "biplane", "fender_front": "sirius", "sidepods": "bulge", "halo": "crown", "engine_cover": "sharkfin", "fender_rear": "sirius", "rear_wing": "dragon"},
+	"altair": {"nose": "duckbill", "front_wing": "bat", "fender_front": "shell", "sidepods": "slim", "halo": "ribbed", "engine_cover": "spine", "fender_rear": "shell", "rear_wing": "omega"},
+	"spica": {"nose": "drill", "front_wing": "ring", "fender_front": "drop", "sidepods": "periscope", "halo": "horned", "engine_cover": "twing", "fender_rear": "drop", "rear_wing": "highdf"},
+	"antares": {"nose": "tusks", "front_wing": "scales", "fender_front": "ribbon", "sidepods": "jet", "halo": "antares", "engine_cover": "antares", "fender_rear": "ribbon", "rear_wing": "twin"},
+	"capella": {"nose": "dragon_snout", "front_wing": "delta", "fender_front": "wave", "sidepods": "vents", "halo": "capella", "engine_cover": "exhaust", "fender_rear": "wave", "rear_wing": "blade"},
+	"rigel": {"nose": "shark", "front_wing": "lowdf", "fender_front": "rigel", "sidepods": "scales", "halo": "rigel", "engine_cover": "scales", "fender_rear": "rigel", "rear_wing": "phoenix"},
+	"polaris": {"nose": "polaris", "front_wing": "polaris", "fender_front": "polaris", "sidepods": "polaris", "halo": "polaris", "engine_cover": "horns", "fender_rear": "polaris", "rear_wing": "butterfly"},
+}
+
 const ITEMS := {
+	# --- Body kits: o carro inteiro de um kit (todos lendários; metade em cada roleta) ----------
+	"kit_vega": {"type": "kit", "name": "Body kit Vega", "rarity": 4, "roulette": "neon", "kit": "vega"},
+	"kit_sirius": {"type": "kit", "name": "Body kit Sirius", "rarity": 4, "roulette": "inferno", "kit": "sirius"},
+	"kit_altair": {"type": "kit", "name": "Body kit Altair", "rarity": 4, "roulette": "neon", "kit": "altair"},
+	"kit_spica": {"type": "kit", "name": "Body kit Spica", "rarity": 4, "roulette": "inferno", "kit": "spica"},
+	"kit_antares": {"type": "kit", "name": "Body kit Antares", "rarity": 4, "roulette": "neon", "kit": "antares"},
+	"kit_capella": {"type": "kit", "name": "Body kit Capella", "rarity": 4, "roulette": "inferno", "kit": "capella"},
+	"kit_rigel": {"type": "kit", "name": "Body kit Rigel", "rarity": 4, "roulette": "neon", "kit": "rigel"},
+	"kit_polaris": {"type": "kit", "name": "Body kit Polaris", "rarity": 4, "roulette": "inferno", "kit": "polaris"},
 	# --- Roleta Neon -------------------------------------------------------------
-	"part_front_wing_lowdf": {"type": "part", "name": "Asa dianteira de baixa carga", "rarity": 3, "roulette": "neon", "slot": "front_wing", "variant": "lowdf"},
-	"part_nose_pointed": {"type": "part", "name": "Bico pontudo", "rarity": 3, "roulette": "neon", "slot": "nose", "variant": "pointed"},
-	"part_sidepods_slim": {"type": "part", "name": "Sidepods Zeropod", "rarity": 2, "roulette": "neon", "slot": "sidepods", "variant": "slim"},
+	"part_front_wing_lowdf": {"type": "part", "name": "Asa dianteira Rigel", "rarity": 3, "roulette": "neon", "slot": "front_wing", "variant": "lowdf"},
+	"part_nose_pointed": {"type": "part", "name": "Bico Vega", "rarity": 3, "roulette": "neon", "slot": "nose", "variant": "pointed"},
+	"part_sidepods_slim": {"type": "part", "name": "Sidepods Altair", "rarity": 2, "roulette": "neon", "slot": "sidepods", "variant": "slim"},
 	"decal_sakura": {"type": "decal", "name": "Sakura", "rarity": 4, "roulette": "neon", "decal": "sakura"},
 	"decal_asas": {"type": "decal", "name": "Asas", "rarity": 3, "roulette": "neon", "decal": "asas"},
 	"decal_cometa": {"type": "decal", "name": "Cometa", "rarity": 2, "roulette": "neon", "decal": "cometa"},
@@ -158,35 +234,49 @@ const ITEMS := {
 	"boost_hot_pink": {"type": "boost", "name": "Rosa choque", "rarity": 1, "roulette": "neon", "color": "ff3d9a"},
 	"neon_sakura": {"type": "neon", "name": "Sakura", "rarity": 1, "roulette": "neon", "color": "ff3dd8"},
 	"boost_violet": {"type": "boost", "name": "Violeta", "rarity": 0, "roulette": "neon", "color": "b14dff"},
-	"part_sidepods_jet": {"type": "part", "name": "Sidepods Turbina", "rarity": 4, "roulette": "neon", "slot": "sidepods", "variant": "jet"},
-	"part_front_wing_gull": {"type": "part", "name": "Asa dianteira Gaivota", "rarity": 3, "roulette": "neon", "slot": "front_wing", "variant": "gull"},
+	"part_sidepods_jet": {"type": "part", "name": "Sidepods Antares", "rarity": 4, "roulette": "neon", "slot": "sidepods", "variant": "jet"},
+	"part_front_wing_gull": {"type": "part", "name": "Asa dianteira Vega", "rarity": 3, "roulette": "neon", "slot": "front_wing", "variant": "gull"},
 	"part_rim_turbine": {"type": "part", "name": "Rodas Turbina", "rarity": 2, "roulette": "neon", "slot": "rim", "variant": "turbine"},
-	"part_halo_winged": {"type": "part", "name": "Halo com aletas", "rarity": 2, "roulette": "neon", "slot": "halo", "variant": "winged"},
-	"part_nose_duckbill": {"type": "part", "name": "Bico de pato", "rarity": 1, "roulette": "neon", "slot": "nose", "variant": "duckbill"},
-	"part_engine_cover_twing": {"type": "part", "name": "Cobertura com asa em T", "rarity": 1, "roulette": "neon", "slot": "engine_cover", "variant": "twing"},
-	"part_mirrors_bullet": {"type": "part", "name": "Retrovisores Bala", "rarity": 0, "roulette": "neon", "slot": "mirrors", "variant": "bullet"},
-	"part_rear_wing_butterfly": {"type": "part", "name": "Asa traseira Borboleta", "rarity": 4, "roulette": "neon", "slot": "rear_wing", "variant": "butterfly"},
-	"part_front_wing_ring": {"type": "part", "name": "Asa dianteira Anel", "rarity": 3, "roulette": "neon", "slot": "front_wing", "variant": "ring"},
-	"part_rear_wing_omega": {"type": "part", "name": "Asa traseira Ômega", "rarity": 3, "roulette": "neon", "slot": "rear_wing", "variant": "omega"},
-	"part_nose_hammer": {"type": "part", "name": "Bico Tubarão-martelo", "rarity": 2, "roulette": "neon", "slot": "nose", "variant": "hammer"},
-	"part_front_wing_delta": {"type": "part", "name": "Asa dianteira Delta", "rarity": 2, "roulette": "neon", "slot": "front_wing", "variant": "delta"},
-	"part_sidepods_periscope": {"type": "part", "name": "Sidepods Periscópio", "rarity": 2, "roulette": "neon", "slot": "sidepods", "variant": "periscope"},
-	"part_engine_cover_twin_airbox": {"type": "part", "name": "Cobertura com entrada dupla", "rarity": 2, "roulette": "neon", "slot": "engine_cover", "variant": "twin_airbox"},
-	"part_nose_drill": {"type": "part", "name": "Bico Broca", "rarity": 1, "roulette": "neon", "slot": "nose", "variant": "drill"},
-	"part_sidepods_vents": {"type": "part", "name": "Sidepods Persianas", "rarity": 1, "roulette": "neon", "slot": "sidepods", "variant": "vents"},
-	"part_engine_cover_exhaust": {"type": "part", "name": "Cobertura com escapamentos", "rarity": 1, "roulette": "neon", "slot": "engine_cover", "variant": "exhaust"},
-	"part_halo_airfoil": {"type": "part", "name": "Halo com asa", "rarity": 1, "roulette": "neon", "slot": "halo", "variant": "airfoil"},
-	"part_mirrors_fin": {"type": "part", "name": "Retrovisores com aleta", "rarity": 1, "roulette": "neon", "slot": "mirrors", "variant": "fin"},
-	"part_rim_mesh": {"type": "part", "name": "Rodas Colmeia", "rarity": 1, "roulette": "neon", "slot": "rim", "variant": "mesh"},
-	"part_halo_ribbed": {"type": "part", "name": "Halo com costelas", "rarity": 0, "roulette": "neon", "slot": "halo", "variant": "ribbed"},
-	"part_mirrors_eye": {"type": "part", "name": "Retrovisores Olho", "rarity": 0, "roulette": "neon", "slot": "mirrors", "variant": "eye"},
-	"part_rim_disc": {"type": "part", "name": "Rodas Disco", "rarity": 0, "roulette": "neon", "slot": "rim", "variant": "disc"},
-	"trail_lightning": {"type": "trail", "name": "Raios", "rarity": 4, "roulette": "neon", "effect": "lightning"},
+	"part_halo_winged": {"type": "part", "name": "Canopy Vega", "rarity": 2, "roulette": "neon", "slot": "halo", "variant": "winged"},
+	"part_nose_duckbill": {"type": "part", "name": "Bico Altair", "rarity": 1, "roulette": "neon", "slot": "nose", "variant": "duckbill"},
+	"part_engine_cover_twing": {"type": "part", "name": "Cobertura do motor Spica", "rarity": 1, "roulette": "neon", "slot": "engine_cover", "variant": "twing"},
+	"part_mirrors_bullet": {"type": "part", "name": "Retrovisores Cápsula", "rarity": 0, "roulette": "neon", "slot": "mirrors", "variant": "bullet"},
+	"part_rear_wing_butterfly": {"type": "part", "name": "Asa traseira Polaris", "rarity": 4, "roulette": "neon", "slot": "rear_wing", "variant": "butterfly"},
+	"part_front_wing_ring": {"type": "part", "name": "Asa dianteira Spica", "rarity": 3, "roulette": "neon", "slot": "front_wing", "variant": "ring"},
+	"part_rear_wing_omega": {"type": "part", "name": "Asa traseira Altair", "rarity": 3, "roulette": "neon", "slot": "rear_wing", "variant": "omega"},
+	"part_nose_hammer": {"type": "part", "name": "Bico Sirius", "rarity": 2, "roulette": "neon", "slot": "nose", "variant": "hammer"},
+	"part_front_wing_delta": {"type": "part", "name": "Asa dianteira Capella", "rarity": 2, "roulette": "neon", "slot": "front_wing", "variant": "delta"},
+	"part_sidepods_periscope": {"type": "part", "name": "Sidepods Spica", "rarity": 2, "roulette": "neon", "slot": "sidepods", "variant": "periscope"},
+	"part_engine_cover_twin_airbox": {"type": "part", "name": "Cobertura do motor Vega", "rarity": 2, "roulette": "neon", "slot": "engine_cover", "variant": "twin_airbox"},
+	"part_nose_drill": {"type": "part", "name": "Bico Spica", "rarity": 1, "roulette": "neon", "slot": "nose", "variant": "drill"},
+	"part_sidepods_vents": {"type": "part", "name": "Sidepods Capella", "rarity": 1, "roulette": "neon", "slot": "sidepods", "variant": "vents"},
+	"part_engine_cover_exhaust": {"type": "part", "name": "Cobertura do motor Capella", "rarity": 1, "roulette": "neon", "slot": "engine_cover", "variant": "exhaust"},
+	"part_halo_airfoil": {"type": "part", "name": "Aeroscreen", "rarity": 1, "roulette": "neon", "slot": "halo", "variant": "airfoil"},
+	"part_mirrors_fin": {"type": "part", "name": "Retrovisores Aleta", "rarity": 1, "roulette": "neon", "slot": "mirrors", "variant": "fin"},
+	"part_rim_mesh": {"type": "part", "name": "Rodas Hexa", "rarity": 1, "roulette": "neon", "slot": "rim", "variant": "mesh"},
+	"part_halo_ribbed": {"type": "part", "name": "Canopy Altair", "rarity": 0, "roulette": "neon", "slot": "halo", "variant": "ribbed"},
+	"part_mirrors_eye": {"type": "part", "name": "Retrovisores Câmera", "rarity": 0, "roulette": "neon", "slot": "mirrors", "variant": "eye"},
+	"part_rim_disc": {"type": "part", "name": "Rodas Disco aero", "rarity": 0, "roulette": "neon", "slot": "rim", "variant": "disc"},
+	"part_fender_rear_rigel": {"type": "part", "name": "Cobertura traseira Rigel", "rarity": 2, "roulette": "neon", "slot": "fender_rear", "variant": "rigel"},
+	"part_fender_rear_sirius": {"type": "part", "name": "Cobertura traseira Sirius", "rarity": 2, "roulette": "neon", "slot": "fender_rear", "variant": "sirius"},
+	"part_fender_front_sirius": {"type": "part", "name": "Cobertura dianteira Sirius", "rarity": 2, "roulette": "neon", "slot": "fender_front", "variant": "sirius"},
+	"part_halo_capella": {"type": "part", "name": "Canopy Capella", "rarity": 3, "roulette": "neon", "slot": "halo", "variant": "capella"},
+	"part_halo_antares": {"type": "part", "name": "Canopy Antares", "rarity": 2, "roulette": "neon", "slot": "halo", "variant": "antares"},
+	"part_engine_cover_antares": {"type": "part", "name": "Cobertura do motor Antares", "rarity": 2, "roulette": "neon", "slot": "engine_cover", "variant": "antares"},
+	"part_fender_front_petals": {"type": "part", "name": "Cobertura dianteira Vega", "rarity": 4, "roulette": "neon", "slot": "fender_front", "variant": "petals"},
+	"part_fender_front_shell": {"type": "part", "name": "Cobertura dianteira Altair", "rarity": 3, "roulette": "neon", "slot": "fender_front", "variant": "shell"},
+	"part_fender_rear_wave": {"type": "part", "name": "Cobertura traseira Capella", "rarity": 3, "roulette": "neon", "slot": "fender_rear", "variant": "wave"},
+	"part_fender_front_drop": {"type": "part", "name": "Cobertura dianteira Spica", "rarity": 2, "roulette": "neon", "slot": "fender_front", "variant": "drop"},
+	"part_fender_rear_ribbon": {"type": "part", "name": "Cobertura traseira Antares", "rarity": 1, "roulette": "neon", "slot": "fender_rear", "variant": "ribbon"},
+	# (os Raios eram aura e viraram efeito extra: o id antigo fica, está nos perfis e no servidor)
+	"trail_lightning": {"type": "fx", "name": "Raios", "rarity": 4, "roulette": "neon", "effect": "lightning"},
+	"signal_horn": {"type": "signal", "name": "Buzina clássica", "rarity": 1, "roulette": "neon", "signal": "horn"},
 	"trail_sakura": {"type": "trail", "name": "Pétalas de sakura", "rarity": 3, "roulette": "neon", "effect": "sakura"},
 	"trail_stars": {"type": "trail", "name": "Estrelinhas", "rarity": 2, "roulette": "neon", "effect": "stars"},
 	"trail_bubbles": {"type": "trail", "name": "Bolhas de sabão", "rarity": 1, "roulette": "neon", "effect": "bubbles"},
 	"trail_snow": {"type": "trail", "name": "Flocos de neve", "rarity": 0, "roulette": "neon", "effect": "snow"},
 	"trail_rainbow": {"type": "trail", "name": "Arco-íris", "rarity": 3, "roulette": "neon", "effect": "rainbow"},
+	"trail_volt": {"type": "trail", "name": "Raios no chão", "rarity": 4, "roulette": "neon", "effect": "volt"},
 	"icon_star": {"type": "icon", "name": "Estrela", "rarity": 0, "roulette": "neon", "art": "star"},
 	"icon_bolt": {"type": "icon", "name": "Raio", "rarity": 0, "roulette": "neon", "art": "bolt"},
 	"icon_moon": {"type": "icon", "name": "Lua", "rarity": 1, "roulette": "neon", "art": "moon"},
@@ -202,10 +292,10 @@ const ITEMS := {
 	"banner_sakura": {"type": "banner", "name": "Chuva de pétalas", "rarity": 3, "roulette": "neon", "art": "sakura"},
 	"banner_aurora": {"type": "banner", "name": "Aurora", "rarity": 4, "roulette": "neon", "art": "aurora"},
 	# --- Roleta Dragão (id "inferno", o nome antigo, que fica nos perfis e no servidor) --------
-	"part_rear_wing_lowdf": {"type": "part", "name": "Asa traseira de baixa carga", "rarity": 3, "roulette": "inferno", "slot": "rear_wing", "variant": "lowdf"},
-	"part_rear_wing_highdf": {"type": "part", "name": "Asa traseira de alta carga", "rarity": 3, "roulette": "inferno", "slot": "rear_wing", "variant": "highdf"},
-	"part_engine_cover_sharkfin": {"type": "part", "name": "Cobertura com barbatana", "rarity": 2, "roulette": "inferno", "slot": "engine_cover", "variant": "sharkfin"},
-	"part_rim_spoked": {"type": "part", "name": "Rodas raiadas", "rarity": 1, "roulette": "inferno", "slot": "rim", "variant": "spoked"},
+	"part_rear_wing_lowdf": {"type": "part", "name": "Asa traseira Vega", "rarity": 3, "roulette": "inferno", "slot": "rear_wing", "variant": "lowdf"},
+	"part_rear_wing_highdf": {"type": "part", "name": "Asa traseira Spica", "rarity": 3, "roulette": "inferno", "slot": "rear_wing", "variant": "highdf"},
+	"part_engine_cover_sharkfin": {"type": "part", "name": "Cobertura do motor Sirius", "rarity": 2, "roulette": "inferno", "slot": "engine_cover", "variant": "sharkfin"},
+	"part_rim_spoked": {"type": "part", "name": "Rodas Raios de luz", "rarity": 1, "roulette": "inferno", "slot": "rim", "variant": "spoked"},
 	"decal_chamas": {"type": "decal", "name": "Chamas", "rarity": 4, "roulette": "inferno", "decal": "chamas"},
 	"decal_garras": {"type": "decal", "name": "Garras", "rarity": 3, "roulette": "inferno", "decal": "garras"},
 	"decal_logo_s": {"type": "decal", "name": "Logo S", "rarity": 2, "roulette": "inferno", "decal": "logo_s"},
@@ -219,33 +309,48 @@ const ITEMS := {
 	"boost_gold": {"type": "boost", "name": "Ouro", "rarity": 1, "roulette": "inferno", "color": "ffd166"},
 	"neon_crimson": {"type": "neon", "name": "Carmesim", "rarity": 1, "roulette": "inferno", "color": "c1121f"},
 	"neon_violet": {"type": "neon", "name": "Violeta", "rarity": 0, "roulette": "inferno", "color": "8a3df0"},
-	"part_rear_wing_dragon": {"type": "part", "name": "Asa traseira Dragão", "rarity": 4, "roulette": "inferno", "slot": "rear_wing", "variant": "dragon"},
-	"part_nose_shark": {"type": "part", "name": "Bico Tubarão", "rarity": 3, "roulette": "inferno", "slot": "nose", "variant": "shark"},
-	"part_rear_wing_twin": {"type": "part", "name": "Asa traseira Dupla", "rarity": 3, "roulette": "inferno", "slot": "rear_wing", "variant": "twin"},
-	"part_front_wing_biplane": {"type": "part", "name": "Asa dianteira Biplano", "rarity": 2, "roulette": "inferno", "slot": "front_wing", "variant": "biplane"},
-	"part_engine_cover_spine": {"type": "part", "name": "Cobertura Espinha de dragão", "rarity": 2, "roulette": "inferno", "slot": "engine_cover", "variant": "spine"},
-	"part_sidepods_gills": {"type": "part", "name": "Sidepods Guelras", "rarity": 1, "roulette": "inferno", "slot": "sidepods", "variant": "gills"},
+	"part_rear_wing_dragon": {"type": "part", "name": "Asa traseira Sirius", "rarity": 4, "roulette": "inferno", "slot": "rear_wing", "variant": "dragon"},
+	"part_nose_shark": {"type": "part", "name": "Bico Rigel", "rarity": 3, "roulette": "inferno", "slot": "nose", "variant": "shark"},
+	"part_rear_wing_twin": {"type": "part", "name": "Asa traseira Antares", "rarity": 3, "roulette": "inferno", "slot": "rear_wing", "variant": "twin"},
+	"part_front_wing_biplane": {"type": "part", "name": "Asa dianteira Sirius", "rarity": 2, "roulette": "inferno", "slot": "front_wing", "variant": "biplane"},
+	"part_engine_cover_spine": {"type": "part", "name": "Cobertura do motor Altair", "rarity": 2, "roulette": "inferno", "slot": "engine_cover", "variant": "spine"},
+	"part_sidepods_gills": {"type": "part", "name": "Sidepods Vega", "rarity": 1, "roulette": "inferno", "slot": "sidepods", "variant": "gills"},
 	"part_rim_star": {"type": "part", "name": "Rodas Estrela", "rarity": 0, "roulette": "inferno", "slot": "rim", "variant": "star"},
-	"part_rear_wing_phoenix": {"type": "part", "name": "Asa traseira Fênix", "rarity": 4, "roulette": "inferno", "slot": "rear_wing", "variant": "phoenix"},
-	"part_nose_dragon_snout": {"type": "part", "name": "Bico Focinho de dragão", "rarity": 3, "roulette": "inferno", "slot": "nose", "variant": "dragon_snout"},
-	"part_front_wing_bat": {"type": "part", "name": "Asa dianteira Morcego", "rarity": 3, "roulette": "inferno", "slot": "front_wing", "variant": "bat"},
-	"part_sidepods_scales": {"type": "part", "name": "Sidepods Escamas de dragão", "rarity": 3, "roulette": "inferno", "slot": "sidepods", "variant": "scales"},
-	"part_engine_cover_horns": {"type": "part", "name": "Cobertura com chifres", "rarity": 3, "roulette": "inferno", "slot": "engine_cover", "variant": "horns"},
-	"part_rear_wing_blade": {"type": "part", "name": "Asa traseira Lâmina", "rarity": 2, "roulette": "inferno", "slot": "rear_wing", "variant": "blade"},
-	"part_engine_cover_scales": {"type": "part", "name": "Cobertura com escamas", "rarity": 2, "roulette": "inferno", "slot": "engine_cover", "variant": "scales"},
-	"part_halo_crown": {"type": "part", "name": "Halo Coroa", "rarity": 2, "roulette": "inferno", "slot": "halo", "variant": "crown"},
+	"part_rear_wing_phoenix": {"type": "part", "name": "Asa traseira Rigel", "rarity": 4, "roulette": "inferno", "slot": "rear_wing", "variant": "phoenix"},
+	"part_nose_dragon_snout": {"type": "part", "name": "Bico Capella", "rarity": 3, "roulette": "inferno", "slot": "nose", "variant": "dragon_snout"},
+	"part_front_wing_bat": {"type": "part", "name": "Asa dianteira Altair", "rarity": 3, "roulette": "inferno", "slot": "front_wing", "variant": "bat"},
+	"part_sidepods_scales": {"type": "part", "name": "Sidepods Rigel", "rarity": 3, "roulette": "inferno", "slot": "sidepods", "variant": "scales"},
+	"part_engine_cover_horns": {"type": "part", "name": "Cobertura do motor Polaris", "rarity": 3, "roulette": "inferno", "slot": "engine_cover", "variant": "horns"},
+	"part_rear_wing_blade": {"type": "part", "name": "Asa traseira Capella", "rarity": 2, "roulette": "inferno", "slot": "rear_wing", "variant": "blade"},
+	"part_engine_cover_scales": {"type": "part", "name": "Cobertura do motor Rigel", "rarity": 2, "roulette": "inferno", "slot": "engine_cover", "variant": "scales"},
+	"part_halo_crown": {"type": "part", "name": "Canopy Sirius", "rarity": 2, "roulette": "inferno", "slot": "halo", "variant": "crown"},
 	"part_rim_shuriken": {"type": "part", "name": "Rodas Shuriken", "rarity": 2, "roulette": "inferno", "slot": "rim", "variant": "shuriken"},
-	"part_nose_tusks": {"type": "part", "name": "Bico com presas", "rarity": 1, "roulette": "inferno", "slot": "nose", "variant": "tusks"},
-	"part_front_wing_scales": {"type": "part", "name": "Asa dianteira Escamas", "rarity": 1, "roulette": "inferno", "slot": "front_wing", "variant": "scales"},
-	"part_halo_horned": {"type": "part", "name": "Halo com chifres", "rarity": 1, "roulette": "inferno", "slot": "halo", "variant": "horned"},
-	"part_mirrors_winglet": {"type": "part", "name": "Retrovisores com asinha", "rarity": 1, "roulette": "inferno", "slot": "mirrors", "variant": "winglet"},
-	"part_sidepods_bulge": {"type": "part", "name": "Sidepods Musculoso", "rarity": 0, "roulette": "inferno", "slot": "sidepods", "variant": "bulge"},
-	"part_mirrors_spiked": {"type": "part", "name": "Retrovisores com espinhos", "rarity": 0, "roulette": "inferno", "slot": "mirrors", "variant": "spiked"},
-	"part_rim_yspoke": {"type": "part", "name": "Rodas Raios em Y", "rarity": 0, "roulette": "inferno", "slot": "rim", "variant": "yspoke"},
+	"part_nose_tusks": {"type": "part", "name": "Bico Antares", "rarity": 1, "roulette": "inferno", "slot": "nose", "variant": "tusks"},
+	"part_front_wing_scales": {"type": "part", "name": "Asa dianteira Antares", "rarity": 1, "roulette": "inferno", "slot": "front_wing", "variant": "scales"},
+	"part_halo_horned": {"type": "part", "name": "Canopy Spica", "rarity": 1, "roulette": "inferno", "slot": "halo", "variant": "horned"},
+	"part_mirrors_winglet": {"type": "part", "name": "Retrovisores Asa", "rarity": 1, "roulette": "inferno", "slot": "mirrors", "variant": "winglet"},
+	"part_sidepods_bulge": {"type": "part", "name": "Sidepods Sirius", "rarity": 0, "roulette": "inferno", "slot": "sidepods", "variant": "bulge"},
+	"part_mirrors_spiked": {"type": "part", "name": "Retrovisores Delta", "rarity": 0, "roulette": "inferno", "slot": "mirrors", "variant": "spiked"},
+	"part_rim_yspoke": {"type": "part", "name": "Rodas Tri-lâmina", "rarity": 0, "roulette": "inferno", "slot": "rim", "variant": "yspoke"},
+	"part_fender_rear_polaris": {"type": "part", "name": "Cobertura traseira Polaris", "rarity": 4, "roulette": "inferno", "slot": "fender_rear", "variant": "polaris"},
+	"part_fender_front_polaris": {"type": "part", "name": "Cobertura dianteira Polaris", "rarity": 3, "roulette": "inferno", "slot": "fender_front", "variant": "polaris"},
+	"part_fender_front_rigel": {"type": "part", "name": "Cobertura dianteira Rigel", "rarity": 2, "roulette": "inferno", "slot": "fender_front", "variant": "rigel"},
+	"part_halo_polaris": {"type": "part", "name": "Canopy Polaris", "rarity": 3, "roulette": "inferno", "slot": "halo", "variant": "polaris"},
+	"part_halo_rigel": {"type": "part", "name": "Canopy Rigel", "rarity": 2, "roulette": "inferno", "slot": "halo", "variant": "rigel"},
+	"part_sidepods_polaris": {"type": "part", "name": "Sidepods Polaris", "rarity": 2, "roulette": "inferno", "slot": "sidepods", "variant": "polaris"},
+	"part_front_wing_polaris": {"type": "part", "name": "Asa dianteira Polaris", "rarity": 3, "roulette": "inferno", "slot": "front_wing", "variant": "polaris"},
+	"part_nose_polaris": {"type": "part", "name": "Bico Polaris", "rarity": 3, "roulette": "inferno", "slot": "nose", "variant": "polaris"},
+	"part_fender_rear_petals": {"type": "part", "name": "Cobertura traseira Vega", "rarity": 4, "roulette": "inferno", "slot": "fender_rear", "variant": "petals"},
+	"part_fender_rear_shell": {"type": "part", "name": "Cobertura traseira Altair", "rarity": 3, "roulette": "inferno", "slot": "fender_rear", "variant": "shell"},
+	"part_fender_front_wave": {"type": "part", "name": "Cobertura dianteira Capella", "rarity": 3, "roulette": "inferno", "slot": "fender_front", "variant": "wave"},
+	"part_fender_rear_drop": {"type": "part", "name": "Cobertura traseira Spica", "rarity": 2, "roulette": "inferno", "slot": "fender_rear", "variant": "drop"},
+	"part_fender_front_ribbon": {"type": "part", "name": "Cobertura dianteira Antares", "rarity": 1, "roulette": "inferno", "slot": "fender_front", "variant": "ribbon"},
 	"trail_fire": {"type": "trail", "name": "Fogo no chão", "rarity": 4, "roulette": "inferno", "effect": "fire"},
 	"trail_embers": {"type": "trail", "name": "Brasas", "rarity": 3, "roulette": "inferno", "effect": "embers"},
 	"trail_coins": {"type": "trail", "name": "Chuva de moedas", "rarity": 2, "roulette": "inferno", "effect": "coins"},
 	"trail_smoke": {"type": "trail", "name": "Fumaça colorida", "rarity": 1, "roulette": "inferno", "effect": "smoke"},
+	"fx_exhaust_fire": {"type": "fx", "name": "Fogo de escapamento", "rarity": 3, "roulette": "inferno", "effect": "exhaust_fire"},
+	"signal_airhorn": {"type": "signal", "name": "Buzina a ar", "rarity": 2, "roulette": "inferno", "signal": "airhorn"},
 	"icon_tyre": {"type": "icon", "name": "Pneu", "rarity": 0, "roulette": "inferno", "art": "tyre"},
 	"icon_flag": {"type": "icon", "name": "Bandeira quadriculada", "rarity": 0, "roulette": "inferno", "art": "flag"},
 	"icon_wrench": {"type": "icon", "name": "Chave inglesa", "rarity": 1, "roulette": "inferno", "art": "wrench"},
@@ -263,8 +368,8 @@ const ITEMS := {
 	"banner_magma": {"type": "banner", "name": "Magma", "rarity": 4, "roulette": "inferno", "art": "magma"},
 	# --- Exclusivos (fora da loja) ------------------------------------------------
 	"signal_police": {"type": "signal", "name": "Sirene", "rarity": 4, "roulette": "exclusive", "signal": "police"},
-	"part_rear_wing_royal": {"type": "part", "name": "Asa traseira Coroa Real", "rarity": 4, "roulette": "exclusive", "slot": "rear_wing", "variant": "royal"},
-	"part_nose_lance": {"type": "part", "name": "Bico Lança", "rarity": 4, "roulette": "exclusive", "slot": "nose", "variant": "lance"},
+	"part_rear_wing_royal": {"type": "part", "name": "Asa traseira Estelar", "rarity": 4, "roulette": "exclusive", "slot": "rear_wing", "variant": "royal"},
+	"part_nose_lance": {"type": "part", "name": "Bico Estelar", "rarity": 4, "roulette": "exclusive", "slot": "nose", "variant": "lance"},
 	"title_storm": {"type": "title", "name": "Título: Tempestade", "rarity": 4, "roulette": "exclusive", "title": "Tempestade"},
 	"title_phantom": {"type": "title", "name": "Título: Fantasma", "rarity": 4, "roulette": "exclusive", "title": "Fantasma"},
 	"title_sovereign": {"type": "title", "name": "Título: Soberano do Céu", "rarity": 4, "roulette": "exclusive", "title": "Soberano do Céu"},
@@ -320,9 +425,15 @@ static func card_rarity(id: String) -> int:
 	return int(ITEMS[id]["rarity"]) if ITEMS.has(id) else -1
 
 
-## Estilo de luz de ultrapassagem de um item do tipo "signal" ("" = âmbar padrão).
+## Som (e luz) do pedir passagem de um item do tipo "signal": "police" = sirene, com os LEDs em
+## vermelho e azul; "horn" e "airhorn" = buzinas, com o pisca âmbar; "" = o pisca âmbar padrão.
 static func signal_of(id: String) -> String:
 	return str(item(id).get("signal", ""))
+
+
+## As peças ({lugar: variante}) de um item do tipo "kit" ({} para os outros).
+static func kit_parts(id: String) -> Dictionary:
+	return KITS.get(str(item(id).get("kit", "")), {})
 
 
 static func type_info(type: String) -> Array:
@@ -400,7 +511,7 @@ static func items_of_type(type: String) -> Array[String]:
 
 ## Cores de uma pintura pronta (3) ou de um item com cor.
 static func colors_of(id: String) -> Array[Color]:
-	var it: Dictionary = PAINTS.get(id, item(id))
+	var it: Dictionary = PAINTS.get(id, KIT_PAINTS.get(id, item(id)))
 	var out: Array[Color] = []
 	if it.has("colors"):
 		for c in it["colors"]:
@@ -415,7 +526,7 @@ static func decal_of(id: String) -> String:
 	return str(item(id).get("decal", ""))
 
 
-## Efeito (id do CarParticles) de um item do tipo "trail".
+## Efeito de um item do tipo "trail" (id do CarParticles) ou "fx" (id do car_extra_fx.gd).
 static func effect_of(id: String) -> String:
 	return str(item(id).get("effect", ""))
 

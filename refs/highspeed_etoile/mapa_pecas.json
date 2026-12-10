@@ -1,0 +1,562 @@
+{
+  "geral": {
+    "fonte": "Site oficial de HIGHSPEED Étoile, página CHARACTER (visor de 9 vistas de cada carro): https://highspeed-etoile.com/character/",
+    "vistas": {
+      "01": "frente",
+      "02": "3/4 de frente (lado esquerdo do carro)",
+      "03": "3/4 baixo de frente",
+      "04": "lateral esquerda",
+      "05": "3/4 de trás",
+      "06": "traseira",
+      "07": "3/4 de trás (outro lado)",
+      "08": "lateral direita",
+      "09": "3/4 de frente (outro lado)"
+    },
+    "eixos_do_speedoru": "x = lateral (+ esquerda), s = ao longo do carro (+ frente), z = altura; origem no chão, no meio do entre-eixos de 3,6 m. Rodas dianteiras em s 1,8 (x ±0,83) e traseiras em s -1,8 (x ±0,79), raio 0,36.",
+    "o_que_muda_do_anime_para_o_speedoru": [
+      "Os carros do anime são carrocerias fechadas e largas em volta das rodas; o Speedoru é um monoposto de rodas à mostra com um monocoque estreito. A largura e o 'fechado' vêm de três lugares: os pontões da asa dianteira (à frente das rodas da frente), as coberturas das rodas (por cima delas) e a asa traseira.",
+      "O carro base (monocoque, assoalho, suspensão, cockpit, piloto) não muda; o assoalho com aletas compridas que todo carro do anime tem não é peça trocável.",
+      "A roda dianteira esterça e a suspensão sobe (até ~3,5 cm em relação à carroceria): nada a menos de 0,41 m do eixo de uma roda (o pneu tem 0,36 e, esterçado, cabe em 0,39). Por isso toda cobertura é recortada por baixo num arco rente ao pneu.",
+      "Sidepods: sempre discretos (do tamanho do padrão ou menores) e passando pelos dois pontos de encontro com as coberturas das rodas (ombro da frente x 0,675 / s 0,36 / z 0,645 e flanco de trás x 0,50 / s -0,86 / z 0,40). A cintura funda e as laterais esculpidas do anime entram como rebaixos, frisos e lâminas, não como volume.",
+      "Cabine: no anime o canopy é preto e opaco; no Speedoru é vidro transparente, de leve fumê, com armação fina (pedido do dono do jogo). O que se copia é o formato da bolha.",
+      "Tudo cabe em ±1,05 m de largura, 1,18 m de altura e ±3,15 m de comprimento. A asa traseira tem sempre um flap de DRS e os retrovisores os dois espelhos funcionais (os carros do anime não mostram retrovisores).",
+      "Pinturas, patrocinadores e nomes do anime não entram no jogo: as peças levam as três cores que o jogador escolher e os kits têm nomes próprios (nomes de estrelas)."
+    ],
+    "pecas_iguais_em_todos": {
+      "rodas": "Todos os carros do anime usam a mesma roda: calota lisa com um anel de luz ciano. No Speedoru: rim/disc (Disco aero).",
+      "retrovisores": "Não aparecem no anime. No Speedoru use o mais discreto: mirrors/bullet (Cápsula) ou o padrão.",
+      "assoalho": "Aletas de carbono compridas saindo para trás e para os lados em todos os carros; no Speedoru o assoalho é do carro base e não muda."
+    },
+    "como_as_pecas_se_ligam": "Nos carros do anime uma linha de cintura contínua, na altura do alto das rodas, vai do pontão da frente, por cima da roda dianteira, pela lateral do cockpit, pelo ombro do sidepod e pelo para-lama traseiro até a cauda; por baixo dela há um rebaixo fundo e escuro entre as rodas, e as rodas ficam presas ao corpo por braços e ombros de carroceria, não por arames. No Speedoru: (1) bico = traz os braços dianteiros (front_arms), carenagens em volta da suspensão de arame do carro base; (2) cobertura dianteira = para-lama rente ao pneu ligado ao ombro do bico por uma ponte em gaivota, por cima do pneu (front_bridge); (3) sidepod = discreto: ombro na linha de cintura (pod_shoulder) sobre um casco fino e escuro (pod_hull); (4) cobertura do motor = espinha atrás da cabine, ancas (haunch: um convés da espinha até a face de dentro da roda de trás, subindo com o arco dela) e braços traseiros (rear_arms); (5) cobertura traseira = para-lama com volume (fender_solid) cuja parede de dentro encosta na anca e cuja ponta da frente recolhe para dentro até o flanco do sidepod. As peças de um mesmo kit foram desenhadas juntas, mas cada uma também fecha com as peças padrão.",
+    "bracos_das_rodas": "A suspensão de arame do carro base não é peça trocável e continua no lugar (o dano de suspensão é dela); os bicos e as coberturas do motor de kit montam carenagens em volta dela. As carenagens param onde o pneu passa: a conta (in_wheel, no script) usa o esterço máximo padrão do carro, 0,36 rad, e a subida da suspensão, 3,5 cm. Por isso sobram alguns centímetros de arame à mostra junto ao cubo da roda.",
+    "a_frente": "Nos carros do anime a asa dianteira quase não aparece: mistura-se com o bico e com as coberturas das rodas. No Speedoru a asa dianteira de kit é um divisor baixo e escuro com friso de cor (fw_splitter), os pontões à frente das rodas (front_pod), que continuam para a frente a cobertura da roda, e as peças que ligam os pontões ao bico. Não há planos de asa de Fórmula 1. O capô dos carros do anime é largo; os bicos que pediam isso ganharam um capô por cima (nose_hood).",
+    "cores_dos_previews": "Os previews dos kits (folhas do Blender com --sheets e capturas do jogo com tests/capture_parts.gd) usam as três cores do carro de referência de cada kit; no jogo as cores são as que o jogador escolher.",
+    "medidas": "Onde cada peça começa e termina foi medido na vista lateral (04) de cada carro: a referência e o kit são postos na mesma escala pelo raio do pneu e alinhados pelos eixos (folhas comparacao/medida_<kit>.jpg, com linhas a cada 0,5 m). Na escala do pneu os carros do anime têm entre-eixos de 2,6 a 3,1 m (o Speedoru tem 3,6 m) e a frente é mais curta que a de um Fórmula 1: do eixo dianteiro até a ponta do carro há de 0,76 m (Sophia) a 1,26 m (Youran) — o valor de cada carro está em frente_medida_m. Mede-se pelo contorno do carro, não pela borda da imagem (as imagens têm margem). Os contornos das coberturas são dados em metros a partir do eixo da roda.",
+    "vidro": "O vidro dos cockpits fechados é fumê escuro e levemente fosco (acetinado), como o dos carros de referência; dá para ver o piloto, de leve. Rodada 19: abaixo da linha mais larga o vidro desce em parede reta (saia) até dentro da carroceria — não há fresta entre o vidro e a lataria — e tem um degradê por cor de vértice: o vidro de antes no alto, onde o piloto está, escurecendo para a frente e para as bordas. Rodada 20: um filete preto contorna a base do vidro, na linha em que ele entra na lataria (o encaixe do vidro; glass_seal).",
+    "linha_comum": "A lateral da asa dianteira e a cobertura da roda dianteira são uma superfície só. Nos kits com pontão (Vega, Sirius, Antares, Capella, Rigel) o corpo da frente é gerado de uma vez (front_body) e cortado em duas peças num plano que passa pelo eixo da roda. Para mudar o desenho muda-se o contorno (FRONT_LINE, FRONT_BODY), e as duas peças acompanham.",
+    "medidas_frente_tras_cima": "Além da lateral (04), mediram-se as vistas de frente (01) e de trás (06): meia largura do carro em várias alturas. Essas vistas são em perspectiva (o que está perto da câmera sai maior), então valem como proporção, não como metro. As referências não têm vista de cima: a planta sai das larguras de frente e de trás e dos comprimentos de lado. O que a medida mostra com segurança: a largura na altura das rodas é a do Speedoru; a traseira das referências é mais alta e larga em cima (para-lamas e dorso a 0,93-1,13 m); a altura total das referências (1,09 a 1,52 m, pelas asas traseiras) passa da caixa da skin do Speedoru (1,18 m).",
+    "cabine_mais_a_frente": "Nos carros do anime a cabine começa sobre o eixo dianteiro e o piloto senta mais à frente que num Fórmula 1 (menos no da Sophia). No Speedoru, com os canopies de cabine avançada (todos os kits menos o Spica) o piloto, o cockpit, os retrovisores e as câmeras de bordo avançam 0,45 m (CarPartCatalog.COCKPIT_SHIFT) e o monocoque usado é o de abertura avançada (chassis/forward.glb). No Spica e no carro base tudo fica no lugar de sempre.",
+    "formato_dos_canopies": "Em todas as referências o vidro é uma faixa baixa (15 a 25 cm de altura) pousada numa cintura alta, na cor do carro (0,78 a 0,95 m do chão); começa junto do eixo dianteiro e acaba logo atrás da cabeça do piloto; daí para trás segue carroceria na mesma altura. No Speedoru o canopy (peça halo) segue o comprimento e a altura medidos, mas o vidro é uma bolha inteira que desce até o dorso do carro: a cintura alta na cor do carro foi experimentada e retirada. Atrás da cabeça segue a carenagem na cor do carro (CANOPY e build_canopy no script). O vidro some nas câmeras do piloto e do capô. A frente das bolhas do Sirius, Altair, Antares, Capella e Rigel é gerada em arco (canopy_nose), com um expoente para a largura (redonda em planta, sem ponta) e outro para a altura (para-brisa raso, quase em rampa, não uma cúpula rombuda); a do Rigel é de vidro inteiro. Os canopies ficam entre 0,95 e 1,04 m de altura (o capacete chega a 0,85 m).",
+    "cabine_e_dorso": "Nas referências a cabine e o que vem atrás dela formam uma gota só: o vidro na frente e, atrás da cabeça do piloto, carroceria na cor do carro que afina aos poucos até o dorso, e esse corpo se liga aos sidepods sem quina. No Speedoru a carenagem do canopy continua a bolha, desce e afina em S até a seção do dorso da cobertura do motor do mesmo kit (CANOPY[...]['end'] é a chave dele em SPINE; as duas peças usam spine_head). A seção é em sino (flare_loft): ao lado dos sidepods abre numa saia que desce em curva até a crista do ombro do sidepod e chega nela deitada (skirt_edge), de modo que capa e sidepod viram uma superfície só; daí para trás é uma lombada estreita sobre o corpo da cobertura, ladeada pelas ancas. A crista desce até a cauda (0,92 m atrás da cabine, 0,70 m no meio, 0,42 m na cauda). Carenagem, dorsos e tomadas de ar são de uma cor só, a do carro.",
+    "body_kits_no_jogo": "Cada kit é também um item do jogo (tipo kit, aba Body kits da Galeria, lendário, numa roleta da loja): quem ganha o kit ganha as oito peças dele e pode equipar o carro inteiro de uma vez. A tabela está em ShopCatalog.KITS.",
+    "forro_do_canopy": "Dentro do vidro não aparece lataria na cor do carro: o canopy leva um forro escuro (canopy_liner), uma folha logo acima do monocoque e do capô, do tamanho do que o vidro cobre e com o buraco do cockpit; no Spica o trecho do dorso que fica dentro do vidro também é escuro. O forro vai no objeto do vidro e some com ele nas câmeras do piloto e do capô.",
+    "a_traseira": "Medido na lateral (04) de cada carro, a partir do eixo de trás, na escala do pneu (folhas trasmed): a asa traseira não é um plano fino sobre pilares no centro. Do alto e de trás da cobertura de cada roda nasce uma cauda (a placa, o braço ou a lâmina lateral da asa) que sobe para trás até a ponta da asa, uns 1,3 m atrás do eixo; os planos da asa ligam as duas caudas. No Speedoru a cauda é gerada a partir da superfície da cobertura (rear_tail; tabelas REAR_COVER e REAR_TAIL): começa rente a ela, com a mesma parede de fora, a mesma pintura e o mesmo friso; a borda de baixo é o raio do eixo até a ponta. A cobertura é da peça fender_rear e a cauda é da peça rear_wing. O alto das coberturas ficou na altura medida (0,81 a 0,97 m do chão).",
+    "coberturas_em_chapa_dobrada": "As coberturas que acompanham a curva do pneu (dianteiras do Altair e do Spica; traseiras do Sirius, Altair, Spica, Antares e Polaris) são uma chapa com uma dobra pequena ao longo da crista: a metade de fora inclinada para fora, a de dentro para dentro, como se vê na vista de trás (06) do Spica e na de frente (01) do Altair. No script: fold_section e FOLD (20 e 14 graus; bordas de 1,8 cm). Rodada 20: a dobra vale também para os corpos da frente que não são redondos (pontão + cobertura do Vega, Sirius, Antares, Capella e Rigel; FRONT_FOLD), mais marcada no Antares e no Sirius.",
+    "pinturas_dos_kits": "Cada kit tem uma pintura exclusiva no jogo (ShopCatalog.KIT_PAINTS, só de quem tem o kit): três cores tiradas das imagens de referência (cores dominantes das vistas 01, 02, 04 e 05, sem vidro, carbono e pneus), aplicadas com o esquema Clássico. As peças do kit são pintadas para as cores caírem onde a referência as tem; o preto da referência é carbono. Marcas, adesivos e texturas (a camuflagem do Vega, os arabescos do Spica) ficam de fora.",
+    "corpo_numa_peca_so": "No Altair e no Antares o corpo (bico + cabine) é uma superfície mestra única (KIT_BODY), cortada em duas peças num plano — a do bico e a da cabine —, que passam pelo mesmo anel no corte com a mesma seção e a mesma pintura. Cada metade tem, do outro lado do corte, uma continuação que encolhe até o que há por baixo (cauda no bico, proa na cabine), para a peça ficar inteira também sozinha. O corpo chega a 50 cm de meia-largura ao lado das rodas da frente."
+  },
+  "carros": [
+    {
+      "personagem": "rin",
+      "piloto": "Rindo Rin (輪堂 凛)",
+      "equipe": "Bussen Racing (武戦レーシング)",
+      "pasta": "01_rin",
+      "kit_speedoru": "Vega",
+      "cores_na_referencia": "rosa claro e rosa forte, friso verde-água, canopy preto",
+      "resumo": "Origami: superfícies planas e quinas vivas, tudo em cunha. O carro mais 'limpo' do grid, com uma asa só, larga e baixa.",
+      "bico": {
+        "peca": "nose/pointed",
+        "nome_no_jogo": "Bico Vega",
+        "na_referencia": "Cunha comprida e afiada; o vidro preto do canopy vai até a ponta. Por baixo da ponta, um queixo em V invertido que abre para os dois pontões. Do cockpit o corpo abre em dois planos facetados, como asas em delta, até os pontões das rodas da frente; por baixo, braços escuros.",
+        "como_desenhar_no_speedoru": "Loft longo de seção em losango (quinas vivas) até s 3,12, com o dorso de vidro largo do monocoque até a ponta e uma quina que abre em delta até os ombros. Queixo: duas lâminas finas saindo de baixo da ponta e abrindo para fora e para trás (o V invertido). Braços dianteiros (front_arms): pá larga em delta na cor do carro (raiz esticada 10 cm para a frente) em volta do triângulo de cima da suspensão, uma dobra de origami por cima dela com filete de luz, e pá escura embaixo com o bordo na cor 3. O bico é encurtado (NOSE_K) para a frente caber no comprimento medido. Rodada 19: frisos claros dos dois lados do vidro e uma quilha escura sob a ponta."
+      },
+      "asa_dianteira": {
+        "peca": "front_wing/gull",
+        "nome_no_jogo": "Asa dianteira Vega",
+        "na_referencia": "Não há asa à mostra: dois grandes escudos planos sobem do bico (baixos, no centro) até a altura das rodas, escondendo a frente dos pneus; por baixo, um divisor escuro em flecha com friso verde.",
+        "como_desenhar_no_speedoru": "Divisor (fw_splitter) em flecha, com um segundo dente à frente de cada roda e friso na cor 3; dois escudos (lâminas largas, de corda 0,5 m) que sobem de z 0,15 junto ao bico até z 0,52 do lado de fora, na cor 1 com o bordo de baixo na cor 3 e uma faixa na cor 2; parede lateral em cunha na ponta. Medido na referência: os escudos e a parede lateral formam uma cunha cuja linha de cima desce de z 0,52 (junto da cobertura da roda) até z 0,20 na ponta, 1,2 m à frente do eixo; o divisor vai a s 3,13. Corpo da frente (front_body[vega]): o pontão da asa e a cobertura da roda são uma superfície só, gerada de uma vez e cortada num plano que passa pelo eixo da roda — a metade da frente é da asa, a de trás é da cobertura. Mesmo contorno (o arco por cima da roda e a reta de FRONT_LINE até a ponta), mesma seção, mesma pintura: sem degrau, fresta ou quebra na linha da pintura. Comprimento medido na referência: a frente chega a 1,16 m além do eixo dianteiro; a asa é encurtada (WING_K) para acabar aí. Rodada 19: uma segunda lâmina clara sob cada escudo e uma aleta escura em pé em cada ponta do divisor."
+      },
+      "cobertura_dianteira": {
+        "peca": "fender_front/petals",
+        "nome_no_jogo": "Cobertura dianteira Vega",
+        "na_referencia": "A roda da frente fica quase à mostra: o pontão a esconde pela frente e, por cima, só passa uma sobrancelha fina e angulosa que sobe do pontão e segue para a linha de cintura.",
+        "como_desenhar_no_speedoru": "Contorno medido na referência: cobre o alto da roda, de 12° a 152° em volta do eixo, rente ao pneu (5 a 10 cm), seção angulosa, friso na cor 3. À frente termina na altura do escudo da asa (z 0,52): a linha de cima do escudo continua a da cobertura até a ponta, baixa. Liga-se ao ombro do bico por uma ponte em gaivota (front_bridge), por cima do pneu e do braço da roda. É a metade de trás do corpo da frente (front_body), que continua, sem emenda, no pontão da asa do mesmo kit."
+      },
+      "sidepods": {
+        "peca": "sidepods/gills",
+        "nome_no_jogo": "Sidepods Vega",
+        "na_referencia": "Um ombro fino e facetado no alto, na linha de cintura, e por baixo um rebaixo fundo e escuro com três garras inclinadas de borda verde. A lateral clara que se vê de lado é a ponta do painel de quarto traseiro, que avança até o meio do carro.",
+        "como_desenhar_no_speedoru": "Ombro de topo chato (pod_shoulder, expoente 4,5) da boca até a roda de trás, casco estreito e escuro recuado por baixo (pod_hull) e, no vão entre os dois, três garras: lâminas inclinadas que descem para fora e para trás até o assoalho, com a borda na cor 3. Tamanho discreto: a boca fica em s 0,10 (24 cm atrás da do sidepod padrão) e o lado de fora não passa de x 0,645."
+      },
+      "cabine": {
+        "peca": "halo/winged",
+        "nome_no_jogo": "Canopy Vega",
+        "na_referencia": "Vidro em cunha, de faces planas: começa junto do eixo dianteiro (x -0,05 m), o topo sobe em linha reta de 0,80 a 1,10 m (1,45 m atrás do eixo) e a base de 0,78 a 0,90 m; acaba num corte inclinado 1,6 m atrás do eixo. Daí para trás a carroceria rosa segue na mesma altura.",
+        "como_desenhar_no_speedoru": "Vidro de s 1,85 a 0,18, seção facetada (expoente 4), topo de 0,795 a 1,10 m; carenagem na cor 1 atrás, de 1,085 m descendo até a tomada de ar. Com este canopy o piloto, o cockpit (banco, volante), os retrovisores e as câmeras de bordo avançam 0,45 m, e o monocoque usado é o de abertura avançada. O vidro é uma bolha inteira, que desce até o dorso do carro. Contorno (vistas de frente e de 3/4): um dardo — pontudo na frente, de lados retos, mais largo atrás, com o dorso em quina. No Speedoru: meia-largura crescendo em linha reta de 0,03 a 0,30 m, seção em ogiva (expoente 1,7)."
+      },
+      "cobertura_motor": {
+        "peca": "engine_cover/twin_airbox",
+        "nome_no_jogo": "Cobertura Vega",
+        "na_referencia": "Atrás da cabine uma espinha facetada desce até a cauda; dos dois lados, um convés largo e plano vai até os para-lamas de trás, com um rasgo de saída de ar em cada lado e luzes na cauda. A suspensão fica coberta.",
+        "como_desenhar_no_speedoru": "Espinha facetada (cover_spine facet) no lugar do airbox, ancas planas com um vale raso (haunch, crown -0,014), friso na cor 3 na borda de fora, um rasgo escuro em cada anca, barbatana curta na cauda e duas barras de luz; braços traseiros escuros (rear_arms) com o bordo na cor 3. Medido na referência: o dorso segue alto (0,90 a 0,96 m) até a roda de trás e só então desce para a cauda."
+      },
+      "cobertura_traseira": {
+        "peca": "fender_rear/petals",
+        "nome_no_jogo": "Cobertura traseira Vega",
+        "na_referencia": "Painel de quarto traseiro grande, de face plana: um triângulo claro cuja ponta avança pela lateral até o meio do carro, recortado num arco rente à roda, cobrindo a frente e o alto dela e acabando numa ponta atrás, onde nasce o pilar da asa.",
+        "como_desenhar_no_speedoru": "Para-lama (fender_solid) cujo contorno lateral é um polígono: ponta 1,15 m à frente do eixo, rente ao assoalho; sobe em linha reta até o alto da roda, segue chato e cai numa ponta atrás. Parede de fora em pé, na cor 2, com friso na cor 3 na quina; a ponta da frente afina para fora, sem invadir o sidepod. Um convés liga o lado de dentro à cobertura do motor. A parede de dentro encosta na anca da cobertura do motor e a ponta da frente recolhe para dentro (tuck) até o flanco do sidepod. Rodada 17: O alto da cobertura fica a 0,95 m do chão (medido: 0,93 a 0,97). A cauda que sobe para a asa é da peça da asa traseira."
+      },
+      "asa_traseira": {
+        "peca": "rear_wing/lowdf",
+        "nome_no_jogo": "Asa traseira Vega",
+        "na_referencia": "Um plano só, largo (da largura do carro) e baixo, com leve diedro, sobre dois pilares varridos; nas pontas, aletas inclinadas para fora apontando para cima e para trás. Mais abaixo, um segundo par de aletas curtas.",
+        "como_desenhar_no_speedoru": "Rodada 19: A cauda sai do alto de trás da cobertura e sobe até a ponta. Entre as caudas, um plano largo em gaivota rasa (z 0,99 no centro, 1,04 nas pontas) e um segundo, mais curto, por cima e à frente (z 1,10 a 1,13), com montantes escuros; uma antena fina em pé em cada ponta (até z 1,18), aletas nas pontas das caudas e um par de aletas baixas atrás das rodas."
+      },
+      "frente_medida_m": 1.16,
+      "cabine_avancada": true,
+      "pintura_do_kit": [
+        "e97aa2",
+        "fbdcec",
+        "4fd9a3"
+      ]
+    },
+    {
+      "personagem": "kanata",
+      "piloto": "Asakawa Kanata (浅河カナタ)",
+      "equipe": "Izanami Racing (イザナミ・レーシング)",
+      "pasta": "02_kanata",
+      "kit_speedoru": "Sirius",
+      "cores_na_referencia": "azul royal, faixas brancas e vermelhas, canopy preto",
+      "resumo": "Caixas e cúpulas: pontões altos como paredes com lâminas empilhadas e faróis de LED, cúpulas redondas nas rodas de trás e duas asas separadas em V.",
+      "bico": {
+        "peca": "nose/hammer",
+        "nome_no_jogo": "Bico Sirius",
+        "na_referencia": "Bico curto e baixo, pontudo, com uma lâmina central vertical por baixo; a bolha do cockpit começa logo atrás. Entre o bico e as rodas, uma grade de réguas escuras horizontais com pontos de luz; por cima, ombros facetados.",
+        "como_desenhar_no_speedoru": "Loft curto (ponta em s 2,80), baixo, com uma quilha vertical fina por baixo ligando à asa e duas asinhas curtas em flecha nos flancos. Braços dianteiros: pá estreita com o bordo de ataque em luz e, à frente dela, duas réguas escuras com filete de luz (a grade), até x 0,54. Por cima do bico, um capô facetado (nose_hood) de 26 cm de meia largura, com uma faixa na cor 2 e um friso na cor 3 em V. O bico é encurtado (NOSE_K) para a frente caber no comprimento medido. Rodada 19: friso claro na borda do capô."
+      },
+      "asa_dianteira": {
+        "peca": "front_wing/biplane",
+        "nome_no_jogo": "Asa dianteira Sirius",
+        "na_referencia": "À frente de cada roda a carroceria da cobertura continua para baixo e para a frente numa parede em cunha, do alto da roda até a ponta, junto do divisor; entre ela e o bico, três lâminas em chevron empilhadas, brancas e azuis, com pontos de luz; divisor de friso branco.",
+        "como_desenhar_no_speedoru": "Divisor reto com friso na cor 2; pontões em parede (front_pod wall: estreitos, só do lado de fora, 0,56 m de altura atrás); três lâminas em chevron empilhadas entre o bico e a parede (cor 2, cor 1, cor 2), a do meio com cinco pontos de luz. Medido na referência: o divisor vai a s 3,12 (1,3 m à frente do eixo). Corpo da frente (front_body[sirius]): o pontão da asa e a cobertura da roda são uma superfície só, gerada de uma vez e cortada num plano que passa pelo eixo da roda — a metade da frente é da asa, a de trás é da cobertura. Mesmo contorno (o arco por cima da roda e a reta de FRONT_LINE até a ponta), mesma seção, mesma pintura: sem degrau, fresta ou quebra na linha da pintura. Comprimento medido na referência: a frente chega a 1,15 m além do eixo dianteiro; a asa é encurtada (WING_K) para acabar aí. Rodada 19: as três lâminas viraram divisas (a ponta de dentro mais baixa e à frente, sobem para fora), com um filete de luz na do meio, uma barra escura com cinco faróis redondos por cima e uma aleta fina em pé no alto de cada parede. Rodada 20: a parede tem a mesma crista da cobertura (duas chapas)."
+      },
+      "cobertura_dianteira": {
+        "peca": "fender_front/sirius",
+        "nome_no_jogo": "Cobertura dianteira Sirius",
+        "na_referencia": "Um arco fino e chato por cima da roda, que sai da parede lateral da asa e vai até a linha de cintura.",
+        "como_desenhar_no_speedoru": "Contorno medido na referência: para-lama cheio na cor 1, de 8° a 168°, de cantos quadrados, com friso na cor 3; à frente termina na altura do topo da parede da asa (z 0,56), de modo que as duas linhas se encontram. Liga-se ao ombro do bico por uma ponte em gaivota (front_bridge), por cima do pneu e do braço da roda. É a metade de trás do corpo da frente (front_body), que continua, sem emenda, no pontão da asa do mesmo kit. Rodada 20: o corpo da frente (parede + cobertura) é de duas chapas com crista (16 e 30 graus)."
+      },
+      "sidepods": {
+        "peca": "sidepods/bulge",
+        "nome_no_jogo": "Sidepods Sirius",
+        "na_referencia": "Ombro liso com uma quina viva embaixo, sobre um oco fundo; na frente de baixo, uma placa lateral escura.",
+        "como_desenhar_no_speedoru": "Ombro de expoente 3 em cima e 1,7 embaixo (a quina), com um friso na cor 3 correndo pela quina; casco escuro recuado por baixo; uma placa em pé na cor 2 na frente do rebaixo, por fora. Tamanho discreto: a boca fica em s 0,10 (24 cm atrás da do sidepod padrão) e o lado de fora não passa de x 0,645."
+      },
+      "cabine": {
+        "peca": "halo/crown",
+        "nome_no_jogo": "Canopy Sirius",
+        "na_referencia": "Vidro comprido e baixo: começa junto do eixo dianteiro, topo de 0,80 a 1,13 m (1,45 m atrás do eixo), base em 0,80 m até a metade e subindo para 0,95-1,00 m atrás; acaba quase em pé. Atrás, a carroceria azul na mesma altura.",
+        "como_desenhar_no_speedoru": "Vidro de s 1,75 a 0,20, expoente 3, topo de 0,795 a 1,12 m, com um arco fino de armação no meio; carenagem na cor 1 atrás. Com este canopy o piloto, o cockpit (banco, volante), os retrovisores e as câmeras de bordo avançam 0,45 m, e o monocoque usado é o de abertura avançada. O vidro é uma bolha inteira, que desce até o dorso do carro. Contorno: cúpula larga, de frente arredondada. No Speedoru: abre depressa (0,17 m já 17 cm atrás da ponta) até 0,31 m, seção redonda (expoente 2,2)."
+      },
+      "cobertura_motor": {
+        "peca": "engine_cover/sharkfin",
+        "nome_no_jogo": "Cobertura Sirius",
+        "na_referencia": "Corpo liso e bojudo com uma barbatana dorsal alta e fina; as ancas são cúpulas redondas que se fundem com as cúpulas das rodas.",
+        "como_desenhar_no_speedoru": "Espinha redonda com a barbatana dorsal, ancas em cúpula (crown 0,055) com a faixa junto da espinha na cor 2 e um filete de luz vermelha na cauda; braços traseiros escuros. Medido na referência: o dorso segue alto (0,90 a 0,96 m) até a roda de trás e só então desce para a cauda."
+      },
+      "cobertura_traseira": {
+        "peca": "fender_rear/sirius",
+        "nome_no_jogo": "Cobertura traseira Sirius",
+        "na_referencia": "Uma cúpula redonda que cobre a metade de cima e a face de fora da roda, fundindo-se para a frente com o ombro; dela nascem as duas asas.",
+        "como_desenhar_no_speedoru": "Para-lama gordo e redondo (13,5 cm de espessura) de 8° a 186°, com a ponta da frente esticada 0,95 m à frente do eixo até o ombro do sidepod, e uma calota em meia-lua sobre a metade de cima da face da roda, com dois frisos em raio. Convés até a cobertura do motor. No box, o pneu trocado atravessa a calota. A parede de dentro encosta na anca da cobertura do motor e a ponta da frente recolhe para dentro (tuck) até o flanco do sidepod. Medido na referência: a cúpula e a calota descem até abaixo do eixo (de -16° a 196°). Rodada 17: O alto da cúpula fica a 0,97 m do chão (medido: 0,95). A cauda que sobe para a asa é da peça da asa traseira. Rodada 19: em chapa dobrada (crista no meio, a metade de fora inclinada para fora e a de dentro para dentro). Rodada 27: a roda fechada é um anel liso sobre a metade de cima da face de fora da roda (wheel_dish), de bordas suaves, com a abertura do meio bem maior (raio 0,30 m); os frisos em raio saíram."
+      },
+      "asa_traseira": {
+        "peca": "rear_wing/dragon",
+        "nome_no_jogo": "Asa traseira Sirius",
+        "na_referencia": "Duas asas separadas, uma de cada lado, cada uma num braço que sobe da cúpula da roda; planta em delta varrida, inclinadas em V, com plaquinha na ponta.",
+        "como_desenhar_no_speedoru": "Rodada 19: Duas asas em bumerangue, uma de cada lado: cada uma sobe da cauda da cúpula (z 0,94) para dentro até um pico (x 0,46, z 1,08) e dali desce, numa quebra, até o dorso (x 0,17, z 0,87) — um M visto de trás. O centro fica aberto; só o flap liga as duas pontas de dentro. Plaquinha na ponta de cada cauda."
+      },
+      "frente_medida_m": 1.15,
+      "cabine_avancada": true,
+      "pintura_do_kit": [
+        "3f5fe0",
+        "eef3f8",
+        "f0502a"
+      ]
+    },
+    {
+      "personagem": "towa",
+      "piloto": "Komachi Towa (小町永遠)",
+      "equipe": "Izanami Racing (イザナミ・レーシング)",
+      "pasta": "03_towa",
+      "kit_speedoru": "Altair",
+      "cores_na_referencia": "azul claro, flanco azul-marinho, friso verde-limão",
+      "resumo": "Tudo redondo: pontões em bulbo, bico arredondado, tambores nas rodas de trás e duas asas curvas como orelhas.",
+      "bico": {
+        "peca": "nose/duckbill",
+        "nome_no_jogo": "Bico Altair",
+        "na_referencia": "Bico largo, redondo e baixo, como uma colher, com um 'sorriso' curvo verde-limão. Braços grossos e arredondados entre o capô e os bulbos das rodas, com faróis redondos embutidos.",
+        "como_desenhar_no_speedoru": "Loft de seção redonda (expoente 2), largo e baixo, de ponta rombuda; um friso curvo na cor 3 contornando a frente. Braços dianteiros: pá grossa (9 cm na raiz) e arredondada na cor do carro, com o bordo de fuga na cor 3 e um farol redondo na raiz. Por cima do bico, um capô em disco (nose_hood) de 33 cm de meia largura, raso, com um friso na cor 3 em toda a borda. O bico é encurtado (NOSE_K) para a frente caber no comprimento medido. Rodada 19: a ponta fecha arredondada, na cor do carro, e a borda do capô tem faixa dupla (cor 3 e uma clara). Rodada 20: mais largo e mais alto: o capô abre até 44 cm de cada lado à frente das rodas e segue largo até o monocoque. Rodada 26: é a metade da frente do corpo do kit (KIT_BODY): capô em colher, largo e alto, que avança por cima de um casco mais estreito e escuro; faixa na cor 3 no chanfro por baixo da borda, filete de metal na borda, lábio de metal na frente e, por baixo dele, o recesso com a boca escura. Rodada 27: a borda do corpo é de chapa: quina viva em cima e faces retas descendo (filete de metal, sulco escuro, faixa na cor 3), com a parte de baixo um pouco para dentro."
+      },
+      "asa_dianteira": {
+        "peca": "front_wing/bat",
+        "nome_no_jogo": "Asa dianteira Altair",
+        "na_referencia": "A asa quase não aparece: fica toda por baixo dos bulbos das rodas (que são as coberturas). Um divisor comprido da cor do carro, de bordo ondulado.",
+        "como_desenhar_no_speedoru": "Divisor de bordo ondulado com uma faixa larga na cor 1 por cima e friso na cor 2; pontões em bulbo (front_pod egg) com dois faróis redondos cada; um plano fino e curvo na cor 3 liga o bico ao bulbo. Medido na referência: a asa fica toda por baixo do bulbo da cobertura — não há pontões; o divisor vai a s 3,12 e o plano curvo chega até o bulbo; uma aleta baixa em cada ponta. À frente de cada roda, uma cunha baixa da cor do carro (z 0,29 atrás, 0,10 na ponta) sai de dentro do bulbo da cobertura: as duas peças se sobrepõem, sem fresta. Comprimento medido na referência: a frente chega a 1,04 m além do eixo dianteiro; a asa é encurtada (WING_K) para acabar aí. Rodada 19: o plano curvo entre o bico e a roda ficou na cor do carro, de bordo claro; duas aletas escuras nas pontas do divisor."
+      },
+      "cobertura_dianteira": {
+        "peca": "fender_front/shell",
+        "nome_no_jogo": "Cobertura dianteira Altair",
+        "na_referencia": "Um bulbo: casca gorda que abraça a frente e o alto do pneu, bem rente, com um painel curto atrás.",
+        "como_desenhar_no_speedoru": "Contorno medido na referência: o bulbo abraça a roda quase inteira, de -32° (à frente, a 14 cm do chão) a 205° (atrás, a 18 cm do chão), mais grosso na frente (13 cm perto de 20°), com dois faróis redondos na face da frente. A asa do kit fica toda por baixo dele. Liga-se ao ombro do bico por uma ponte em gaivota (front_bridge), por cima do pneu e do braço da roda. Rodada 19: em chapa dobrada (crista no meio, a metade de fora inclinada para fora e a de dentro para dentro). Rodada 20: a faixa de lataria do bico até a cobertura ficou bem mais curta (cover_bridge: por baixo do capô até x 0,36 e só então sobe)."
+      },
+      "sidepods": {
+        "peca": "sidepods/slim",
+        "nome_no_jogo": "Sidepods Altair",
+        "na_referencia": "Ombro claro e arredondado com um friso verde-limão comprido na cintura, sobre um flanco grande e escuro.",
+        "como_desenhar_no_speedoru": "Ombro redondo (expoente 2,4) com friso na cor 3 ao longo do alto; por baixo, em vez de vão, um flanco bojudo na cor 2. Tamanho discreto: a boca fica em s 0,10 (24 cm atrás da do sidepod padrão) e o lado de fora não passa de x 0,645. Rodada 20: dois de cada lado. O de cima é fino, colado à cabine, com a boca (gota escura de aro de metal) junto do vidro, logo atrás do retrovisor. O de baixo é escuro e bojudo, com a boca em V vista de lado."
+      },
+      "cabine": {
+        "peca": "halo/ribbed",
+        "nome_no_jogo": "Canopy Altair",
+        "na_referencia": "Cúpula redonda e curta: começa 0,25 m atrás do eixo dianteiro, tem o ponto mais alto (1,10 m) 1,1 m atrás dele e desce para 0,95 m no fim (1,45 m); base em 0,82-0,85 m.",
+        "como_desenhar_no_speedoru": "Vidro de s 1,55 a 0,20, redondo (expoente 2), topo de 0,835 a 1,10 m (em s 0,70), com uma espinha fina no dorso; carenagem na cor 1 atrás. Com este canopy o piloto, o cockpit (banco, volante), os retrovisores e as câmeras de bordo avançam 0,45 m, e o monocoque usado é o de abertura avançada. O vidro é uma bolha inteira, que desce até o dorso do carro. Contorno: cúpula redonda e larga. No Speedoru: frente rombuda (0,20 m a 13 cm da ponta), 0,32 m no ponto mais alto, seção redonda (expoente 2). Rodada 26: traz a metade de trás do corpo do kit (KIT_BODY): a capa do capô segue em volta do vidro, com a mesma faixa e o mesmo filete, sobre o casco na cor 2, e volta ao tamanho do monocoque antes dos sidepods; o vidro sai de dentro dela."
+      },
+      "cobertura_motor": {
+        "peca": "engine_cover/spine",
+        "nome_no_jogo": "Cobertura Altair",
+        "na_referencia": "Teto largo e redondo com uma crista, ancas bojudas até os tambores das rodas e duas saídas ovais com luz vermelha atrás.",
+        "como_desenhar_no_speedoru": "Teto largo (loft próprio) com crista e filetes de luz, ancas bojudas (crown 0,06) com friso na cor 3 e uma barra de luz em cada boca de saída; braços traseiros escuros. Medido na referência: o dorso segue alto (0,90 a 0,96 m) até a roda de trás e só então desce para a cauda."
+      },
+      "cobertura_traseira": {
+        "peca": "fender_rear/shell",
+        "nome_no_jogo": "Cobertura traseira Altair",
+        "na_referencia": "Um tambor que cobre quase toda a face de fora da roda, deixando só a base do pneu à mostra.",
+        "como_desenhar_no_speedoru": "Para-lama redondo de 8° a 212° e uma calota de -40° a 220° sobre a face da roda, com um anel na cor 3 no cubo. Convés até a cobertura do motor. No box, o pneu trocado atravessa a calota. A parede de dentro encosta na anca da cobertura do motor e a ponta da frente recolhe para dentro (tuck) até o flanco do sidepod. Medido na referência: a calota cobre a face inteira da roda, cortada reta 23 cm abaixo do eixo (só a base do pneu aparece). Rodada 17: O alto do tambor fica a 0,96 m do chão (medido: 0,92 a 0,95). A cauda que sobe para a asa é da peça da asa traseira. Rodada 19: em chapa dobrada (crista no meio, a metade de fora inclinada para fora e a de dentro para dentro). Rodada 27: a roda fechada é um anel liso em volta da face de fora da roda (wheel_dish), de bordas suaves, com a abertura do meio três vezes maior (raio 0,30 m), aberto embaixo."
+      },
+      "asa_traseira": {
+        "peca": "rear_wing/omega",
+        "nome_no_jogo": "Asa traseira Altair",
+        "na_referencia": "Duas asas separadas e curvas, como orelhas ou barbatanas de baleia: cada uma sobe de trás da roda num braço curvo e enrola para dentro numa pá arredondada.",
+        "como_desenhar_no_speedoru": "Rodada 19: A cauda gorda do tambor e, saindo do alto dela, uma pá larga que sobe e dobra para dentro por cima do carro até x 0,23 (z 1,12 a 1,17), de ponta quadrada com uma plaquinha; por baixo, uma segunda pá mais curta. As duas orelhas não se tocam."
+      },
+      "frente_medida_m": 1.04,
+      "cabine_avancada": true,
+      "pintura_do_kit": [
+        "6cbfe2",
+        "1d3a52",
+        "c6ee1a"
+      ]
+    },
+    {
+      "personagem": "sophia",
+      "piloto": "Sophia B. Tokitou (ソフィア・B・時任)",
+      "equipe": "Poreille Racing (ポレイユ・レーシング)",
+      "pasta": "04_sophia",
+      "kit_speedoru": "Spica",
+      "cores_na_referencia": "branco perolado com arabescos prateados, barra de luz vermelha atrás",
+      "resumo": "Art nouveau: para-lamas em gota como os de um carro clássico, linhas orgânicas e uma asa larga que nasce dos para-lamas.",
+      "bico": {
+        "peca": "nose/drill",
+        "nome_no_jogo": "Bico Spica",
+        "na_referencia": "Bico oval, largo e baixo, com uma boca de ar horizontal na frente. Braços brancos esculpidos, como ossos, do ombro do capô até os arcos das rodas, com tiras de luz na raiz e montantes finos em V por baixo.",
+        "como_desenhar_no_speedoru": "Loft oval largo com a ponta cortada numa boca escura horizontal sob uma 'sobrancelha'; sem cone. Braços dianteiros: pá esguia na cor do carro com o bordo na cor 3, tirante e barra de direção também na cor do carro (os ossos), um osso fino que desce do braço até a quilha do bico e um filete de luz sob a raiz. Por cima do bico, um capô em escudo (nose_hood) de 29 cm de meia largura, com um friso fino na cor 2 na borda. O bico é encurtado (NOSE_K) para a frente caber no comprimento medido. Rodada 19: o bico fecha num queixo arredondado; a boca de ar escura fica no alto do capô, com um quadro claro em volta do miolo. Rodada 27: a frente é uma boca de ar (a abertura fica entre o lábio do capô e a ponta do bico) e a ponta subiu; a boca que ficava no alto do capô saiu."
+      },
+      "asa_dianteira": {
+        "peca": "front_wing/ring",
+        "nome_no_jogo": "Asa dianteira Spica",
+        "na_referencia": "Sem pontões: a frente das rodas fica à mostra. Um divisor largo e fino de friso branco, montantes finos que descem do bico até as pontas dele e uma saia pontuda à frente de cada roda.",
+        "como_desenhar_no_speedoru": "Divisor largo com friso na cor 2; dois bigodes (lâminas finas e curvas na cor 1) que descem do flanco do bico até as pontas do divisor; uma aleta pequena junto ao bico; uma saia pontuda em pé em cada ponta. Medido na referência: a asa fica toda por baixo dos arcos das rodas; o divisor vai a s 3,04. Comprimento medido na referência: a frente chega a 0,76 m além do eixo dianteiro; a asa é encurtada (WING_K) para acabar aí. Rodada 19: no lugar dos bigodes, a lâmina em diagonal da referência (do alto da cobertura, por dentro, até o divisor junto do bico) e a barra de três luzes por baixo do braço."
+      },
+      "cobertura_dianteira": {
+        "peca": "fender_front/drop",
+        "nome_no_jogo": "Cobertura dianteira Spica",
+        "na_referencia": "Uma faixa branca abraça o pneu quase inteiro: começa na frente dele, perto do chão, passa por cima e segue por trás até perto do chão, onde abre numa saia pontuda. A face da roda fica à mostra.",
+        "como_desenhar_no_speedoru": "Faixa de 5 cm rente ao pneu (10 cm no alto, onde chega a ponte), de -40° (à frente, a 5 cm do chão) a 222° (atrás, a 6 cm do chão), acabando numa saia pontuda 0,70 m atrás do eixo; friso na cor 2. A asa do kit sai de baixo dela: uma cunha baixa da cor do carro até a ponta do divisor. Liga-se ao ombro do bico por uma ponte em gaivota (front_bridge), por cima do pneu e do braço da roda. Rodada 19: em chapa dobrada (crista no meio, a metade de fora inclinada para fora e a de dentro para dentro). Rodada 20: a faixa de lataria do bico até a cobertura ficou mais grossa e mais larga e entra no painel de dentro da cobertura sem degrau (cover_bridge)."
+      },
+      "sidepods": {
+        "peca": "sidepods/periscope",
+        "nome_no_jogo": "Sidepods Spica",
+        "na_referencia": "Flanco liso e orgânico com a curva do rebaixo desenhada por baixo e arabescos pintados.",
+        "como_desenhar_no_speedoru": "Ombro liso (expoente 2,4) com um friso em S na cor 3 (o arabesco), casco escuro recuado e um lábio fino que nasce no assoalho e sobe até a roda de trás. Tamanho discreto: a boca fica em s 0,10 (24 cm atrás da do sidepod padrão) e o lado de fora não passa de x 0,645."
+      },
+      "cabine": {
+        "peca": "halo/horned",
+        "nome_no_jogo": "Canopy Spica",
+        "na_referencia": "Cúpula baixa mais atrás: começa 1,0 m atrás do eixo dianteiro, chega a 1,05 m a 2,0-2,2 m e acaba a 2,5 m; base em 0,80-0,83 m.",
+        "como_desenhar_no_speedoru": "Vidro de s 0,80 a -0,64 (o piloto não avança neste kit), topo até 1,05 m; sem carenagem atrás. O vidro é uma bolha inteira, que desce até o dorso do carro. Contorno: cúpula em trapézio arredondado. No Speedoru: frente arredondada, 0,31 m de meia-largura, seção de expoente 2,6; a traseira da bolha acaba na seção da espinha."
+      },
+      "cobertura_motor": {
+        "peca": "engine_cover/twing",
+        "nome_no_jogo": "Cobertura Spica",
+        "na_referencia": "Espinha fina e lisa, ancas esguias de curva suave até os arcos das rodas e a cauda levantada.",
+        "como_desenhar_no_speedoru": "Espinha fina com um friso, ancas esguias (rise 0,9, crown 0,036) com friso na cor 2 e um rabo de pato de ponta a ponta na cauda; braços traseiros escuros com o bordo na cor 3. Medido na referência: o dorso segue alto (0,90 a 0,96 m) até a roda de trás e só então desce para a cauda."
+      },
+      "cobertura_traseira": {
+        "peca": "fender_rear/drop",
+        "nome_no_jogo": "Cobertura traseira Spica",
+        "na_referencia": "A mesma faixa branca da dianteira, abraçando o pneu da frente (perto do chão) até atrás (perto do chão), com a saia pontuda atrás; no alto da frente, a carroceria do sidepod entra nela.",
+        "como_desenhar_no_speedoru": "A mesma faixa da dianteira, de -40° a 222°, mais grossa no alto (16 cm), com a saia pontuda até 0,75 m atrás do eixo. A ligação com o sidepod é a ponta que já existia (0,86 m à frente do eixo, na altura do ombro), que recolhe para dentro até o flanco dele; a parede de dentro encosta na anca da cobertura do motor. Rodada 17: O alto da faixa fica a 0,88 m do chão (medido: 0,78 a 0,80; a folga da roda não deixa menos que 0,81). A cauda que sobe para a asa é da peça da asa traseira. Rodada 19: em chapa dobrada (crista no meio, a metade de fora inclinada para fora e a de dentro para dentro)."
+      },
+      "asa_traseira": {
+        "peca": "rear_wing/highdf",
+        "nome_no_jogo": "Asa traseira Spica",
+        "na_referencia": "Asa larga com placas laterais grandes e esculpidas que descem até os para-lamas; barra de luz vermelha de ponta a ponta atrás.",
+        "como_desenhar_no_speedoru": "Rodada 19: As placas laterais são as caudas das coberturas. Entre elas, um plano largo (z 0,99 a 1,03) com as pontas viradas para cima e para fora em aletas; por baixo, um segundo plano mais estreito (z 0,88 a 0,90) com a barra de luz no bordo de fuga."
+      },
+      "frente_medida_m": 0.76,
+      "cabine_avancada": false,
+      "pintura_do_kit": [
+        "f3f0e6",
+        "cfcec8",
+        "a7a59d"
+      ]
+    },
+    {
+      "personagem": "youran",
+      "piloto": "Liu Youran (劉 悠然)",
+      "equipe": "Baihu Racing (白虎・レーシング)",
+      "pasta": "05_youran",
+      "kit_speedoru": "Antares",
+      "cores_na_referencia": "lilás e roxo, magenta nas pontas, moldura branca",
+      "resumo": "Fitas: faixas que se cruzam fluindo da frente até a traseira, uma cápsula de cockpit com moldura de onde saem quatro braços em X, e duas asas quadradas em braços altos.",
+      "bico": {
+        "peca": "nose/tusks",
+        "nome_no_jogo": "Bico Antares",
+        "na_referencia": "A frente é a própria cápsula do cockpit, arredondada; dela saem dois braços para a frente e para fora até os pontões (a metade da frente do X). Fitas largas que saem do aro do cockpit em X: as da frente descem até as rodas dianteiras, com tiras de luz angulosas por baixo.",
+        "como_desenhar_no_speedoru": "Bico curto e arredondado entre dois braços que saem dos ombros e abrem para a frente e para fora (até x 0,60 em s 2,6). Braços dianteiros: pá na cor do carro com a face de baixo e o bordo de fuga na cor 3, e uma fita que continua do braço para dentro e para cima, pelo flanco, até a moldura do cockpit (a metade da frente do X). Rodada 19: os braços do X são lâminas facetadas na cor do carro, de face de baixo clara, e acabam na face de dentro dos pontões, a meia altura; a ponta do bico fecha em bico. Rodada 26: é a metade da frente do corpo do kit (KIT_BODY): a ponta fina de uma gota, com casco em V; os braços do X saem dos lados dela."
+      },
+      "asa_dianteira": {
+        "peca": "front_wing/scales",
+        "nome_no_jogo": "Asa dianteira Antares",
+        "na_referencia": "Pontões altos de faces planas à frente das rodas, lascas rosa apontadas para a frente, aletas finas em pé nas pontas e um divisor em degraus de friso branco.",
+        "como_desenhar_no_speedoru": "Divisor em degraus com friso na cor 2; pontões de faces planas (front_pod box, 0,60 m) na cor 1; uma lasca na cor 3 apontada para a frente no canto de dentro de cada pontão e uma aleta fina em pé, na cor 3, em cada ponta. Medido na referência: os pontões são em cunha (front_pod wedge, z 0,47 atrás, descendo até a ponta), continuando a linha da cobertura; o divisor vai a s 3,12. Corpo da frente (front_body[antares]): o pontão da asa e a cobertura da roda são uma superfície só, gerada de uma vez e cortada num plano que passa pelo eixo da roda — a metade da frente é da asa, a de trás é da cobertura. Mesmo contorno (o arco por cima da roda e a reta de FRONT_LINE até a ponta), mesma seção, mesma pintura: sem degrau, fresta ou quebra na linha da pintura. Comprimento medido na referência: a frente chega a 1,26 m além do eixo dianteiro; a asa é encurtada (WING_K) para acabar aí. Rodada 19: sem mudança. Rodada 20: o pontão tem a mesma crista da cobertura (duas chapas)."
+      },
+      "cobertura_dianteira": {
+        "peca": "fender_front/ribbon",
+        "nome_no_jogo": "Cobertura dianteira Antares",
+        "na_referencia": "Um corpo que abraça a frente e o alto da roda, de onde sai uma fita que sobe para trás e cruza a carroceria até o cockpit.",
+        "como_desenhar_no_speedoru": "Contorno medido na referência: cobre a frente e o alto da roda, de -8° (na altura do dorso do pontão, z 0,47) a 204°, e desce por trás numa fita que acaba rente ao chão, 0,74 m atrás do eixo; cor 1 com friso na cor 3. Do alto sai uma fita fina para dentro, até a moldura do cockpit. É a metade de trás do corpo da frente (front_body), que continua, sem emenda, no pontão da asa do mesmo kit. Rodada 20: o corpo da frente (pontão + cobertura) é de duas chapas com crista (30 e 24 graus)."
+      },
+      "sidepods": {
+        "peca": "sidepods/jet",
+        "nome_no_jogo": "Sidepods Antares",
+        "na_referencia": "Duas fitas, uma por cima e outra por baixo, com uma cavidade grande e aberta entre elas.",
+        "como_desenhar_no_speedoru": "Fita de cima (sai da boca e desce para trás) e fita de baixo (nasce rente ao assoalho e sobe até a roda de trás), com o vão aberto entre as duas, uma terceira fita fina na cor 3 cruzando o vão em diagonal e o casco escuro no fundo. Tamanho discreto: a boca fica em s 0,10 (24 cm atrás da do sidepod padrão) e o lado de fora não passa de x 0,645."
+      },
+      "cabine": {
+        "peca": "halo/antares",
+        "nome_no_jogo": "Canopy Antares",
+        "na_referencia": "Cápsula: o vidro começa à frente do eixo dianteiro e segue quase plano a 1,00-1,02 m, afinando numa ponta 1,2 m atrás do eixo; a base sobe de 0,75 para 0,93-0,95 m; por cima e atrás, a moldura lilás.",
+        "como_desenhar_no_speedoru": "Cápsula de vidro de s 2,06 a 0,15: começa sobre o bico, à frente do eixo dianteiro, com a frente rombuda (contorno redondo em planta e na seção, expoente 2), topo de 0,78 a 1,02 m, e uma moldura (friso grosso na cor 3) na linha mais larga; é o mais largo (0,35 m de meia largura); carenagem na cor 1 atrás. Com este canopy o piloto, o cockpit (banco, volante), os retrovisores e as câmeras de bordo avançam 0,45 m, e o monocoque usado é o de abertura avançada. O vidro é uma bolha inteira, que desce até o dorso do carro. Contorno: cápsula oval, a mais larga, de frente rombuda. No Speedoru: 0,35 m de meia-largura, seção redonda (expoente 2). Rodada 20: o vidro perdeu o arame na cor 3 e é uma cúpula inteira que nasce na lataria (sem parede em pé). Rodada 26: traz a metade de trás do corpo do kit (KIT_BODY): a gota engrossa em linha contínua até a largura da cabine, com a borda de cima, em volta do vidro, numa faixa clara; o vidro sai de dentro dela. Rodada 27: o vidro ficou um pouco mais chapado (expoente da seção 2,5; para-brisa mais deitado)."
+      },
+      "cobertura_motor": {
+        "peca": "engine_cover/antares",
+        "nome_no_jogo": "Cobertura Antares",
+        "na_referencia": "Corpo bojudo com uma barbatana baixa, dois braços em X que abrem para trás e ancas que acabam em duas grandes grades de saída de ar.",
+        "como_desenhar_no_speedoru": "Espinha redonda com barbatana baixa, dois arcobotantes (a metade de trás do X) e ancas de cauda alta (tail 0,64) com a boca escura (a grade) e um friso na cor 3 por cima dela; braços traseiros escuros. Medido na referência: o dorso segue alto (0,90 a 0,96 m) até a roda de trás e só então desce para a cauda."
+      },
+      "cobertura_traseira": {
+        "peca": "fender_rear/ribbon",
+        "nome_no_jogo": "Cobertura traseira Antares",
+        "na_referencia": "Um arco que sobe do sidepod, passa por cima da roda e desce por trás, com uma ponta rosa saindo para trás.",
+        "como_desenhar_no_speedoru": "Faixa estreita de -12° a 178°, com o pé da frente 1 m à frente do eixo, rente ao assoalho (continua a fita de baixo do sidepod); lasca na cor 3 apontada para trás; uma ponte fina até a cobertura do motor. A parede de dentro encosta na anca da cobertura do motor e a ponta da frente recolhe para dentro (tuck) até o flanco do sidepod. Rodada 17: O alto da fita fica a 0,88 m do chão (medido: 0,78). A cauda que sobe para a asa é da peça da asa traseira. Rodada 19: em chapa dobrada (crista no meio, a metade de fora inclinada para fora e a de dentro para dentro)."
+      },
+      "asa_traseira": {
+        "peca": "rear_wing/twin",
+        "nome_no_jogo": "Asa traseira Antares",
+        "na_referencia": "Duas asas separadas, retangulares, cada uma num braço alto, com placas nas pontas; inclinadas para fora.",
+        "como_desenhar_no_speedoru": "Rodada 19: Duas asas separadas e inclinadas: a ponta de fora alta (z 1,06), pousada no braço que sobe da cobertura (a cauda), e a de dentro baixa (x 0,30, z 0,91), num montante escuro que desce até o dorso; leme curto na ponta da cauda; o centro fica livre."
+      },
+      "frente_medida_m": 1.26,
+      "cabine_avancada": true,
+      "pintura_do_kit": [
+        "a48bd6",
+        "f1e9f6",
+        "e0458f"
+      ]
+    },
+    {
+      "personagem": "queen",
+      "piloto": "Alice Summerwood (アリス・サマーウッド), a 'Queen'",
+      "equipe": "Arianrhod Grand Prix (アリアンロッド・グランプリ)",
+      "pasta": "06_alice",
+      "kit_speedoru": "Capella",
+      "cores_na_referencia": "verde, preto e amarelo/ouro em linhas finas nas bordas",
+      "resumo": "Caça a jato: canopy comprido de piloto de caça, tudo baixo e largo, com linhas douradas nas bordas e uma prancha de asa de ponta a ponta.",
+      "bico": {
+        "peca": "nose/dragon_snout",
+        "nome_no_jogo": "Bico Capella",
+        "na_referencia": "Bico de caça: comprido, baixo e pontudo, com o vidro preto até a ponta e chevrons dourados nos flancos. Ombros angulosos de caça e, à meia altura, uma barra grossa cinzenta entre o corpo e a roda, com frisos dourados.",
+        "como_desenhar_no_speedoru": "Loft comprido e baixo de ponta fina, dorso de vidro largo e dois frisos em chevron na cor 3 em cada flanco. Braços dianteiros: pá larga na cor 2 com os dois bordos na cor 3 e a barra de direção carenada mais larga (a barra), também na cor 2 com friso. O bico é encurtado (NOSE_K) para a frente caber no comprimento medido. Rodada 19: divisas na cor 3 nos flancos, perto da ponta."
+      },
+      "asa_dianteira": {
+        "peca": "front_wing/delta",
+        "nome_no_jogo": "Asa dianteira Capella",
+        "na_referencia": "Pontões em cunha (baixos na frente, altos atrás) de bordas douradas, facas finas empilhadas entre eles e o bico e um divisor de carbono com friso dourado.",
+        "como_desenhar_no_speedoru": "Divisor em delta de ponta a ponta com friso na cor 3 no bordo de ataque; pontões em cunha (front_pod wedge) com o dorso na cor 1 e os lados na cor 2; três facas finas empilhadas entre o bico e o pontão, de bordo na cor 3. Medido na referência: as facas ficam entre z 0,20 e 0,40. Corpo da frente (front_body[capella]): o pontão da asa e a cobertura da roda são uma superfície só, gerada de uma vez e cortada num plano que passa pelo eixo da roda — a metade da frente é da asa, a de trás é da cobertura. Mesmo contorno (o arco por cima da roda e a reta de FRONT_LINE até a ponta), mesma seção, mesma pintura: sem degrau, fresta ou quebra na linha da pintura. Comprimento medido na referência: a frente chega a 1,17 m além do eixo dianteiro; a asa é encurtada (WING_K) para acabar aí. Rodada 19: a prancha do divisor em gaivota: baixa no centro, sobe até um terço e desce para as pontas."
+      },
+      "cobertura_dianteira": {
+        "peca": "fender_front/wave",
+        "nome_no_jogo": "Cobertura dianteira Capella",
+        "na_referencia": "Placa em cunha de topo chato e anguloso sobre a roda, com um painel triangular atrás apontando para a linha de cintura; frisos dourados nas quinas.",
+        "como_desenhar_no_speedoru": "Contorno medido na referência: placa em cunha rente ao pneu — o topo é uma reta que sobe da ponta (0,72 m à frente do eixo, z 0,51) até 10 cm atrás do eixo (z 0,83) e cai num degrau para a cintura; parede em pé com friso na cor 3. O pontão em cunha da asa fica logo abaixo, com a mesma inclinação. Liga-se ao ombro do bico por uma ponte em gaivota (front_bridge), por cima do pneu e do braço da roda. É a metade de trás do corpo da frente (front_body), que continua, sem emenda, no pontão da asa do mesmo kit."
+      },
+      "sidepods": {
+        "peca": "sidepods/vents",
+        "nome_no_jogo": "Sidepods Capella",
+        "na_referencia": "Ombro em cunha com frisos dourados compridos, sobre um rebaixo escuro; por baixo, um painel verde sobe do assoalho até a roda de trás.",
+        "como_desenhar_no_speedoru": "Ombro de topo chato (expoente 4,5) com dois frisos na cor 3, casco escuro e um painel baixo que nasce no assoalho no meio do carro e sobe até a frente da roda de trás, com a borda de cima na cor 3. Tamanho discreto: a boca fica em s 0,10 (24 cm atrás da do sidepod padrão) e o lado de fora não passa de x 0,645."
+      },
+      "cabine": {
+        "peca": "halo/capella",
+        "nome_no_jogo": "Canopy Capella",
+        "na_referencia": "Canopy de caça comprido: começa junto do eixo dianteiro, topo de 0,80 a 1,10 m (1,6 m atrás do eixo), base de 0,80 a 0,92 m; acaba 1,85 m atrás do eixo.",
+        "como_desenhar_no_speedoru": "Vidro de s 1,75 a -0,05, topo de 0,80 a 1,10 m, com um arco fino à frente do piloto; carenagem na cor 1 atrás. Com este canopy o piloto, o cockpit (banco, volante), os retrovisores e as câmeras de bordo avançam 0,45 m, e o monocoque usado é o de abertura avançada. O vidro é uma bolha inteira, que desce até o dorso do carro. Contorno: ogiva estreita e alta, de caça. No Speedoru: no máximo 0,235 m de meia-largura, seção em ogiva (expoente 1,8)."
+      },
+      "cobertura_motor": {
+        "peca": "engine_cover/exhaust",
+        "nome_no_jogo": "Cobertura Capella",
+        "na_referencia": "Dorso de caça: tomada curta, espinha reta e fina e convés plano e anguloso dos dois lados, com frisos dourados e tiras de luz vermelha.",
+        "como_desenhar_no_speedoru": "Tomada de ar curta, duas entradas nos ombros, espinha fina com friso, ancas planas (crown 0) com frisos na cor 3 nas duas bordas e barras de luz na cauda; braços traseiros escuros com o bordo na cor 3. Medido na referência: o dorso segue alto (0,90 a 0,96 m) até a roda de trás e só então desce para a cauda."
+      },
+      "cobertura_traseira": {
+        "peca": "fender_rear/wave",
+        "nome_no_jogo": "Cobertura traseira Capella",
+        "na_referencia": "Painel grande de borda curva que sobe do fundo do sidepod, passa por cima da roda e continua atrás numa placa lateral.",
+        "como_desenhar_no_speedoru": "Para-lama de -30° a 182° com contorno de polígono: pé 0,95 m à frente do eixo, rente ao assoalho; borda da frente subindo até o alto da roda, topo chato e uma placa que desce atrás até a altura do eixo. Parede em pé com friso na cor 3; convés com friso. A parede de dentro encosta na anca da cobertura do motor e a ponta da frente recolhe para dentro (tuck) até o flanco do sidepod. Medido na referência: o pé da frente fica 1,15 m à frente do eixo. Rodada 17: O alto do painel fica a 0,87 m do chão (medido: 0,80). A cauda que sobe para a asa é da peça da asa traseira."
+      },
+      "asa_traseira": {
+        "peca": "rear_wing/blade",
+        "nome_no_jogo": "Asa traseira Capella",
+        "na_referencia": "Uma prancha larga de ponta a ponta, baixa, com as pontas viradas para cima em aletas douradas, apoiada em dois pilares sobre os para-lamas.",
+        "como_desenhar_no_speedoru": "Rodada 19: A prancha em coroa, de ponta a ponta sobre as caudas: um pico no centro (z 0,99), um trecho baixo (z 0,94) e um degrau que sobe para as pontas (z 0,98), com friso no bordo de ataque e as pontas em aleta."
+      },
+      "frente_medida_m": 1.17,
+      "cabine_avancada": true,
+      "pintura_do_kit": [
+        "3f9a48",
+        "1b1d1c",
+        "ecd24a"
+      ]
+    },
+    {
+      "personagem": "richard",
+      "piloto": "Richard Parker (リチャード・パーカー)",
+      "equipe": "Arianrhod Grand Prix (アリアンロッド・グランプリ)",
+      "pasta": "07_richard",
+      "kit_speedoru": "Rigel",
+      "cores_na_referencia": "verde escuro metálico, friso verde claro, carbono",
+      "resumo": "Furtivo: tudo em facetas planas como um caça stealth, para-lamas grandes, faróis de LED em pé e, no lugar da asa, lâminas compridas apontadas para trás.",
+      "bico": {
+        "peca": "nose/shark",
+        "nome_no_jogo": "Bico Rigel",
+        "na_referencia": "Cunha larga e facetada, de topo chato, com um chevron verde claro em V. Ombros de faces planas que saem do capô e chegam aos para-lamas, com colunas de faróis nas pontas.",
+        "como_desenhar_no_speedoru": "Loft largo de topo chato (expoente 5) terminando numa aresta, com dois frisos na cor 3 formando um V no dorso. Braços dianteiros: pá grossa (8 cm) e larga, em delta, com uma faixa na cor 3 por cima e uma coluna de três faróis na raiz. Por cima do bico, um capô largo de faces planas (nose_hood, 32 cm de meia largura) com uma faixa na cor 3 em U acompanhando a borda. O bico é encurtado (NOSE_K) para a frente caber no comprimento medido. Rodada 19: a faixa em U do capô ficou dupla (a de cor 3 e uma clara por dentro)."
+      },
+      "asa_dianteira": {
+        "peca": "front_wing/lowdf",
+        "nome_no_jogo": "Asa dianteira Rigel",
+        "na_referencia": "Pontões grandes de faces planas com colunas de faróis, ligados ao capô por ombros facetados; divisor escuro.",
+        "como_desenhar_no_speedoru": "Divisor com um degrau à frente de cada pontão e friso na cor 3; pontões de faces planas (front_pod box) com três faróis em pé; um ombro facetado (lâmina larga inclinada) liga o bico ao pontão. Medido na referência: os pontões são em cunha (z 0,55 atrás, descendo até a ponta), continuando a linha da cobertura; o divisor vai a s 3,05. Corpo da frente (front_body[rigel]): o pontão da asa e a cobertura da roda são uma superfície só, gerada de uma vez e cortada num plano que passa pelo eixo da roda — a metade da frente é da asa, a de trás é da cobertura. Mesmo contorno (o arco por cima da roda e a reta de FRONT_LINE até a ponta), mesma seção, mesma pintura: sem degrau, fresta ou quebra na linha da pintura. Comprimento medido na referência: a frente chega a 1,05 m além do eixo dianteiro; a asa é encurtada (WING_K) para acabar aí. Rodada 19: os três faróis passaram para o dorso do pontão, junto da borda de dentro."
+      },
+      "cobertura_dianteira": {
+        "peca": "fender_front/rigel",
+        "nome_no_jogo": "Cobertura dianteira Rigel",
+        "na_referencia": "Arco grosso de faces planas que sai do pontão e cobre a frente e o alto da roda.",
+        "como_desenhar_no_speedoru": "Contorno medido na referência: para-lama de faces planas rente ao pneu, de 0° a 166°, parede em pé com friso na cor 3; à frente termina em z 0,55, a altura do dorso do pontão da asa, que continua a linha até a ponta. Liga-se ao ombro do bico por uma ponte em gaivota (front_bridge), por cima do pneu e do braço da roda. É a metade de trás do corpo da frente (front_body), que continua, sem emenda, no pontão da asa do mesmo kit."
+      },
+      "sidepods": {
+        "peca": "sidepods/scales",
+        "nome_no_jogo": "Sidepods Rigel",
+        "na_referencia": "Flanco escuro de faces planas com uma faixa verde em diagonal e um rebaixo fundo.",
+        "como_desenhar_no_speedoru": "Ombro facetado (loft de 12 lados, sem suavizar) com um friso largo na cor 3 em diagonal, do alto na frente até embaixo atrás, sobre o casco escuro. Tamanho discreto: a boca fica em s 0,10 (24 cm atrás da do sidepod padrão) e o lado de fora não passa de x 0,645."
+      },
+      "cabine": {
+        "peca": "halo/rigel",
+        "nome_no_jogo": "Canopy Rigel",
+        "na_referencia": "Janelas baixas de faces planas sob um teto fechado: o vidro começa 0,35 m atrás do eixo dianteiro e acaba em ponta a 1,75 m, entre 0,78-0,90 m (base) e 0,90-0,98 m (topo); o teto fica a 0,98-1,00 m.",
+        "como_desenhar_no_speedoru": "Janelas dos lados de s 1,45 a 0,05 (do ângulo 3° ao 58° da seção, expoente 4,5), teto fechado na cor 1 com frisos na cor 3 nas arestas, topo de 0,80 a 0,99 m; carenagem atrás. Com este canopy o piloto, o cockpit (banco, volante), os retrovisores e as câmeras de bordo avançam 0,45 m, e o monocoque usado é o de abertura avançada. O vidro é uma bolha inteira, que desce até o dorso do carro. Contorno: trapézio de faces planas, de topo chato. No Speedoru: lados retos até 0,32 m, seção facetada (expoente 4,5) com o teto fechado."
+      },
+      "cobertura_motor": {
+        "peca": "engine_cover/scales",
+        "nome_no_jogo": "Cobertura Rigel",
+        "na_referencia": "Convés baixo de faces planas, lâminas varridas para trás, ancas facetadas com grades e uma barra de luz vermelha larga atravessando a cauda.",
+        "como_desenhar_no_speedoru": "Convés de topo chato, duas lâminas varridas saindo dos ombros, ancas de faces planas (3 faces, sem suavizar, rise 1,1) com friso na cor 3 e uma barra de luz de 72 cm atravessando a cauda; braços traseiros escuros. Medido na referência: o dorso segue alto (0,90 a 0,96 m) até a roda de trás e só então desce para a cauda."
+      },
+      "cobertura_traseira": {
+        "peca": "fender_rear/rigel",
+        "nome_no_jogo": "Cobertura traseira Rigel",
+        "na_referencia": "Para-lama muito grande, de faces planas, que cobre a frente, o alto e a traseira da roda até bem baixo, com a base larga avançando para o sidepod.",
+        "como_desenhar_no_speedoru": "Para-lama de -30° a 184° com contorno de polígono: pé 1,10 m à frente do eixo, rente ao assoalho; borda da frente côncava, topo 0,60 m acima do eixo, descendo atrás até a altura do eixo; convés mais alto e grosso. A parede de dentro encosta na anca da cobertura do motor e a ponta da frente recolhe para dentro (tuck) até o flanco do sidepod. Medido na referência: o topo fica 0,50 m acima do eixo (z 0,86). Rodada 17: O alto da cobertura fica a 0,88 m do chão (medido: 0,86); atrás ela acaba numa seta na altura do eixo. A cauda que sobe para a asa é da peça da asa traseira."
+      },
+      "asa_traseira": {
+        "peca": "rear_wing/phoenix",
+        "nome_no_jogo": "Asa traseira Rigel",
+        "na_referencia": "Não há asa alta: três lâminas compridas e baixas de cada lado, em leque, apontadas para trás como espigões.",
+        "como_desenhar_no_speedoru": "Rodada 19: Sem asa alta: a cauda de cada cobertura é a lâmina comprida apontada para trás; por cima de cada cobertura, uma barbatana alta de faces planas (até z 1,16); uma lâmina baixa em flecha sai do dorso e pousa em cada cauda."
+      },
+      "frente_medida_m": 1.05,
+      "cabine_avancada": true,
+      "pintura_do_kit": [
+        "3f6b5a",
+        "1c3a31",
+        "8fe3a8"
+      ]
+    },
+    {
+      "personagem": "king",
+      "piloto": "Lorenzo M. Salvatore (ロレンツォ・M・サルヴァトーレ), o 'King'",
+      "equipe": "Adriano Formula (アドリアーノ・フォーミュラ)",
+      "pasta": "08_lorenzo",
+      "kit_speedoru": "Polaris",
+      "cores_na_referencia": "vermelho, painel branco na lateral, filetes amarelos, canopy preto fosco",
+      "resumo": "Garras e chifres: camadas de lâminas pontudas na frente, um chifre que sobe atrás do cockpit e, na traseira, arcos que se fecham num aro com pontas de asa de morcego.",
+      "bico": {
+        "peca": "nose/polaris",
+        "nome_no_jogo": "Bico Polaris",
+        "na_referencia": "Bico estreito em camadas: placas pontudas sobrepostas, com garras laterais apontando para a frente. Barras escuras entre o corpo e os pontões e lâminas vermelhas finas em diagonal, como garras.",
+        "como_desenhar_no_speedoru": "Dois andares (convés de cima e quilha de baixo mais longa) e duas garras por lado, em alturas diferentes, apontando para a frente e para fora. Braços dianteiros: pás escuras (carbono) de bordos na cor 1. O bico é encurtado (NOSE_K) para a frente caber no comprimento medido. Rodada 19: as duas garras na cor do carro e frisos claros dos lados do vidro."
+      },
+      "asa_dianteira": {
+        "peca": "front_wing/polaris",
+        "nome_no_jogo": "Asa dianteira Polaris",
+        "na_referencia": "Painéis vermelhos inclinados e pontudos à frente das rodas, lâminas vermelhas finas e um divisor escuro de friso claro.",
+        "como_desenhar_no_speedoru": "Divisor em flecha com friso na cor 2; pontões em cunha, pontudos, na cor 1; uma garra que sai do bico e abre para fora por cima do divisor; a garra de fora faz de placa lateral. Medido na referência: os pontões são em bico (front_pod beak): saem de junto do alto da roda (z 0,60) e a ponta fica alta (z 0,36 a 0,44), 1,08 m à frente do eixo. Comprimento medido na referência: a frente chega a 1,06 m além do eixo dianteiro; a asa é encurtada (WING_K) para acabar aí. Rodada 19: marcas na cor 3 no divisor."
+      },
+      "cobertura_dianteira": {
+        "peca": "fender_front/polaris",
+        "nome_no_jogo": "Cobertura dianteira Polaris",
+        "na_referencia": "A roda da frente fica à mostra; à frente dela só as garras do pontão, e atrás uma saia triangular rente ao chão.",
+        "como_desenhar_no_speedoru": "Contorno medido na referência: a roda da frente fica à mostra. Só uma saia triangular baixa atrás dela (de 0,44 a 0,86 m atrás do eixo, no máximo a 32 cm do chão), presa ao chassi por um braço escuro."
+      },
+      "sidepods": {
+        "peca": "sidepods/polaris",
+        "nome_no_jogo": "Sidepods Polaris",
+        "na_referencia": "Uma faixa vermelha por cima que desce para trás, um painel branco em forma de onda por baixo dela e um chifre curvo que sobe do ombro.",
+        "como_desenhar_no_speedoru": "Faixa de cima (ombro que desce para trás), painel na cor 2 no meio, uma lâmina por baixo que sobe do assoalho até a roda de trás e o chifre (lâmina curva de 0,56 a 0,98 m de altura) atrás do ombro. Tamanho discreto: a boca fica em s 0,10 (24 cm atrás da do sidepod padrão) e o lado de fora não passa de x 0,645."
+      },
+      "cabine": {
+        "peca": "halo/polaris",
+        "nome_no_jogo": "Canopy Polaris",
+        "na_referencia": "Vidro baixo e comprido: começa 0,3 m atrás do eixo dianteiro, topo de 0,72 a 0,95 m (1,5 m atrás do eixo), base de 0,70 a 0,85 m; atrás dele sobe o encosto vermelho, até 1,0 m. A cabine também fica à frente.",
+        "como_desenhar_no_speedoru": "Vidro de s 1,50 a 0,18, topo de 0,725 a 0,975 m, com uma espinha fina no dorso; carenagem (o encosto) na cor 1 atrás, a 1,00 m. Com este canopy o piloto, o cockpit (banco, volante), os retrovisores e as câmeras de bordo avançam 0,45 m, e o monocoque usado é o de abertura avançada. O vidro é uma bolha inteira, que desce até o dorso do carro. Contorno: cunha estreita e baixa, de dorso em quina. No Speedoru: no máximo 0,22 m de meia-largura, seção em ogiva (expoente 1,6)."
+      },
+      "cobertura_motor": {
+        "peca": "engine_cover/horns",
+        "nome_no_jogo": "Cobertura Polaris",
+        "na_referencia": "Convés escuro com aberturas orgânicas contornadas de vermelho, uma espinha central e os dois chifres em V.",
+        "como_desenhar_no_speedoru": "Tomada de ar curta, dois lemes em V, ancas em carbono com as bordas na cor 1 e uma abertura escura contornada na cor 1 em cada uma; braços traseiros escuros com o bordo na cor 1."
+      },
+      "cobertura_traseira": {
+        "peca": "fender_rear/polaris",
+        "nome_no_jogo": "Cobertura traseira Polaris",
+        "na_referencia": "Um arco fino e escuro rente ao pneu, com espigões apontados para trás, amarrado ao aro da asa.",
+        "como_desenhar_no_speedoru": "Para-lama fino (4 cm) de 2° a 172°, topo em carbono, com a ponta da frente 0,90 m à frente do eixo descendo até o sidepod; dois espigões apontados para trás e para cima; uma ponte fina até a cobertura do motor. A parede de dentro encosta na anca da cobertura do motor e a ponta da frente recolhe para dentro (tuck) até o flanco do sidepod. Rodada 17: O arco fica rente ao pneu (0,81 m do chão). A cauda que sobe para a asa é da peça da asa traseira. Rodada 19: em chapa dobrada (crista no meio, a metade de fora inclinada para fora e a de dentro para dentro)."
+      },
+      "asa_traseira": {
+        "peca": "rear_wing/butterfly",
+        "nome_no_jogo": "Asa traseira Polaris",
+        "na_referencia": "Aro: dois arcos sobem de trás das rodas e se fecham por cima do carro, com pontas de asa de morcego nos cantos e um plano por dentro.",
+        "como_desenhar_no_speedoru": "Rodada 19: Um plano largo de ponta a ponta sobre as caudas das coberturas (z 1,00 a 1,05), preso no centro por um mastro em A cujo pico passa acima dele (z 1,17), com uma antena fina em pé e uma ponta afiada em cada canto. (o aro da rodada 17 saiu)"
+      },
+      "frente_medida_m": 1.06,
+      "cabine_avancada": true,
+      "pintura_do_kit": [
+        "d5303f",
+        "efece4",
+        "ffd21f"
+      ]
+    }
+  ]
+}
