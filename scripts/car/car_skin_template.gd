@@ -14,6 +14,10 @@ extends RefCounted
 ##   contorno de cada peça, os saltos de profundidade (uma superfície por cima de outra), hachura
 ##   nas áreas muito inclinadas (onde o desenho estica) e o nome das peças em cada região.
 ##
+## * Área das peças de todos os body kits (na camada de linhas, em cinza listrado onde o carro atual
+##   não tem nada): a skin é projetada pela posição em cada vista, então pintar também essa área faz a
+##   mesma skin servir com qualquer peça. O molde em si é sempre o carro com as peças que estão nele.
+##
 ## Cada quadro é renderizado numa SubViewport própria, com câmera ortográfica do tamanho exato do
 ## retângulo (CarSkin.face_camera), todas olhando o mesmo mundo 3D isolado, sem luz e sem efeitos; a
 ## pintura em modo molde (car_paint template_view / template_layer / template_out) mostra só as
@@ -50,6 +54,21 @@ void fragment() {
 		c = near > 0.01 ? outline_color : vec4(0.0);
 	}
 	COLOR = c;
+}
+"""
+## Área das peças de todos os kits (camada de linhas): listras cinza onde há peça de algum kit e o carro
+## atual não tem nada (o alfa da passada de identificação).
+const COVER := Color(0.62, 0.66, 0.74)
+const _COVER_SHADER := """shader_type canvas_item;
+uniform sampler2D ids_tex : filter_nearest;
+uniform vec4 tint : source_color;
+void fragment() {
+	float a = texture(TEXTURE, UV).a;
+	if (a < 0.5 || texture(ids_tex, UV).a > 0.0) {
+		discard;
+	}
+	float stripe = step(0.5, fract((FRAGCOORD.x + FRAGCOORD.y) / 12.0));
+	COLOR = vec4(tint.rgb, mix(0.28, 0.6, stripe));
 }
 """
 ## Linhas: muda a peça (R) ou a profundidade salta (G), ou é a borda do carro — preta, com um
@@ -185,10 +204,57 @@ static func render_layers(host: Node, config: CarConfig) -> Dictionary:
 				var shot := await _shoot(host, scene["world"], face, r.size)
 				(atlas if out == 0 else ids).blit_rect(shot, Rect2i(Vector2i.ZERO, r.size), r.position)
 	(scene["holder"] as Node).queue_free()
+	var cover := await _coverage(host, config)
 	return {
 		"template": await _decorate(host, atlas),
-		"lines": await _lines(host, ids, scene["names"]),
+		"lines": await _lines(host, ids, scene["names"], cover),
 	}
+
+
+## Onde ficam as peças pintáveis de todos os body kits (e as do carro atual), nos quadros visíveis:
+## os carros de cada kit, todos juntos no mesmo mundo, em branco e sem luz.
+static func _coverage(host: Node, config: CarConfig) -> Image:
+	var holder := SubViewport.new()
+	holder.name = "SkinCoverageWorld"
+	holder.own_world_3d = true
+	holder.size = Vector2i(2, 2)
+	holder.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	host.add_child(holder)
+	var white := StandardMaterial3D.new()
+	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	white.albedo_color = Color.WHITE
+	white.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var kits: Array = [{}]
+	for k: String in ShopCatalog.KITS:
+		kits.append(ShopCatalog.KITS[k])
+	for parts: Dictionary in kits:
+		var cfg := config.duplicate() as CarConfig
+		for slot: String in parts:
+			cfg.set_part(slot, str(parts[slot]))
+		var assembly := CarAssembly.new()
+		holder.add_child(assembly)
+		assembly.sync(cfg, [])
+		var decals := assembly.get_node_or_null("Decals") as Node3D
+		if decals:
+			decals.visible = false
+		var paint := {}
+		for slot in CarLivery.LIVERY_SLOTS:
+			paint[assembly.livery.materials[slot]] = true
+		_hide_unpainted(assembly)
+		for mi: MeshInstance3D in assembly.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null:
+				continue
+			for i in mi.mesh.get_surface_count():
+				if paint.has(mi.get_surface_override_material(i)):
+					mi.set_surface_override_material(i, white)
+	var world := holder.find_world_3d()
+	var img := Image.create(CarSkin.SIZE, CarSkin.SIZE, false, Image.FORMAT_RGBA8)
+	for face: int in CarSkin.VISIBLE_FACES:
+		var r := CarSkin.rect_of(face, 0)
+		var shot := await _shoot(host, world, face, r.size)
+		img.blit_rect(shot, Rect2i(Vector2i.ZERO, r.size), r.position)
+	holder.queue_free()
+	return img
 
 
 ## Mundo 3D só com a pintura da carroceria: {holder, world, materials (um por malha), names}.
@@ -329,8 +395,21 @@ static func _decorate(host: Node, atlas: Image) -> Image:
 
 ## Camada de linhas: contorno das peças, saltos de profundidade, hachura nas áreas inclinadas e os
 ## nomes das peças.
-static func _lines(host: Node, ids: Image, names: Dictionary) -> Image:
+static func _lines(host: Node, ids: Image, names: Dictionary, cover: Image = null) -> Image:
 	var vp := _canvas(host, "SkinTemplateLines")
+	if cover:
+		# Área das peças dos outros kits: cinza listrado onde o carro atual não tem nada
+		var area := TextureRect.new()
+		area.texture = ImageTexture.create_from_image(cover)
+		area.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		area.size = Vector2(CarSkin.SIZE, CarSkin.SIZE)
+		var am := ShaderMaterial.new()
+		am.shader = Shader.new()
+		am.shader.code = _COVER_SHADER
+		am.set_shader_parameter("ids_tex", ImageTexture.create_from_image(ids))
+		am.set_shader_parameter("tint", COVER)
+		area.material = am
+		vp.add_child(area)
 	var rect := TextureRect.new()
 	rect.texture = ImageTexture.create_from_image(ids)
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -370,7 +449,7 @@ static func _lines(host: Node, ids: Image, names: Dictionary) -> Image:
 					continue
 				l.position = box.position
 				placed.append(box)
-	_label(vp, font, "SPEEDORU\nLINHAS DO MOLDE (GUIA)\n\nCamada de cima, por cima\ndo molde. Esconda antes\nde exportar a sua skin:\nas linhas não fazem\nparte da pintura.\n\nLinha: borda de peça ou\numa superfície por cima\nde outra.\n\nHachura vermelha: área\nmuito inclinada para\naquela vista — o desenho\nestica ali; evite detalhes\nfinos (rostos, textos).", Vector2(1680, 400), 15)
+	_label(vp, font, "SPEEDORU\nLINHAS DO MOLDE (GUIA)\n\nCamada de cima, por cima\ndo molde. Esconda antes\nde exportar a sua skin:\nas linhas não fazem\nparte da pintura.\n\nLinha: borda de peça ou\numa superfície por cima\nde outra.\n\nHachura vermelha: área\nmuito inclinada para\naquela vista — o desenho\nestica ali; evite detalhes\nfinos (rostos, textos).\n\nCinza listrado: onde\nficam as peças dos body\nkits que não estão no seu\ncarro. Pinte ali também e\na skin serve com qualquer\npeça.", Vector2(1680, 400), 15)
 	return await _grab(vp)
 
 

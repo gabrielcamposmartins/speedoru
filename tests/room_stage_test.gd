@@ -224,7 +224,35 @@ func _run() -> void:
 	_check(_stage() != null and MultiplayerPanel.room_view == "stage", "entrar numa sala abre a vitrine")
 	ui.show_screen("home")
 	await _frames(6)
-	_check(scene.lobby_mode == "" and scene.car.visible and ui._shade.visible and _cars() == 0, "trocar de tela desfaz a vitrine")
+	_check(scene.lobby_mode == "row" and _cars() == 2 and ui._shade.visible and scene.lobby_shift > 0.0,
+		"tela inicial ainda na sala: os carros da sala ficam, à direita da tela")
+	_check(ui._room_tags.get_child_count() == 2, "tela inicial: o nome de cada piloto sobre o carro (%d)" % ui._room_tags.get_child_count())
+	# Alguém entra: os outros não mudam de vaga e o novo ganha o feixe de luz
+	var first: F1Car = scene._lobby_cars[0]
+	var second: F1Car = scene._lobby_cars[1]
+	await _push(_room(3))
+	_check(scene._lobby_cars[0] == first and scene._lobby_cars[1] == second and is_instance_valid(scene._lobby_cars[2]),
+		"entrou um piloto: os que estavam ficam nas vagas deles")
+	_check(scene.get_node_or_null("LobbyBeam2") != null, "quem entra ganha o feixe de luz")
+	_check("entrou" in ui._toast.text, "aviso de quem entrou: %s" % ui._toast.text)
+	# Sai o do meio: a vaga dele fica livre e os outros continuam onde estavam
+	var third: F1Car = scene._lobby_cars[2]
+	var room := _room(3)
+	(room["members"] as Array).remove_at(1)
+	await _push(room)
+	_check(scene.get_node_or_null("LobbyBeam1") != null, "quem sai também tem o feixe de luz")
+	await create_timer(0.4).timeout
+	_check(scene._lobby_cars[0] == first and scene._lobby_cars[2] == third and not is_instance_valid(scene._lobby_cars[1]),
+		"saiu um piloto: a vaga dele fica livre, os outros não se mexem")
+	_check("saiu" in ui._toast.text, "aviso de quem saiu: %s" % ui._toast.text)
+	ui.show_screen("garage")
+	await _frames(6)
+	_check(scene.lobby_mode == "" and scene.car.visible and _cars() == 0, "na garagem fica só o carro do jogador")
+	ui.show_screen("home")
+	await _frames(6)
+	_check(scene.lobby_mode == "row" and _cars() == 2, "de volta ao início, a sala de novo")
+	await _push({})
+	_check(scene.lobby_mode == "" and scene.car.visible and _cars() == 0, "saiu da sala: só o carro do jogador")
 	net.room = {}
 	net.online = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayerProfile.save_path))

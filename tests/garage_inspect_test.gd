@@ -40,13 +40,10 @@ func _click(pos: Vector2, double: bool) -> void:
 	await process_frame
 
 
-func _find_gallery(node: Node) -> GalleryPanel:
-	if node is GalleryPanel and not node.is_queued_for_deletion():
-		return node
-	for c in node.get_children():
-		var found := _find_gallery(c)
-		if found:
-			return found
+func _find_studio(node: Node) -> StudioPanel:
+	for c in node.find_children("*", "StudioPanel", true, false):
+		if not c.is_queued_for_deletion():
+			return c
 	return null
 
 
@@ -62,27 +59,24 @@ func _run() -> void:
 		await process_frame
 	var ui: MenuUI = scene.ui
 
-	# --- Body kits na Galeria
-	ui.garage_tab = 1
+	# --- Body kits no Estúdio (a Galeria virou parte dele: o que falta aparece desativado)
+	ui.garage_tab = 0
 	ui.show_screen("garage")
 	for i in 4:
 		await process_frame
-	var gallery := _find_gallery(ui)
-	_check(gallery != null, "a aba Galeria da garagem abre")
-	if gallery == null:
+	var studio := _find_studio(ui)
+	_check(studio != null and studio.list_mode, "o Estúdio da garagem abre em lista")
+	if studio == null:
 		quit(1)
 		return
-	_check(gallery._tabs.get_child_count() == ShopCatalog.TYPES.size() and ShopCatalog.TYPES[1][0] == "kit",
-		"a Galeria tem uma aba por tipo, e Body kits vem logo depois de Peças")
-	gallery.type = "kit"
-	gallery._rebuild()
+	var cats: Array = StudioPanel.LIST_CATEGORIES.map(func(c: Array) -> String: return c[0])
+	_check(cats.find("kit") == cats.find("parts") + 1, "Body kits vem logo depois de Peças")
+	studio._select_category("kit")
 	for i in 3:
 		await process_frame
-	var tiles := 0
-	for c in gallery._grid.get_children():
-		if c is StudioPanel.OptionTile and not c.is_queued_for_deletion():
-			tiles += 1
-	_check(gallery._title.text == "BODY KITS" and tiles == 8, "aba Body kits: título e os oito kits (%s, %d)" % [gallery._title.text, tiles])
+	var kit_tiles := studio._tiles()
+	_check(kit_tiles.size() == 8 and kit_tiles.all(func(t: StudioPanel.OptionTile) -> bool: return t.locked and t.dim),
+		"Body kits: os oito kits, os que faltam desativados (%d)" % kit_tiles.size())
 	var all_legendary := true
 	for id in ShopCatalog.items_of_type("kit"):
 		if ShopCatalog.item(id)["rarity"] != ShopCatalog.Rarity.LEGENDARY:
@@ -91,16 +85,19 @@ func _run() -> void:
 	# Prévia: clicar no kit mostra o carro inteiro dele (sem equipar)
 	var vega := ShopCatalog.kit_parts("kit_vega")
 	var before: Dictionary = (profile.equipped["parts"] as Dictionary).duplicate()
-	gallery._select("kit_vega")
+	studio._pick_locked("kit_vega")
 	for i in 3:
 		await process_frame
+	_check(studio._footer.visible and studio._footer.find_child("LockedAction", true, false) != null, "o kit que falta mostra onde ganhar embaixo da lista")
 	var preview_ok := true
 	for slot: String in vega:
 		if scene.car.config.get_part(slot) != vega[slot]:
 			preview_ok = false
 	_check(preview_ok and profile.equipped["parts"] == before, "clicar num kit mostra as oito peças no carro, sem equipar")
-	# Sem o kit, Equipar não faz nada
-	gallery._equip("kit_vega")
+	# Sem o kit, apertar a linha só mostra (não equipa)
+	for t in studio._tiles():
+		if t.item_id == "kit_vega":
+			t.pressed.emit()
 	_check(profile.equipped["parts"] == before, "kit que falta não equipa")
 	# Ganhar o kit entrega as oito peças
 	var credits := profile.credits
@@ -115,7 +112,11 @@ func _run() -> void:
 	var dup := profile.grant_item("kit_vega")
 	_check(dup["dup"] and dup["refund"] == ShopCatalog.refund_of("kit_vega") and profile.credits == credits + dup["refund"],
 		"kit repetido devolve créditos (%d)" % dup["refund"])
-	gallery._equip("kit_vega")
+	for i in 3:
+		await process_frame
+	for t in studio._tiles():
+		if t.item_id == "kit_vega" and not t.locked:
+			t.pressed.emit()
 	var equipped_ok := true
 	for slot: String in vega:
 		if profile.equipped["parts"].get(slot, "") != vega[slot]:
@@ -139,7 +140,7 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_Y)
 	_check(not ui.inspecting, "Y de novo também traz de volta")
 	# Mouse: dois cliques fora dos painéis
-	var free := Vector2(520, 430)
+	var free := Vector2(900, 450)
 	await _click(free, false)
 	_check(not ui.inspecting, "um clique só não recolhe")
 	await _click(free, true)
@@ -149,9 +150,9 @@ func _run() -> void:
 	await _click(free, true)
 	_check(not ui.inspecting and ui._root.visible, "dois cliques de novo trazem de volta")
 	var panel_pos := Vector2(1400, 500)
-	gallery = _find_gallery(ui)
-	if gallery:
-		panel_pos = gallery.get_global_rect().get_center()
+	studio = _find_studio(ui)
+	if studio:
+		panel_pos = studio.get_global_rect().get_center()
 	await _click(panel_pos, true)
 	_check(not ui.inspecting, "dois cliques em cima de um painel não recolhem")
 	# Esc na inspeção volta à garagem; fora dela, ao início

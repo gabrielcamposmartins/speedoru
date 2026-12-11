@@ -69,6 +69,9 @@ static var _debris: Array = []
 ## resistência zerada por toques leves fica no carro (danificada) até levar uma pancada dessas;
 ## uma batida muito forte zera a resistência e passa do limite de uma vez.
 const DETACH_MIN_HIT := 0.45
+## Chance de uma roda (peça de suspensão) ficar no carro numa pancada que a arrancaria: 20% a menos
+## de rodas caindo nas batidas. Ela continua sem resistência e a próxima pancada forte sorteia de novo.
+const WHEEL_KEEP_CHANCE := 0.2
 
 
 ## Tira da pista as peças caídas (quando o safety car sai).
@@ -333,6 +336,8 @@ func _hit(local: Vector3, dir: Vector3, severity: float, world_pos: Vector3, nor
 		health[piece_name] = maxf(float(health[piece_name]) - dmg, 0.0)
 		part_damaged.emit(piece_name, health[piece_name])
 		if health[piece_name] <= 0.0 and p.detachable and severity * w >= DETACH_MIN_HIT:
+			if p.wheel >= 0 and randf() < WHEEL_KEEP_CHANCE:
+				continue
 			_detach(piece_name, dir * -1.0, severity)
 			any_detached = true
 	if remote:

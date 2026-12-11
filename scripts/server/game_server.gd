@@ -461,14 +461,16 @@ func _hello(peer: int, data: Dictionary) -> void:
 	var profile := PlayerProfile.new()
 	profile.mode = "server"
 	profile.from_dict(acc["profile"])
-	# O carro do aparelho (skins, peças, engenharia) vale neste servidor — se for mais novo que o
-	# guardado (hora da última mudança): senão o do banco fica (mudanças feitas online, que o
-	# aparelho de um jogo antigo não guardou, não se perdem).
-	# PENDENTE (produção): validar que a conta tem as skins e peças (TRUST_CLIENT_CAR = false).
+	# O carro do aparelho (aparência, peças, engenharia, skin) vale neste servidor se for mais novo que
+	# o guardado (hora da última mudança) — conferido: o que a conta não tem volta ao gratuito
+	# (apply_requested_equipped). Senão o do banco fica (mudanças feitas online não se perdem).
 	var car: Variant = data.get("car")
 	var stored: Dictionary = (acc["profile"] as Dictionary).get("equipped", {}) if acc["profile"] is Dictionary else {}
-	if NetProtocol.TRUST_CLIENT_CAR and car is Dictionary and float(car.get("edited", 0.0)) > float(stored.get("edited", 0.0)):
-		profile.equipped = PlayerProfile.sanitize_equipped(car)
+	if car is Dictionary and float(car.get("edited", 0.0)) > float(stored.get("edited", 0.0)):
+		if NetProtocol.TRUST_CLIENT_CAR:
+			profile.equipped = PlayerProfile.sanitize_equipped(car)
+		else:
+			profile.apply_requested_equipped(car)
 		acc["profile"] = profile.to_dict()
 		await store.save_account(acc)
 	sessions[peer] = {"account": acc, "profile": profile, "room": "", "party": ""}
@@ -629,7 +631,6 @@ func _equip(peer: int, data: Dictionary) -> void:
 	if not eq is Dictionary:
 		return
 	if NetProtocol.TRUST_CLIENT_CAR:
-		# PENDENTE (produção): validar a posse em vez de aceitar o carro do aparelho
 		s["profile"].equipped = PlayerProfile.sanitize_equipped(eq)
 	else:
 		# Só o que a conta tem (clamp_equipped volta o resto para o gratuito)
@@ -1421,7 +1422,7 @@ func _start_race(room_id: String, again := false) -> void:
 		var pd: Dictionary = s["profile"].to_dict()
 		if NetProtocol.TRUST_CLIENT_CAR:
 			# Carro aceito do aparelho: na pista todos os itens valem (senão o perfil os trocaria
-			# pelos gratuitos ao montar o carro). PENDENTE (produção): validar a posse.
+			# pelos gratuitos ao montar o carro)
 			pd["owned"] = ShopCatalog.ITEMS.keys()
 		players.append({"id": m, "name": s["account"]["name"], "title": str(s["account"].get("title", "")),
 			"peers": online[m].duplicate(), "profile": pd, "behavior": Behavior.of(s["account"]["counters"])})

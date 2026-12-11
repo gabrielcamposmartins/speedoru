@@ -58,6 +58,8 @@ var _connecting := false
 var _local_owned := {}
 ## Última coleção da conta guardada ("servidor|ids"; evita regravar o arquivo a cada "account").
 var _saved_collection := ""
+## Última cópia da conta guardada (evita regravar o arquivo a cada "account").
+var _saved_account := ""
 ## Tirado do servidor pelo anfitrião: não reconecta sozinho.
 var _kicked := false
 
@@ -173,13 +175,13 @@ func server_address() -> String:
 	return NetProtocol.format_address(server_host, server_port)
 
 
-## Guarda a coleção da conta deste servidor no arquivo da conta (por endereço: o servidor da
-## internet e o hospedado têm contas diferentes). Offline, o Estúdio e a Galeria mostram com ela o
-## que é só da conta e o que é só deste aparelho.
-func _save_collection(ids: Array) -> void:
+## Guarda a coleção e os créditos da conta deste servidor no arquivo da conta (por endereço: o
+## servidor da internet e o hospedado têm contas diferentes). Offline, a garagem usa esta coleção (a da
+## conta, na última conexão) e mostra estes créditos; o aparelho não tem coleção própria.
+func _save_collection(ids: Array, wallet := []) -> void:
 	var list := ids.map(func(id: Variant) -> String: return str(id))
 	list.sort()
-	var sig := server_address() + "|" + ",".join(list)
+	var sig := server_address() + "|" + ",".join(list) + "|" + str(wallet)
 	if sig == _saved_collection:
 		return
 	_saved_collection = sig
@@ -190,10 +192,18 @@ func _save_collection(ids: Array) -> void:
 		by = {}
 	by[server_address()] = list
 	cfg.set_value("collection", "by_server", by)
+	if wallet.size() >= 2:
+		var wallets: Variant = cfg.get_value("collection", "wallet_by_server", {})
+		if not wallets is Dictionary:
+			wallets = {}
+		wallets[server_address()] = wallet
+		cfg.set_value("collection", "wallet_by_server", wallets)
 	cfg.save(account_file)
 
 
-## Offline: a coleção guardada da conta no servidor atual vira a "outra" coleção do perfil.
+## Offline: vale a coleção da conta no servidor atual (a guardada na última conexão; sem ela, só o que
+## vem com o jogo) e os créditos dela. O carro fica só com o que essa coleção tem; as roletas e os
+## créditos de corrida só existem conectado.
 func apply_saved_collection() -> void:
 	var profile := get_node_or_null("/root/Profile") as PlayerProfile if auto_profile else null
 	if profile == null or profile.mode != "local":
@@ -203,11 +213,78 @@ func apply_saved_collection() -> void:
 	var by: Variant = cfg.get_value("collection", "by_server", {})
 	var ids: Variant = (by as Dictionary).get(server_address()) if by is Dictionary else null
 	profile.other_owned = {}
-	profile.other_known = ids is Array
+	profile.other_known = false
+	profile.owned = {}
 	if ids is Array:
 		for id in ids:
-			profile.other_owned[str(id)] = true
+			if ShopCatalog.ITEMS.has(str(id)):
+				profile.owned[str(id)] = true
+	var wallets: Variant = cfg.get_value("collection", "wallet_by_server", {})
+	var w: Variant = (wallets as Dictionary).get(server_address()) if wallets is Dictionary else null
+	if w is Array and (w as Array).size() >= 2:
+		profile.credits = maxi(int(w[0]), 0)
+		profile.tickets = maxi(int(w[1]), 0)
+	profile.clamp_equipped()
 	profile.changed.emit()
+
+
+# ---------------------------------------------------------------------------
+# Cópia do perfil (no arquivo da conta, por servidor): offline o menu de perfil mostra a da última conexão
+# ---------------------------------------------------------------------------
+## Guarda uma resposta do servidor ("account", "profile", "ranking") com a hora em que chegou.
+func cache_set(key: String, data: Dictionary) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(account_file)
+	var by: Variant = cfg.get_value("cache", key, {})
+	if not by is Dictionary:
+		by = {}
+	by[server_address()] = {"t": int(Time.get_unix_time_from_system()), "data": data}
+	cfg.set_value("cache", key, by)
+	cfg.save(account_file)
+
+
+func _cache_entry(key: String) -> Dictionary:
+	var cfg := ConfigFile.new()
+	cfg.load(account_file)
+	var by: Variant = cfg.get_value("cache", key, {})
+	var e: Variant = (by as Dictionary).get(server_address()) if by is Dictionary else null
+	return e if e is Dictionary and (e as Dictionary).get("data") is Dictionary else {}
+
+
+## A cópia guardada ({} sem nenhuma).
+func cached(key: String) -> Dictionary:
+	return _cache_entry(key).get("data", {})
+
+
+## Quando a cópia chegou (hora Unix; 0 sem nenhuma).
+func cached_at(key: String) -> int:
+	return int(_cache_entry(key).get("t", 0))
+
+
+## O que o card e o menu de perfil usam da conta, guardado a cada mudança (sem o relógio das missões).
+func _cache_account() -> void:
+	var keep := {}
+	for k in ["id", "name", "code", "title", "titles", "missions", "race_spins", "level", "xp", "xp_next", "behavior"]:
+		if account.has(k):
+			keep[k] = account[k]
+	if keep.get("missions") is Dictionary:
+		keep["missions"] = (keep["missions"] as Dictionary).duplicate()
+		(keep["missions"] as Dictionary).erase("reset_in")
+	if keep.get("titles") is PackedStringArray:
+		keep["titles"] = Array(keep["titles"])
+	keep["wins"] = int((account.get("counters", {}) as Dictionary).get("wins", 0))
+	var sig := server_address() + "|" + str(keep)
+	if sig == _saved_account:
+		return
+	_saved_account = sig
+	cache_set("account", keep)
+
+
+## Nome guardado no aparelho (o mesmo que vai ao servidor no login).
+func local_name() -> String:
+	var cfg := ConfigFile.new()
+	cfg.load(account_file)
+	return str(cfg.get_value("account", "name", "Jogador"))
 
 
 # ---------------------------------------------------------------------------
@@ -380,9 +457,9 @@ func _set_online(value: bool) -> void:
 			profile.mode = "remote"
 			# Servidor que aceita o carro do aparelho: a coleção local também vale para montar o carro
 			profile.extra_owned = _local_owned.duplicate() if bool(account.get("trust_car", false)) else {}
-			# A outra coleção, para os selos de origem: a deste aparelho
-			profile.other_owned = _local_owned.duplicate()
-			profile.other_known = true
+			# Não há mais coleção "do aparelho": só a da conta no servidor (sem selos de origem)
+			profile.other_owned = {}
+			profile.other_known = false
 			if not profile.equip_requested.is_connected(_on_equip_requested):
 				profile.equip_requested.connect(_on_equip_requested)
 		else:
@@ -481,7 +558,9 @@ func msg(type: String, data: Dictionary) -> void:
 				_set_online(true)
 				_remember_connection()
 			if account.has("profile"):
-				_save_collection(account["profile"].get("owned", []))
+				_save_collection(account["profile"].get("owned", []),
+					[int(account["profile"].get("credits", 0)), int(account["profile"].get("tickets", 0))])
+			_cache_account()
 			if profile and account.has("profile"):
 				profile.from_dict(account["profile"])
 				profile.store_equipped_locally()

@@ -226,7 +226,7 @@ func _run() -> void:
 	await a.request("set_name", {"name": "Alice"})
 	await b.request("set_name", {"name": "Bruno"})
 	_check(int(a.account.get("behavior", -1)) == Behavior.START, "a conta nova chega com comportamento %d" % Behavior.START)
-	# Card: o servidor aceita o carro (e o card) do aparelho
+	# Card: o servidor confere a posse — ícone e banner que a conta não tem voltam aos padrões
 	var eq := PlayerProfile.default_equipped()
 	eq["card_icon"] = "icon_cat"
 	eq["card_banner"] = "banner_sakura"
@@ -243,8 +243,8 @@ func _run() -> void:
 	for m: Dictionary in members:
 		if m["name"] == "Bruno":
 			mb = m
-	_check(str(mb.get("icon", "")) == "icon_cat" and str(mb.get("banner", "")) == "banner_sakura" and int(mb.get("behavior", -1)) == Behavior.START,
-		"a sala mostra o card do B (ícone %s, banner %s) e o comportamento" % [mb.get("icon", "?"), mb.get("banner", "?")])
+	_check(str(mb.get("icon", "")) != "icon_cat" and str(mb.get("banner", "")) != "banner_sakura" and int(mb.get("behavior", -1)) == Behavior.START,
+		"a sala mostra o card do B só com o que a conta tem (ícone %s, banner %s) e o comportamento" % [mb.get("icon", "?"), mb.get("banner", "?")])
 	# Torneio: só o anfitrião monta; lista inválida não vale
 	r = await b.request("room_settings", {"tournament": ["monza", "monaco"]})
 	_check(not r.get("ok", true), "quem não é o anfitrião não monta o torneio")

@@ -118,6 +118,11 @@ func _ready() -> void:
 	spectator_bar.position = Vector2(-430, -92)
 	spectator_bar.size = Vector2(860, 60)
 	add_child(spectator_bar)
+	# Contagem grande antes do safety car entrar (3, 2, 1, 0)
+	var countdown := ScCountdown.new()
+	countdown.name = "ScCountdown"
+	countdown.hud = self
+	add_child(countdown)
 	banner = Banner.new()
 	banner.hud = self
 	banner.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
@@ -801,6 +806,8 @@ func _refresh_prize() -> void:
 		wait.text = "Calculando prêmio…"
 		wait.theme_type_variation = "RetroMuted"
 		_prize.add_child(wait)
+	elif not from_server and manager.net == RaceManager.Net.OFF and manager.player_entry:
+		_prize_line("Créditos só jogando conectado ao servidor", Retro.c("muted"))
 	var ex := manager.player_reward_extras
 	# Comportamento (corridas online): quanto mudou nesta corrida e por quê
 	var beh: Dictionary = ex.get("behavior", {}) if ex.get("behavior") is Dictionary else {}
@@ -1519,6 +1526,66 @@ class FlagPanel extends Control:
 			Color(Retro.c("bg"), 0.85))
 		draw_multiline_string(body, Vector2(x, 47), str(info[1]), HORIZONTAL_ALIGNMENT_LEFT, width, 15, 2, text_col)
 		Retro.draw_corners(self, r.grow(1.0), Color(col, 0.8), 10.0, 2.0)
+
+
+# ---------------------------------------------------------------------------
+# Contagem do safety car
+# ---------------------------------------------------------------------------
+## No meio da tela, entre a bandeira amarela e a entrada do safety car: "SAFETY CAR" numa faixa
+## amarela e o número grande (3, 2, 1, 0), que entra grande e assenta, e some no fim de cada segundo.
+## Um bipe por número (o do 0 mais agudo); na tela dividida só o HUD do primeiro jogador toca.
+class ScCountdown extends Control:
+	const YELLOW := Color("ffc400")
+	var hud: RaceModeHud
+	var _shown := -1
+	var _age := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		visible = false
+
+	func _process(delta: float) -> void:
+		var c := hud.manager.control
+		var n := c.countdown_number() if c and c.yellow else -1
+		if n != _shown:
+			_shown = n
+			_age = 0.0
+			if n >= 0 and not hud.secondary:
+				UiSounds.play(self, UiSounds.countdown(n == 0), -9.0)
+		_age += delta
+		visible = n >= 0
+		if visible:
+			queue_redraw()
+
+	func _draw() -> void:
+		var c := hud.manager.control
+		if c == null or _shown < 0:
+			return
+		# Dentro do segundo: entra grande (pop) e apaga no último quarto
+		var left := c.sc_countdown - floorf(c.sc_countdown)
+		if left <= 0.0:
+			left = 1.0
+		var alpha := clampf(left / 0.25, 0.0, 1.0)
+		var pop := 1.0 + 0.55 * exp(-_age * 9.0)
+		# (filho de um CanvasLayer: o controle não ganha o tamanho da tela pelas âncoras)
+		var screen := get_viewport_rect().size
+		var center := Vector2(screen.x * 0.5, screen.y * 0.38)
+		# Faixa amarela com o título
+		var band := Rect2(center.x - 210.0, center.y - 150.0, 420.0, 40.0)
+		draw_rect(band, Color(YELLOW, 0.92))
+		for k in 7:
+			draw_rect(Rect2(band.position.x + 8.0 + k * 60.0, band.position.y + 4.0, 30.0, 4.0), Color(0, 0, 0, 0.55))
+		draw_string(Retro.display(900), Vector2(band.position.x, band.position.y + 30.0), "SAFETY CAR", HORIZONTAL_ALIGNMENT_CENTER,
+			band.size.x, 26, Color(0.08, 0.08, 0.1))
+		# O número
+		var font := Retro.display(900)
+		var fs := int(170.0 * pop)
+		var text := str(_shown)
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var base := Vector2(center.x - w * 0.5, center.y + fs * 0.36)
+		draw_string_outline(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 14, Color(0.05, 0.05, 0.07, 0.85 * alpha))
+		draw_string(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(YELLOW, alpha))
 
 
 # ---------------------------------------------------------------------------

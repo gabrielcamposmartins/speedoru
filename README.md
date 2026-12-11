@@ -46,7 +46,22 @@ O carro fica à direita; à esquerda, os botões grandes
   volta). O **SAIR** do início tem metade do tamanho dos outros botões e é vermelho escuro.
 - **Multiplayer › Local (tela dividida):** dois jogadores neste computador, cada um numa metade da
   tela (veja [Tela dividida](#tela-dividida-multiplayer-local)).
-- **Multiplayer › Online:** salas, amigos, grupo, ranking, perfil e a aba **Servidor**. O servidor
+- **Perfil:** o **card do jogador** (ícone, banner, nome, título e nível; no menu principal é a
+  versão espelhada: ícone à direita, texto alinhado à direita e o banner virado de lado,
+  `PlayerCard.icon_right` + `CardArt.banner(..., mirror)`; na sala fica a versão normal, com o ícone à
+  esquerda; na garagem minimizado, só o ícone: `icon_only`; a aba CARD mostra as duas prévias) fica no canto de cima à direita
+  do menu e leva ao menu de perfil (no controle, Select/Share no início); os **créditos** ficam no canto
+  de baixo à direita em todas as telas. O menu de perfil (`scripts/menu/profile_panel.gd`, que estende o
+  `MultiplayerPanel` para usar as mesmas peças) tem as abas **PERFIL**, **CARD**, **RANKING** e
+  **MISSÕES** (LB/RB), que antes eram do multiplayer e da garagem. Funciona como a garagem: vale o que a
+  conta tem no servidor. Conectado, cada aba pede os dados e guarda uma cópia no arquivo da conta, por
+  servidor (`Net.cache_set` / `cached`; a conta a cada mudança, `Net._cache_account`); offline mostra a
+  cópia da última conexão, com o aviso e a hora, ou pede para conectar uma vez. O CARD é a lista da
+  garagem só com a categoria Card (`StudioPanel.only_category`) e a prévia do card ao lado; o ícone e o
+  banner ficam no aparelho, como o carro, e o servidor confere a coleção ao conectar. Nome e título são
+  da conta e só mudam conectado (o título também pela lista do Card). O perfil de um amigo (lista de
+  amigos) abre no mesmo menu; o Voltar leva à tela de onde o perfil foi aberto.
+- **Multiplayer › Online:** salas, amigos, grupo e a aba **Servidor**. O servidor
   oficial (`NetProtocol.DEFAULT_HOST`, `play.speedoru.padoru.org`) é o padrão: um cartão com o
   endereço, o estado dele (online e o ping, conectando, sem resposta) e CONECTAR. Ligado em outro
   endereço (ou em nenhum), o estado vem de uma sonda (`scripts/net/server_probe.gd`: resolve o
@@ -67,9 +82,105 @@ O carro fica à direita; à esquerda, os botões grandes
   contra um servidor que ainda não manda, os outros aparecem com o carro padrão. Código:
   `MultiplayerPanel._build_room_stage` (a tela), `MainMenu.show_lobby` (os carros na garagem) e
   `MenuUI.set_stage` (o painel some).
-- **Garagem:** Estúdio, Galeria e Loja, com o carro mudando na hora ao lado. No Estúdio e na
-  Galeria o painel é compacto e fica à direita (o carro vem para o centro-esquerda); a Loja usa o
-  painel largo à esquerda. **Dois cliques fora dos painéis** (ou **Y / Triângulo** no controle)
+  **Fora da vitrine** (tela inicial, Jogar solo, as outras abas do multiplayer…), enquanto o jogador
+  está numa sala, a garagem continua mostrando os carros da sala, deslocados para a direita da tela
+  (`MainMenu.lobby_shift` = `LOBBY_SIDE_SHIFT`, com a lente um pouco mais aberta), com o nome de cada
+  piloto em cima (`MenuUI.show_room_cars`, `_room_tags`); só na **garagem** ou **fora de sala** fica o
+  carro do jogador (`MenuUI.refresh_room_cars`). Cada piloto fica na vaga em que entrou
+  (`show_lobby(mode, looks, ids)` devolve a vaga de cada um; os cartões da vitrine levam o número da
+  vaga), e quem **entra ou sai** ganha um feixe de luz na vaga (verde entrando, vermelho saindo;
+  `MainMenu._beam`, um cilindro com shader aditivo e uma luz que pisca; o carro aparece ou some no auge
+  dele) e um aviso embaixo ("Léo entrou na sala"; `MenuUI._announce_members`).
+- **Garagem:** as **abas principais** são as categorias do Estúdio e, no fim, o Piloto: botões do tema
+  (o mesmo visual dos botões principais) com o ícone de cada uma, centralizados no topo da tela
+  (`MenuUI._garage_tabs`, `IconTab.big`; LB/RB passam por elas, do Estúdio ao Piloto e de volta). As
+  **sub-abas** ficam embaixo (as seções do Piloto; LT/RT, que em Peças trocam o tipo de peça). A antiga
+  Loja virou a tela **TICKETS** do menu principal (botão dourado; as duas roletas, cada uma no meio da sua
+  metade da tela e no meio da altura, sem texto em cima; `MenuUI._build_tickets`). Nos menus o **analógico direito** sempre
+  gira o carro (`MainMenu._pad_orbit(delta, true)`); o texto que ficava pintado no chão da garagem saiu.
+  A lista começa um pouco abaixo das abas e, **de 3 em 3 abas principais, a garagem espelha**: a lista
+  vai para a direita e os créditos e a cruz dos botões do controle para a esquerda, com o carro e o
+  degradê junto; a linha em seleção passa a crescer para a esquerda e cada linha fica espelhada (a prévia
+  à esquerda, o nome alinhado à direita) (`MenuUI._apply_garage_side`, `GARAGE_SIDE_EVERY`,
+  `StudioPanel.list_mirror`). Na troca de lado os itens atravessam a tela, do primeiro ao último, um depois
+  do outro (`MenuUI._slide_list`, `SIDE_SLIDE_TIME` / `SIDE_SLIDE_STEP`). Depois de **ver o carro** (Y) o foco do controle volta
+  ao item em que estava. **Dicas do controle:** a cruz da garagem some e volta junto com os desenhos
+  dos botões (antes, mexendo o mouse, os botões sumiam e os textos ficavam; voltando ao controle elas
+  demoravam: `GameSettings._input` atualiza `Retro.using_pad` antes das dicas). A **cruz (A, B, X, Y)**
+  aparece em todas as telas do menu com o controle em uso: `MenuUI.set_hints` manda A, B, X e Y para ela
+  (os sem função ficam apagados) e o resto para a linha do rodapé; embaixo à direita, acima dos créditos
+  (à esquerda na garagem espelhada); nas telas largas (a sala, o manual) uma versão baixa no canto; as
+  Configurações têm a delas e, abertas, escondem a da tela de trás (`PadCluster.push_overlay`); as janelas de
+  confirmação e de informação e as **Configurações** também mostram as dicas. Nas Configurações o foco do
+  controle entra nelas ao abrir e não escapa para o menu de trás (volta ao fechar). Pausar (abrir as
+  Configurações) com o carro da garagem ainda assentando na plataforma prende o carro até despausar:
+  antes as rodas podiam voltar com a transformação inválida (`MainMenu._notification`).
+  (Antes desta rodada as abas principais eram Estúdio, Loja e Piloto, fora do painel; o Voltar fica pequeno no canto de cima à esquerda; o logo some e os créditos vão para o canto
+  de baixo à direita (`MenuUI._build_garage`, `_place_wallet`). As três cores do carro ficam em
+  **Pinturas**, em três quadradinhos no canto de cima à direita da lista (`StudioPanel.color_square`:
+  abre o seletor de qualquer cor, com as sugestões como amostras); na aba Piloto, o capacete e o
+  macacão têm o quadradinho da cor deles no mesmo lugar. A lista **não tem fundo**: as linhas flutuam,
+  cada uma com o seu fundo escuro; a linha em seleção cresce um pouco e vai para a direita
+  (`OptionTile.ROW_GROW` / `ROW_SHIFT`, com a margem `LIST_MARGIN`). A **prévia** de cada linha fica à
+  direita, na altura toda, com um degradê para escuro na ponta esquerda (`PREVIEW_W`, `PREVIEW_FADE`).
+  As linhas do Piloto mostram o **próprio piloto em 3D** nas cores do jogador com a opção trocada (a
+  cabeça para os capacetes, o tronco para os macacões, o busto para quem pilota;
+  `scripts/economy/pilot_thumbs.gd`, desenhado numa SubViewport e guardado em cache; sem placa de vídeo,
+  o desenho antigo). Os saves de carro ficam no meio da parte de baixo da tela; o nome só abre no lápis.
+  As linhas têm os cantos de cima à esquerda e de baixo à direita **chanfrados** (`OptionTile._shape`,
+  e as prévias recortadas nessa forma; as linhas da engenharia ganharam o mesmo fundo, num
+  `StyleBoxFlat` com `corner_detail` 1), um toque suave de sino ao passar o mouse (`UiSounds.hover`, no
+  máximo um a cada 45 ms) e a lista rola sem barra (roda do mouse e foco). Ao lado das sub-abas ficam
+  as dicas de L2/R2 (com o controle em uso). No controle, **X** leva aos quadradinhos de cor da
+  categoria, e ↑ do primeiro item / ↓ das sub-abas também passam por eles; o seletor aberto recebe o
+  foco e B/Esc fecha. A **Cor das rodas** tem a cor no quadradinho e, na lista, o acabamento das rodas
+  (que saiu de Acabamento); os **Efeitos extras** (e a aura Raios no chão) têm a cor do efeito num
+  quadradinho que abre uma janelinha com as opções dele (`StudioPanel.option_square`). Em **Peças** o tipo
+  de peça é um seletor (filtro, `PartFilter`) no lugar das sub-abas; os **Esquemas** mostram só o padrão
+  das cores, sem a forma do carro (`CarLivery.scheme_pattern`); as linhas da **Engenharia** têm a largura
+  das outras; os nomes das opções vão em negrito e um pouco maiores; e, menos na Skin (que precisa das
+  instruções), a lista não tem mais a nota de instrução/informação no topo. Na **Engenharia** cada grupo
+  (Aerodinâmica, Freios, Pneus…) é um item que abre e fecha (seta à direita; os ajustes aparecem embaixo,
+  recuados, e só abertos dá para mexer; `StudioPanel.open_groups`, a Aerodinâmica começa aberta). Na
+  **Skin** as instruções ficam no "?" do canto, que abre uma janela (`MenuUI.show_info`, `SKIN_HELP`). Em
+  **Pinturas** o campo do nome só aparece depois de "Salvar a atual" (com Salvar e Cancelar). Os
+  esquemas têm o dobro de resolução e os ícones de aura, efeitos, sons e boost ocupam a prévia inteira,
+  sem a faixa de raridade embaixo. O botão "?" virou `scripts/ui/help_button.gd` (o do manual e o da Skin).
+  **Controle na garagem:** escolher um item não volta a lista para o topo (a rolagem e o foco ficam onde
+  estavam); o marcador de seleção (`FocusHint`) segue a linha crescida e deslocada (`OptionTile.focus_rect`);
+  passar o mouse toca o mesmo som da seleção do controle (`UiSounds.tyre_move`); A num quadradinho de cor
+  abre uma paleta para o controle (sugestões, matizes, tons e cinzas; passar por uma cor já mostra no
+  carro, A escolhe, B volta à de antes; `StudioPanel.pad_palette`); e os quatro botões ficam em cruz no
+  canto de baixo à direita, acima dos créditos, com o que fazem (A selecionar, B voltar, Y ver o carro,
+  X abrir info: o cartão do tooltip do item em foco; `MenuUI.PadCluster`, `_toggle_pad_tip`). A lista tem
+  margem em volta para as bordas e a linha deslocada não serem cortadas. Na **Loja** as duas roletas
+  ficam soltas, cada uma no meio da sua metade da tela (`ShopPanel.split`), com o carro no meio.
+- **Menu principal:** o TUTORIAL é o último item da lista (antes do SAIR); entrar no tutorial e sair do
+  jogo pedem confirmação ("Quer mesmo entrar no tutorial?", "Quer mesmo sair do jogo?", com o foco no
+  "Não" no Sair; `MenuUI.confirm`, B/Esc ou clicar fora fecham). Embaixo fica o painel à esquerda
+  e o carro à direita: no Estúdio e no Piloto uma **lista com rolagem vertical** (uma linha por opção,
+  `StudioPanel.list_mode` / `OptionTile.row`); a Loja continua com o painel largo e as páginas. A
+  **Galeria virou parte do Estúdio**: cada categoria lista tudo o que existe, o que a conta tem ativo e
+  o que falta **desativado** (apagado, selo FALTA); clicar no que falta mostra no carro, sem equipar, e
+  embaixo da lista ficam a raridade e o botão da roleta onde ele cai (`_pick_locked`, `_show_footer`).
+  Body kits viraram uma categoria do Estúdio (o Card, que também veio da Galeria, foi para o menu de
+  perfil). Cada linha tem o **nome
+  na cor da raridade**; o que se vê no próprio carro (pinturas, cores, esquemas, acabamentos, peças,
+  kits) leva só um **retângulo pequeno** no começo da linha (as cores, o esquema, a raridade), e o resto
+  (aura, efeitos, sons, boost, neon, decalques, card) leva a arte pequena à direita. A linha com o
+  mouse ou o foco ganha um destaque que desliza da esquerda (e sai da anterior: `OptionTile.hl`) e a
+  lista de outra categoria entra em cascata (`intro`). **Equipar algo no carro** toca a parafusadeira
+  do pit stop (`UiSounds.drill`, o mesmo `wheel_gun.wav`; só quando o carro muda por um clique do
+  jogador: a engenharia, o card e o piloto não contam). As cores do **capacete** e do **macacão** ficam
+  só na aba Piloto (também em lista, com a miniatura no começo da linha). O painel da garagem durante a
+  corrida continua como era (abas de ícone e grade). **Saves de carro:** cada jogador tem até três
+  carros (Carro 1, Carro 2, Carro 3, cada um com o nome que quiser); a barra CARRO no topo da garagem
+  mostra os três, o equipado marcado, e o campo do nome dele. O carro ativo é o próprio equipamento
+  (vai para o servidor e para a corrida); trocar guarda o atual no save dele e equipa o outro (um
+  carro nunca usado começa como cópia do atual), com tudo o que é do carro — cores, pintura, peças,
+  decalques, skin, luzes, aura, efeito, som e engenharia (`PlayerProfile.CAR_KEYS`, `select_car`,
+  `set_car_name`); o piloto e o card não mudam. Os saves ficam no aparelho, ao lado do perfil
+  (`profile_cars.cfg`), e valem offline e online. **Dois cliques fora dos painéis** (ou **Y / Triângulo** no controle)
   recolhem a interface inteira para inspecionar o carro (`MenuUI.set_inspect`): o carro vem para o
   meio da tela, o mouse continua girando e aproximando a câmera (mais perto do que com os painéis)
   e, no controle, os analógicos giram e os gatilhos aproximam (`MainMenu._pad_orbit`); dois cliques,
@@ -125,7 +236,7 @@ Para mostrar em outro carregamento: `LoadingScreen.start("Texto")`,
 | DRS (acima de 80 km/h) | Shift | A |
 | Boost da bateria (segurar) | Alt esquerdo | D-pad → |
 | Marchas (manual: R ↔ N ↔ 1 ↔ 2 …; a ré só engata parado e anda com o acelerador; S não faz nada) | Q / E | LB / RB |
-| Câmbio automático/manual | G | X |
+| Câmbio automático/manual (a escolha fica salva neste computador junto com a câmera e vale nas próximas corridas) | G | X |
 | Controle de tração liga/desliga | T | — |
 | Balanço de freio (dianteira +/−) | ] / [ | D-pad ↑ / ↓ |
 | Trocar câmera (a escolhida fica salva neste computador e vale nas próximas corridas) | C | Y |
@@ -1150,6 +1261,11 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
 
 ## Economia: loja, roletas, galeria e estúdio
 
+**Molde da skin e as peças novas** (`CarSkinTemplate`): o molde é sempre o carro com as peças que estão
+nele; a camada de linhas mostra, em cinza listrado, onde ficam as peças pintáveis de todos os body kits
+que não estão no carro (`_coverage`: os carros de cada kit juntos, em branco). Como a skin é projetada
+pela posição em cada vista, pintar também essa área faz a mesma skin servir com qualquer peça.
+
 Mesmo modelo de negócio do Pokeru (nada se vende por dinheiro real; o gacha é o sumidouro da moeda
 e a meta de longo prazo). Catálogo e regras em `scripts/economy/shop_catalog.gd`; perfil do jogador
 (autoload `Profile`, `scripts/economy/player_profile.gd`) salvo em `user://profile.cfg`.
@@ -1803,7 +1919,14 @@ a tela dividida e o servidor não têm) e `scripts/ui/engineer_radio.gd` (o pain
 - **Bandeira amarela:** entra só quando uma batida arranca uma peça do carro (o que inclui
   quebrar uma roda); pancadas que só amassam ou danificam não chamam o safety car. Uma peça só se
   solta com a resistência zerada **e** uma pancada forte nela (`CarDamage.DETACH_MIN_HIT` = 0,45
-  de severidade × proximidade): toques leves em série deixam a peça danificada no carro. Quando o
+  de severidade × proximidade): toques leves em série deixam a peça danificada no carro. Uma roda
+  (peça de suspensão) que se soltaria fica no carro em 20% das vezes (`WHEEL_KEEP_CHANCE`; a próxima
+  pancada forte sorteia de novo): 20% menos rodas caindo. O safety car **não aparece na hora**: a
+  bandeira amarela e o aviso entram primeiro e uma **contagem grande** (3, 2, 1, 0, um número por
+  segundo, com um bipe cada) corre no meio da tela, numa faixa amarela "SAFETY CAR"; no fim dela ele
+  entra à frente do líder de então (`RaceControl.SC_COUNTDOWN` = 4 s, `sc_countdown`,
+  `_send_safety_car`; o HUD é o `RaceModeHud.ScCountdown`; online o servidor manda o que falta em
+  `sc_in`, e um servidor antigo só faz o safety car aparecer sem contagem). Quando o
   safety car sai, as peças caídas somem da pista (`CarDamage.clear_debris()`). Um painel no
   topo mostra a instrução da sua situação, com a tecla certa (ou botão, se estiver no controle):
   - quem bateu: "Pressione [K] para voltar aos boxes ou vá sozinho 1:40". O botão (depois do
@@ -1919,8 +2042,9 @@ tudo, mesmo com a rolagem). Nessas telas o logo e o contador de créditos saem e
 topo (`MenuUI.set_tall`, `PANEL_TOP_TALL`), para caberem mais opções sem rolar
 (`tests/menu_focus_test.gd`, `tests/ui_nav_test.gd`; `tests/capture_room.gd` confere a sala inteira).
 
-**Paginação no lugar da rolagem** (`scripts/ui/paged_box.gd`): na garagem do menu, a Loja, o
-Estúdio, a Galeria e o Piloto mostram uma página por vez, com a barra "◄ PÁGINA 2 / 5 ►" embaixo. As
+**Paginação no lugar da rolagem** (`scripts/ui/paged_box.gd`): na garagem do menu, a Loja mostra uma
+página por vez (o Estúdio e o Piloto viraram listas com rolagem; ver Garagem, acima; o texto a seguir
+descreve como eram), com a barra "◄ PÁGINA 2 / 5 ►" embaixo. As
 quebras caem entre as linhas do conteúdo (nenhum cartão cortado ao meio; um título de seção não
 fica sozinho no fim da página). No controle, L2/R2 passam as páginas e o foco abre sozinho a página
 do item (descer do último item abre a seguinte); no mouse, as setas ou a roda. No Estúdio e na
@@ -3727,10 +3851,15 @@ jogo guarda no aparelho o equipamento que vale no servidor (`Profile.store_equip
 o que se configura online (decalques, skin, cores, peças, engenharia) fica salvo no banco e não é
 apagado na próxima conexão pelo carro antigo do aparelho, e o carro offline é o mesmo. Uma resposta
 do servidor mais velha que uma mudança ainda a caminho não desfaz a mudança na tela.
-**PENDENTE (produção):** hoje o servidor aceita o carro sem conferir se a conta tem as skins e
-peças (`NetProtocol.TRUST_CLIENT_CAR = true`, só a estrutura é validada); para o servidor de
-produção, desligar e validar a posse no servidor; a corrida solo manda o resultado e o servidor confere (voltas, tempo plausível, dificuldade
-liberada pelo nível) e paga.
+**Posse conferida no servidor** (desde 2026-12-10, `NetProtocol.TRUST_CLIENT_CAR = false`): o carro do
+aparelho (aparência e saves de carro guardados no aparelho) vale ao conectar e a cada troca, mas o
+servidor confere a coleção da conta (`PlayerProfile.apply_requested_equipped`): se a conta tem todos os
+itens, o jogador usa o carro como está; o que ela não tem volta ao gratuito. Não existe mais coleção
+"do aparelho" nem os selos CONTA/APARELHO: offline vale a coleção da conta guardada na última conexão
+(`Net.apply_saved_collection`, que também mostra os créditos dela), as roletas só giram conectado
+(`ShopPanel`: "CONECTE AO SERVIDOR PARA GIRAR") e as corridas offline não pagam créditos (o resultado
+diz que os créditos só valem conectado); a corrida solo conectada manda o resultado e o servidor
+confere (voltas, tempo plausível, dificuldade liberada pelo nível) e paga.
 
 **Regras** (do documento do Pokeru, adaptadas para corridas):
 - **Código de amigo** de 6 letras sem 0/O/1/I/L, mostrado como `ABC-234` (maiúsculas, espaços e
@@ -3768,7 +3897,7 @@ liberada pelo nível) e paga.
   mais o capacete e a grade neon que vêm com a conta); a arte vem das sprite sheets
   `perfil_icones` e `perfil_banners` (`scripts/ui/card_art.gd`; os banners que "se mexem" passeiam
   devagar pela largura da imagem). O jogador escolhe
-  os seus na aba PERFIL (editor do card) ou na Galeria; ficam em `equipped.card_icon` /
+  os seus na aba CARD do menu de perfil; ficam em `equipped.card_icon` /
   `card_banner` do perfil e chegam aos outros pela sala (`_room_payload`) e pelo perfil de amigo.
 - **Torneio** (`scripts/net/tournament.gd`): na sala Custom o anfitrião troca o modo para TORNEIO e
   monta a lista de 2 a 8 pistas (o carrossel escolhe, "ADICIONAR" põe na lista, ✕ tira; repetir

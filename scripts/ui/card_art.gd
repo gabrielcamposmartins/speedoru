@@ -160,9 +160,17 @@ static func icon(ci: CanvasItem, art: String, rect: Rect2, alpha := 1.0) -> void
 # ---------------------------------------------------------------------------
 # Banners
 # ---------------------------------------------------------------------------
-static func banner(ci: CanvasItem, art: String, rect: Rect2, alpha := 1.0, t := 0.0) -> void:
+static func banner(ci: CanvasItem, art: String, rect: Rect2, alpha := 1.0, t := 0.0, mirror := false) -> void:
 	# (controle ainda sem tamanho: nada a desenhar)
 	if rect.size.x < 2.0 or rect.size.y < 2.0:
+		return
+	if mirror:
+		# Versão espelhada (o card com o ícone à direita): a arte vira de lado em torno do meio do retângulo,
+		# e o lado com mais detalhe vai para a esquerda, longe do texto. Vale para as imagens e para os
+		# banners desenhados aqui.
+		ci.draw_set_transform(Vector2(rect.position.x * 2.0 + rect.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+		banner(ci, art, rect, alpha, t, false)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	# Imagem: os que "se mexem" passeiam devagar pela largura da arte
 	var pan := 0.5 + 0.5 * sin(t * 0.22) if animated(art) else 0.5

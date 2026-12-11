@@ -142,6 +142,8 @@ var onboard_rear := {
 ## O modo de câmera do jogador fica salvo neste computador (Configurações, seção "race") e toda
 ## corrida começa nele: quem deixou em 1ª pessoa na última corrida larga em 1ª pessoa na próxima.
 ## Quem grava é o botão da câmera (cycle_mode); a órbita, que tem botão próprio, não conta.
+## Junto fica o câmbio (manual ou automático) do mesmo jogador: o carro que a câmera segue larga no
+## câmbio salvo, e trocar o câmbio grava o novo (ver _update_gearbox_memory).
 ## Sem janela (testes, servidor) nada é lido nem gravado, a não ser que um teste ligue isto.
 static var persist := DisplayServer.get_name() != "headless"
 
@@ -151,6 +153,16 @@ var player_slot := 0
 ## Falso enquanto a câmera não é do jogador (modo espectador): trocar o modo não grava nada.
 var remember_mode := true
 var looking_back := false
+## Câmbio salvo: o carro em que ele foi conferido, o último estado visto (0 manual, 1 automático), o
+## que ainda falta aplicar (-1 = nada) e, online, até quando esperar o servidor confirmar o último
+## pedido de troca e quantos já foram (a previsão troca na hora, mas volta se o servidor não trocou).
+var _gear_car: F1Car
+var _gear_seen := -1
+var _gear_wanted := -1
+var _gear_settle_until := 0.0
+var _gear_asks := 0
+## Online: quanto esperar (s) depois de pedir a troca antes de conferir o câmbio que o servidor manda.
+const GEAR_SETTLE := 2.5
 ## Tela dividida: a câmera não lê as ações globais (trocar de câmera, olhar para trás, órbita); quem
 ## manda é o LocalInput do jogador (cycle_mode e look_back_held).
 var local_control := false
@@ -283,6 +295,66 @@ func cycle_mode() -> void:
 			settings.set_value("race", mode_key(player_slot), int(mode))
 
 
+## Chave do câmbio salvo de cada jogador na seção "race" das Configurações.
+static func gearbox_key(slot: int) -> String:
+	return "gearbox" if slot <= 0 else "gearbox_2"
+
+
+## Câmbio salvo do jogador `slot`: 0 manual, 1 automático, -1 nenhum (vale o do carro).
+static func saved_gearbox(settings: GameSettings, slot: int) -> int:
+	if settings == null or not persist:
+		return -1
+	var saved := int(settings.get_value("race", gearbox_key(slot)))
+	return saved if saved in [0, 1] else -1
+
+
+## O câmbio do jogador desta câmera, salvo como o modo da câmera: quando a câmera passa a seguir o
+## carro dele, aplica o câmbio salvo; depois, toda troca de câmbio (o botão, no carro dele) grava o
+## novo. Só para o carro do próprio jogador (nada como espectador, nos carros dos outros nem no
+## tutorial, que ensina a trocar). Online quem troca é o servidor: a câmera aperta o botão de trocar o
+## câmbio (como o jogador faria), espera um pouco e confere o que o servidor manda, até três vezes;
+## nessa espera nenhuma troca é gravada (a previsão mostra a troca na hora e o servidor pode desfazer).
+func _update_gearbox_memory() -> void:
+	if not remember_mode or not persist or RaceSettings.tutorial or target.puppet:
+		_gear_car = null
+		return
+	var settings := get_node_or_null("/root/Settings") as GameSettings
+	if settings == null:
+		return
+	var now := int(target.automatic)
+	if target != _gear_car:
+		_gear_car = target
+		_gear_seen = now
+		_gear_wanted = saved_gearbox(settings, player_slot)
+		_gear_asks = 0
+	if _gear_wanted >= 0:
+		var net := get_node_or_null("/root/Net")
+		if net == null or not bool(net.get("online")):
+			target.automatic = _gear_wanted == 1
+			_gear_seen = _gear_wanted
+			_gear_wanted = -1
+			return
+		var clock := Time.get_ticks_msec() / 1000.0
+		if clock < _gear_settle_until:
+			return
+		if now == _gear_wanted or _gear_asks >= 3:
+			_gear_wanted = -1
+			_gear_seen = now
+			return
+		_gear_asks += 1
+		_gear_settle_until = clock + GEAR_SETTLE
+		for pressed: bool in [true, false]:
+			var ev := InputEventAction.new()
+			ev.action = &"toggle_gearbox"
+			ev.pressed = pressed
+			Input.parse_input_event(ev)
+		return
+	if now != _gear_seen:
+		_gear_seen = now
+		if saved_gearbox(settings, player_slot) != now:
+			settings.set_value("race", gearbox_key(player_slot), now)
+
+
 ## Chave do modo salvo de cada jogador na seção "race" das Configurações.
 static func mode_key(slot: int) -> String:
 	return "camera" if slot <= 0 else "camera_2"
@@ -311,7 +383,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if target == null or cinematic:
+	if target == null:
+		return
+	_update_gearbox_memory()
+	if cinematic:
 		return
 	var xf := target.get_global_transform_interpolated()
 	if _update_fall(xf, delta):

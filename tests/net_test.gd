@@ -164,17 +164,19 @@ func _run() -> void:
 	r = await a.request("rooms")
 	_check((r.get("rooms", []) as Array).any(func(x: Dictionary) -> bool: return x["id"] == room_id and x["locked"]), "sala aparece na lista com cadeado")
 
-	# --- Carro do aparelho: o servidor aceita até item que a conta não tem (PENDENTE: validar posse)
+	# --- Carro do aparelho: o servidor confere a posse (cor livre e engenharia valem; o decalque que a
+	# conta não tem volta ao gratuito)
 	var eq: Dictionary = (a.account["profile"]["equipped"] as Dictionary).duplicate(true)
 	eq["primary"] = "123456"
 	eq["decals"] = {"sidepods": {"id": "sakura", "color": "ff0000", "scale": 1.2, "rot": 0.0, "x": 0.3, "y": 0.0}}
 	eq["setup"] = {"downforce_area": 4.6}
 	a.send_to_server("equip", {"equipped": eq})
 	ok = await _wait_for(func() -> bool:
-		return str((a.account["profile"]["equipped"].get("decals", {}) as Dictionary).get("sidepods", {}).get("id", "")) == "sakura", 5.0)
-	_check(ok and float(a.account["profile"]["equipped"]["setup"].get("downforce_area", 0.0)) == 4.6
-		and str(a.account["profile"]["equipped"]["primary"]) == "123456",
-		"servidor aceita o carro do aparelho (cor livre, decalque não ganho e engenharia)")
+		return str(a.account["profile"]["equipped"]["primary"]) == "123456", 5.0)
+	_check(ok and float(a.account["profile"]["equipped"]["setup"].get("downforce_area", 0.0)) == 4.6,
+		"servidor aceita a cor livre e a engenharia do carro do aparelho")
+	_check(str((a.account["profile"]["equipped"].get("decals", {}) as Dictionary).get("sidepods", {}).get("id", "")) != "sakura",
+		"servidor recusa o decalque que a conta não tem")
 
 	# --- Corrida no servidor
 	r = await a.request("room_start")
@@ -189,8 +191,8 @@ func _run() -> void:
 		_check(str(rs["settings"].get("track", "")) == "monaco", "pista da sala (Mônaco) chega à corrida")
 		var mine: Array = roster.filter(func(d: Dictionary) -> bool: return d["id"] == a_id)
 		_check(not mine.is_empty() and str(mine[0]["profile"]["equipped"]["primary"]) == "123456"
-			and str(mine[0]["profile"]["equipped"]["decals"]["sidepods"]["id"]) == "sakura",
-			"o carro do grid usa o visual do jogador (cor e decalque)")
+			and not (mine[0]["profile"]["owned"] as Array).has("decal_sakura"),
+			"o carro do grid usa o visual conferido do jogador (cor; só os itens da conta)")
 		var my_idx := -1
 		for d in roster:
 			if d["id"] == a_id:

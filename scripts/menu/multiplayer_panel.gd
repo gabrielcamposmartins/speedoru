@@ -9,15 +9,14 @@ extends VBoxContainer
 ## * AMIGOS: seu código (ABC-234), adicionar por código, pedidos recebidos/enviados, lista com
 ##   presença (online / em corrida), perfil, chamar para o grupo ou para a sala, desfazer amizade.
 ## * GRUPO: até 4; só o líder convida e escolhe a partida (contra bots, fila ou Custom).
-## * RANKING: Geral, Vitórias, Ganhos, Volta mais rápida (50 linhas + a sua).
-## * PERFIL: nome, título, nível, "como você pilota", últimas corridas e conquistas.
+## Perfil, card, ranking e missões ficam no menu de perfil (scripts/menu/profile_panel.gd, que estende
+## este painel para usar as mesmas peças).
 ## * SERVIDOR: endereço (IPv4, IPv6 ou nome), servidores salvos com nome, últimas conexões e
 ##   HOSPEDAR: abrir um servidor neste computador (LocalHost), ver quem está nele, tirar jogadores,
 ##   endereços para os amigos, UPnP e o log.
 ## Sem conexão: mostra só a parte do servidor (o solo continua offline).
 
-const TABS := [["rooms", "SALAS"], ["friends", "AMIGOS"], ["party", "GRUPO"], ["missions", "MISSÕES"], ["ranking", "RANKING"],
-	["profile", "PERFIL"], ["server", "SERVIDOR"]]
+const TABS := [["rooms", "SALAS"], ["friends", "AMIGOS"], ["party", "GRUPO"], ["server", "SERVIDOR"]]
 const DIFFICULTIES := ["Fácil", "Médio", "Difícil", "Mista"]
 const PAD := preload("res://scripts/ui/pad_hints.gd")
 const SERVER_PROBE := preload("res://scripts/net/server_probe.gd")
@@ -50,13 +49,7 @@ var _content: VBoxContainer
 var _scroll: ScrollContainer
 ## Rodapé fixo (fora da rolagem): as ações da sala (pronto, assistir, largar, sair).
 var _footer: HBoxContainer
-var _missions_asked := false
 var _friends := {}
-var _rank_tab := "geral"
-## Pista mostrada na aba "Volta mais rápida" do ranking.
-var _rank_track := "monza"
-var _ranking := {}
-var _profile_view := {}
 var _confirm_remove := ""
 var _rebuild_queued := false
 ## Sala em que o jogador está (para saber quando ele entra/sai, e não a cada atualização dela).
@@ -257,6 +250,9 @@ func _on_message(type: String, data: Dictionary) -> void:
 				stage_pick = ""
 			if tab == "rooms" or (moved and tab in ["party", "friends"]):
 				_queue_rebuild()
+			else:
+				# Outra aba aberta: os carros da sala na garagem acompanham quem entra e sai
+				ui.refresh_room_cars()
 		"party":
 			if tab in ["rooms", "party", "friends"]:
 				_queue_rebuild()
@@ -283,8 +279,15 @@ func _rebuild() -> void:
 	# Na vitrine da sala o painel some e a garagem mostra os carros dos pilotos
 	var stage: bool = in_room and room_view == "stage"
 	ui.set_stage(stage)
+	# Fora da vitrine: nas outras abas (numa sala) os carros da sala ficam à direita, com os nomes; nos
+	# ajustes da sala (painel largo) e fora de sala, o carro do jogador
+	ui.clear_room_tags()
+	var in_a_room: bool = net != null and net.online and not (net.room as Dictionary).is_empty()
 	if not stage and ui.menu and ui.menu.has_method("hide_lobby"):
-		ui.menu.call("hide_lobby")
+		if in_a_room and tab != "rooms":
+			ui.show_room_cars()
+		else:
+			ui.menu.call("hide_lobby")
 	ui.pad_actions = {}
 	ui.set_hints([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Voltar"]])
 	if net == null or not net.online:
@@ -299,8 +302,6 @@ func _rebuild() -> void:
 	for step: int in [-1, 1]:
 		ui.pad_actions[JOY_BUTTON_LEFT_SHOULDER if step < 0 else JOY_BUTTON_RIGHT_SHOULDER] = func() -> void:
 			tab = ids[posmod(ids.find(tab) + step, ids.size())]
-			_profile_view = {}
-			_missions_asked = false
 			_rebuild()
 			ui._focus_screen.call_deferred()
 	for t in TABS:
@@ -314,14 +315,10 @@ func _rebuild() -> void:
 			b.text += " (%d)" % (net.party.get("members", []) as Array).size()
 		if t[0] == "friends" and not (_friends.get("incoming", []) as Array).is_empty():
 			b.text += " •"
-		if t[0] == "missions" and int(net.account.get("race_spins", 0)) > 0:
-			b.text += " •"
 		if t[0] == tab:
 			b.theme_type_variation = "PrimaryButton"
 		b.pressed.connect(func() -> void:
 			tab = t[0]
-			_profile_view = {}
-			_missions_asked = false
 			_rebuild())
 		_tabs.add_child(b)
 	var rb := PAD.chip(JOY_BUTTON_RIGHT_SHOULDER, 24.0)
@@ -345,12 +342,6 @@ func _rebuild() -> void:
 			_build_friends()
 		"party":
 			_build_party()
-		"missions":
-			_build_missions()
-		"ranking":
-			_build_ranking()
-		"profile":
-			_build_profile()
 		"server":
 			_build_server()
 
@@ -366,78 +357,6 @@ func _title_label(title: String, size := 13) -> TitleLabel:
 	t.text = title
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return t
-
-
-# ---------------------------------------------------------------------------
-# Missões (servidor): as 3 do dia, a semana e as roletas do vencedor que faltam girar
-# ---------------------------------------------------------------------------
-func _build_missions() -> void:
-	var ms: Dictionary = net.account.get("missions", {})
-	_section("MISSÕES DE HOJE")
-	var list: Array = ms.get("missions", [])
-	if list.is_empty():
-		_content.add_child(_label("Carregando missões…", "RetroMuted"))
-	for m: Dictionary in list:
-		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", Retro.panel_style(8.0, 0.7 if m.get("done", false) else 0.45))
-		_content.add_child(panel)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		panel.add_child(row)
-		var v := VBoxContainer.new()
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(v)
-		v.add_child(_label(str(m.get("text", "")), "", 15, Retro.c("good") if m.get("done", false) else Retro.c("text")))
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, 8)
-		bar.max_value = maxi(int(m.get("goal", 1)), 1)
-		bar.value = int(m.get("progress", 0))
-		v.add_child(bar)
-		var right := "✓ CONCLUÍDA" if m.get("done", false) else "%d / %d" % [int(m.get("progress", 0)), int(m.get("goal", 1))]
-		row.add_child(_label(right, "RetroKicker", 12))
-		row.add_child(_label("+%s" % PlayerProfile.format_credits(int(m.get("credits", 0))), "", 15, Retro.c("good")))
-	var left := int(ms.get("reset_in", 0))
-	if left > 0:
-		_content.add_child(_label("Novas missões em %dh%02d (horário de Brasília). Contam as corridas online e as solo com a conta conectada." % [
-			left / 3600, (left % 3600) / 60], "RetroMuted", 12))
-	_section("SEMANA")
-	var done := int(ms.get("week_done", 0))
-	var goal := maxi(int(ms.get("week_goal", 21)), 1)
-	var wbar := ProgressBar.new()
-	wbar.show_percentage = false
-	wbar.custom_minimum_size = Vector2(0, 12)
-	wbar.max_value = goal
-	wbar.value = done
-	_content.add_child(wbar)
-	if ms.get("week_paid", false):
-		_content.add_child(_label("Semana completa: prêmio recebido ✓", "", 14, Retro.c("good")))
-	else:
-		_content.add_child(_label("%d de %d missões da semana. Complete todas para ganhar %s %s e um prêmio exclusivo (título ou peça)." % [
-			done, goal, PlayerProfile.format_credits(int(ms.get("week_credits", Missions.WEEK_CREDITS))), ShopCatalog.CURRENCY], "", 14))
-	var spins := int(net.account.get("race_spins", 0))
-	var tickets := int((net.account.get("profile", {}) as Dictionary).get("tickets", 0))
-	if spins > 0 or tickets > 0:
-		_section("PRÊMIOS")
-	if spins > 0:
-		var row := _row(_content)
-		row.add_child(_label("Roleta do vencedor para girar: %d" % spins, "", 15, ShopCatalog.RARITY_COLORS[4]))
-		var b := _button("GIRAR", func() -> void:
-			var wheel := PrizeWheel.new()
-			get_tree().root.add_child(wheel)
-			wheel.closed.connect(_queue_rebuild))
-		b.theme_type_variation = "PrimaryButton"
-		row.add_child(b)
-	if tickets > 0:
-		_content.add_child(_label("Tickets da roleta da loja: %d (use na Loja)" % tickets, "", 14))
-	# O dia pode ter virado com o menu aberto: pede as missões de novo
-	if not _missions_asked:
-		_missions_asked = true
-		var r := await _ask("missions", {})
-		if r.has("missions") and is_inside_tree():
-			net.account["missions"] = r
-			if tab == "missions":
-				_queue_rebuild()
 
 
 func _label(text: String, variation := "", size := 0, color := Color(0, 0, 0, 0)) -> Label:
@@ -708,7 +627,7 @@ func _build_server() -> void:
 	if not online:
 		if net.last_error != "":
 			card.add_child(_label(net.last_error, "", 14, Retro.c("bad")))
-		card.add_child(_label("Salas, amigos, grupo, ranking e perfil precisam de um servidor. A corrida solo funciona offline (com o perfil deste aparelho).", "RetroMuted", 13))
+		card.add_child(_label("Salas, amigos e grupo precisam de um servidor. A corrida solo funciona offline; o perfil, o ranking e as missões mostram a última conexão.", "RetroMuted", 13))
 	if not advanced:
 		return
 	# Engrenagem: outro endereço, salvos, histórico e hospedar
@@ -1276,12 +1195,25 @@ func _build_room_stage() -> void:
 	count.add_theme_font_override("font", Retro.display(700))
 	bar.add_child(count)
 	if stage_mode == "row":
-		# Os carros lado a lado: cartão por cima, estado embaixo (as posições vêm da câmera da garagem)
+		# Os carros lado a lado: cartão por cima, estado embaixo (as posições vêm da câmera da garagem).
+		# Cada piloto fica na vaga em que entrou (MainMenu.show_lobby com os ids): os nós levam a vaga
 		var looks: Array = []
+		var ids: Array = []
+		for m: Dictionary in racers:
+			looks.append(_member_look(m, me))
+			ids.append(str(m["id"]))
+		var slots: Array = []
+		if ui.menu and ui.menu.has_method("show_lobby"):
+			ui.menu.set("lobby_shift", 0.0)
+			slots = ui.menu.call("show_lobby", "row", looks, ids)
+		if slots.size() != racers.size():
+			slots = range(racers.size())
+		var used := {}
+		for i in racers.size():
+			used[int(slots[i])] = i
 		for i in STAGE_ROW_MAX:
-			if i < racers.size():
-				var m: Dictionary = racers[i]
-				looks.append(_member_look(m, me))
+			if used.has(i):
+				var m: Dictionary = racers[used[i]]
 				var card := PLAYER_CARD.new()
 				card.name = "StageCard%d" % i
 				card.compact = true
@@ -1302,13 +1234,10 @@ func _build_room_stage() -> void:
 				chip.name = "StageStatus%d" % i
 				_stage.add_child(chip)
 			else:
-				looks.append(null)
 				if i < seats:
 					var free := _label("Vaga livre", "RetroMuted", 13)
 					free.name = "StageFree%d" % i
 					_stage.add_child(free)
-		if ui.menu and ui.menu.has_method("show_lobby"):
-			ui.menu.call("show_lobby", "row", looks)
 	else:
 		# A lista dos pilotos e, ao lado, o cartão e o carro do escolhido
 		var pick := stage_pick
@@ -1382,7 +1311,7 @@ func _build_room_stage() -> void:
 		_rebuild()
 		ui._focus_screen.call_deferred(), false, 270)
 	cfg.name = "SettingsButton"
-	cfg.tooltip_text = "Pista, voltas, classificatória, senha e as outras abas (amigos, grupo, missões, ranking)"
+	cfg.tooltip_text = "Pista, voltas, classificatória, senha e as outras abas (amigos e grupo)"
 	actions.add_child(cfg)
 	var leave := _button("Sair da sala", func() -> void: _ask("room_leave"), false, 130)
 	leave.name = "LeaveButton"
@@ -1984,7 +1913,7 @@ func _build_friends() -> void:
 		var gap := Control.new()
 		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(gap)
-		row.add_child(_button("Perfil", func() -> void: _open_profile(f["id"])))
+		row.add_child(_button("Perfil", func() -> void: ui.open_profile(str(f["id"]))))
 		var in_party: bool = (party.get("members", []) as Array).any(func(m: Dictionary) -> bool: return m["id"] == f["id"])
 		if f["online"] and leader and not in_party:
 			row.add_child(_button("Grupo", func() -> void:
@@ -2050,294 +1979,6 @@ func _build_party() -> void:
 	var leave := _row(_content)
 	_spacer(leave)
 	leave.add_child(_button("Sair do grupo", func() -> void: _ask("party_leave")))
-
-
-# ---------------------------------------------------------------------------
-# Ranking
-# ---------------------------------------------------------------------------
-func _build_ranking() -> void:
-	var sub := _row(_content, 6)
-	for t in Ranking.TABS:
-		var b := _button(t[1], func() -> void:
-			_rank_tab = t[0]
-			_queue_rebuild())
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if t[0] == _rank_tab:
-			b.theme_type_variation = "PrimaryButton"
-		sub.add_child(b)
-	var hint := {"geral": "Cada aba vale até 1.000 pontos: a fração do líder da aba (na volta mais rápida vale Monza).",
-		"wins": "Vitórias em qualquer corrida.", "earned": "Créditos ganhos desde sempre.",
-		"best_lap": "Recorde de cada jogador na pista escolhida (menor é melhor)."}
-	_content.add_child(_label(hint.get(_rank_tab, ""), "RetroMuted", 12))
-	if _rank_tab == "best_lap":
-		# Uma lista por pista
-		var pick := _row(_content, 8)
-		pick.add_child(_label("PISTA", "RetroKicker"))
-		var tracks := OptionButton.new()
-		tracks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for t: Dictionary in RaceSettings.TRACKS:
-			tracks.add_item(str(t["name"]))
-			if t["id"] == _rank_track:
-				tracks.selected = tracks.item_count - 1
-		tracks.item_selected.connect(func(i: int) -> void:
-			_rank_track = str(RaceSettings.TRACKS[i]["id"])
-			_queue_rebuild())
-		pick.add_child(tracks)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 3)
-	_content.add_child(list)
-	if _ranking.is_empty():
-		var r: Dictionary = await net.request("ranking")
-		if not is_instance_valid(list):
-			return
-		_ranking = r
-		# O servidor guarda por 15 s; pede de novo da próxima vez que abrir a aba
-		get_tree().create_timer(NetProtocol.RANKING_CACHE_S).timeout.connect(func() -> void: _ranking = {})
-	var view: Dictionary = _ranking.get("tabs", {}).get(Ranking.lap_tab(_rank_track) if _rank_tab == "best_lap" else _rank_tab, {})
-	var rows: Array = view.get("rows", [])
-	var me: String = net.account.get("id", "")
-	if rows.is_empty():
-		list.add_child(_label("Ninguém pontuou ainda nesta aba.", "RetroMuted"))
-	for row: Dictionary in rows:
-		_rank_row(list, row, row["id"] == me)
-	if view.get("you") != null:
-		list.add_child(_label("···", "RetroMuted"))
-		_rank_row(list, view["you"], true)
-
-
-func _rank_row(list: VBoxContainer, row: Dictionary, mine: bool) -> void:
-	var r := _row(list)
-	var pos := _label("%d" % int(row["pos"]), "", 16)
-	pos.custom_minimum_size = Vector2(44, 0)
-	pos.add_theme_font_override("font", Retro.display(800))
-	if int(row["pos"]) <= 3:
-		pos.add_theme_color_override("font_color", [Color("ffd319"), Color("d6dbe4"), Color("e08a4a")][int(row["pos"]) - 1])
-	r.add_child(pos)
-	var n := _label(str(row["name"]) + ("  (você)" if mine else ""), "", 15, Retro.c("accent_2") if mine else Color(0, 0, 0, 0))
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r.add_child(n)
-	var v := float(row["value"])
-	var text := ""
-	match _rank_tab:
-		"best_lap":
-			text = RaceManager.format_time(v)
-		"earned":
-			text = "%s %s" % [PlayerProfile.format_credits(int(v)), ShopCatalog.CURRENCY]
-		"wins":
-			text = "%d (%d corridas)" % [int(v), int(row.get("detail", {}).get("races", 0))]
-		_:
-			text = "%d pts" % int(v)
-	var val := _label(text, "", 15)
-	val.add_theme_font_override("font", Retro.display(700))
-	r.add_child(val)
-
-
-# ---------------------------------------------------------------------------
-# Perfil
-# ---------------------------------------------------------------------------
-func _open_profile(id: String) -> void:
-	var r := await _ask("profile_of", {"id": id})
-	if r.get("ok", true) == false:
-		return
-	_profile_view = r
-	tab = "profile"
-	_rebuild()
-
-
-func _build_profile() -> void:
-	var p := _profile_view
-	if p.is_empty():
-		var r: Dictionary = await net.request("profile_of")
-		if not is_inside_tree():
-			return
-		if r.get("ok", true) == false:
-			_content.add_child(_label(str(r.get("error", "")), "", 14, Retro.c("bad")))
-			return
-		p = r
-	var own: bool = p.get("own", false)
-	if not own:
-		_content.add_child(_button("← Meu perfil", func() -> void:
-			_profile_view = {}
-			_rebuild()))
-	# Card do jogador (o cartão que aparece nas salas): ícone e banner ganhos nas roletas
-	var eq: Dictionary = (get_node("/root/Profile") as PlayerProfile).equipped if own else {}
-	var pc := PLAYER_CARD.new()
-	pc.name = "PlayerCard"
-	pc.data = {"name": str(p.get("name", "")), "title": str(p.get("title", "")), "level": int(p.get("level", 1)),
-		"behavior": int(p.get("behavior", Behavior.START)), "wins": int(p.get("wins", 0)), "me": own,
-		"icon": str(eq.get("card_icon", "")) if own else str(p.get("icon", "")),
-		"banner": str(eq.get("card_banner", "")) if own else str(p.get("banner", ""))}
-	pc.custom_minimum_size = Vector2(0, 104)
-	_content.add_child(pc)
-	var score := int(p.get("behavior", Behavior.START))
-	_content.add_child(_label("Comportamento %d de %d (%s). Cai com as colisões em que %s o culpado nas corridas online; sobe a cada corrida completada sem causar nenhuma. Decide a posição de largada." % [
-		score, Behavior.MAX, Behavior.band_name(score), "você é" if own else "o piloto é"], "RetroMuted", 12))
-	if own:
-		_build_card_editor()
-	var card := _card()
-	var top := _row(card)
-	top.add_child(_level_badge(int(p.get("level", 1))))
-	var n := _label(str(p.get("name", "")), "", 22)
-	n.add_theme_font_override("font", Retro.display(800))
-	top.add_child(n)
-	top.add_child(_status_dot(p.get("online", false), p.get("in_race", false)))
-	_spacer(top)
-	top.add_child(_label(str(p.get("code", "")), "RetroMuted"))
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 8)
-	bar.max_value = maxi(int(p.get("xp_next", 1)), 1)
-	bar.value = int(p.get("xp", 0))
-	card.add_child(bar)
-	# Recordes por pista (servidor antigo só manda o de Monza, em best_lap)
-	var records: Dictionary = p.get("records", {"monza": float(p.get("best_lap", 0.0))} if float(p.get("best_lap", 0.0)) > 0.0 else {})
-	if p.has("earned"):
-		card.add_child(_label("Ganhos: %s %s (só você vê)" % [PlayerProfile.format_credits(int(p["earned"])), ShopCatalog.CURRENCY],
-			"RetroMuted", 13))
-	if own:
-		var edit_row := _row(card)
-		edit_row.add_child(_label("NOME", "RetroKicker"))
-		var name_edit := LineEdit.new()
-		name_edit.text = str(p.get("name", ""))
-		name_edit.max_length = NetProtocol.NAME_MAX
-		name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		edit_row.add_child(name_edit)
-		edit_row.add_child(_button("Salvar", func() -> void:
-			var r := await _ask("set_name", {"name": name_edit.text})
-			if r.get("ok", false):
-				net.set_local_name(str(r["name"]))
-				ui.toast("Nome salvo")
-				_queue_rebuild()))
-		var title_row := _row(card)
-		title_row.add_child(_label("TÍTULO", "RetroKicker"))
-		var o := OptionButton.new()
-		o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		o.add_item("(nenhum)")
-		var titles: Array = Array(net.account.get("titles", PackedStringArray()))
-		for t in titles:
-			o.add_item(str(t))
-			if str(t) == str(p.get("title", "")):
-				o.selected = o.item_count - 1
-		var preview := _title_label(str(p.get("title", "")), 15)
-		o.item_selected.connect(func(i: int) -> void:
-			preview.text = "" if i == 0 else str(titles[i - 1])
-			preview.grade = maxi(Progression.title_grade(preview.text), 1)
-			_ask("set_title", {"title": "" if i == 0 else str(titles[i - 1])}))
-		title_row.add_child(o)
-		title_row.add_child(preview)
-	elif str(p.get("title", "")) != "":
-		card.add_child(_title_label(str(p["title"]), 15))
-	# Recorde (melhor volta) em cada pista
-	_section("RECORDES POR PISTA (%d/%d)" % [records.size(), RaceSettings.TRACKS.size()])
-	var rg := GridContainer.new()
-	rg.columns = 4
-	rg.add_theme_constant_override("h_separation", 14)
-	rg.add_theme_constant_override("v_separation", 2)
-	_content.add_child(rg)
-	for t: Dictionary in RaceSettings.TRACKS:
-		var best := float(records.get(t["id"], 0.0))
-		var tn := _label(str(t["name"]), "" if best > 0.0 else "RetroMuted", 13)
-		tn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rg.add_child(tn)
-		var tv := _label(RaceManager.format_time(best) if best > 0.0 else "sem tempo", "" if best > 0.0 else "RetroMuted", 13)
-		if best > 0.0:
-			tv.add_theme_font_override("font", Retro.display(700))
-		tv.custom_minimum_size = Vector2(84, 0)
-		rg.add_child(tv)
-	# Como você pilota (últimas 10 corridas; 0,5 sem histórico)
-	_section("COMO %s PILOTA" % ("VOCÊ" if own else str(p.get("name", "")).to_upper()))
-	var traits: Array = p.get("traits", [])
-	var tg := GridContainer.new()
-	tg.columns = 2
-	tg.add_theme_constant_override("h_separation", 12)
-	_content.add_child(tg)
-	for k in mini(traits.size(), Progression.TRAITS.size()):
-		tg.add_child(_label(Progression.TRAITS[k], "", 13))
-		var tb := ProgressBar.new()
-		tb.show_percentage = false
-		tb.max_value = 1.0
-		tb.step = 0.01
-		tb.value = float(traits[k])
-		tb.custom_minimum_size = Vector2(0, 10)
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tg.add_child(tb)
-	# Últimas corridas
-	_section("ÚLTIMAS CORRIDAS")
-	var history: Array = p.get("history", [])
-	if history.is_empty():
-		_content.add_child(_label("Nenhuma corrida ainda.", "RetroMuted"))
-	for h: Dictionary in history:
-		var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
-		var when := Time.get_datetime_string_from_unix_time(int(h.get("t", 0)) + bias).replace("T", " ").substr(0, 16)
-		var result := "%dº de %d" % [int(h.get("pos", 0)), int(h.get("total", 0))] if h.get("finished", false) else "não terminou"
-		var where := RaceSettings.track_name(str(h["track"])) if h.has("track") else "Monza"
-		var line := "%s  ·  %s  ·  %s  ·  %s  ·  %d voltas  ·  melhor %s%s" % [when, where, "online" if h.get("kind", "") == "online" else "solo", result,
-			int(h.get("laps", 0)), RaceManager.format_time(float(h.get("best_lap", 0.0))),
-			("  ·  +%s" % PlayerProfile.format_credits(int(h["credits"]))) if own and h.has("credits") else ""]
-		_content.add_child(_label(line, "", 13))
-	# Conquistas
-	var ach: Array = p.get("achievements", [])
-	_section("CONQUISTAS (%d/%d)" % [ach.filter(func(a: Dictionary) -> bool: return a["done"]).size(), ach.size()])
-	var ag := GridContainer.new()
-	ag.columns = 3
-	ag.add_theme_constant_override("h_separation", 8)
-	ag.add_theme_constant_override("v_separation", 8)
-	_content.add_child(ag)
-	for a: Dictionary in ach:
-		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", Retro.panel_style(8.0, 0.35 if not a["done"] else 0.7))
-		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ag.add_child(panel)
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 0)
-		panel.add_child(v)
-		var color: Color = Progression.GRADE_COLORS[clampi(int(a["grade"]) - 1, 0, 4)]
-		v.add_child(_label(str(a["name"]), "", 13, color if a["done"] else Retro.c("muted")))
-		v.add_child(_label("%s / %s" % [_short(int(a["value"])), _short(int(a["goal"]))] if not a["done"] else "Título: " + str(a["title"]), "RetroMuted", 11))
-		var prize := "%s %s" % [PlayerProfile.format_credits(int(a.get("credits", 0))), ShopCatalog.CURRENCY]
-		if str(a.get("item", "")) != "":
-			prize += " e " + str(ShopCatalog.item(str(a["item"])).get("name", ""))
-		panel.tooltip_text = "%s — meta %d. Libera o título \"%s\" e paga %s." % [a["name"], int(a["goal"]), a["title"], prize]
-
-
-## Editor do card: os ícones e os banners da coleção (os que faltam aparecem apagados, com a
-## roleta onde saem).
-func _build_card_editor() -> void:
-	var profile := get_node("/root/Profile") as PlayerProfile
-	for kind: String in ["icon", "banner"]:
-		var count := profile.collection_count(kind)
-		_section("%s (%d de %d na coleção)" % ["ÍCONE DO CARD" if kind == "icon" else "BANNER DO CARD", count.x, count.y])
-		var flow := HFlowContainer.new()
-		flow.name = "CardIcons" if kind == "icon" else "CardBanners"
-		flow.add_theme_constant_override("h_separation", 6)
-		flow.add_theme_constant_override("v_separation", 6)
-		_content.add_child(flow)
-		var current := str(profile.equipped.get("card_" + kind, ""))
-		for id in ShopCatalog.items_of_type(kind):
-			var it := ShopCatalog.item(id)
-			var owned := profile.owns(id)
-			var free := ShopCatalog.is_free(id)
-			var t := StudioPanel.OptionTile.new()
-			t.item_id = id
-			t.title = it["name"]
-			t.art_kind = kind
-			t.selected = current == ("" if free else id)
-			t.dim = not owned
-			if free:
-				t.badge = "GRÁTIS"
-				t.badge_color = Retro.c("muted")
-			elif not owned:
-				t.badge = "FALTA"
-				t.badge_color = ShopCatalog.RARITY_COLORS[it["rarity"]]
-			t.tip_text = "Usar no seu card." if owned else "Sai na %s (%s)." % [ShopCatalog.ROULETTES[it["roulette"]]["name"], ShopCatalog.RARITY_NAMES[it["rarity"]]]
-			t.pressed.connect(func() -> void:
-				if owned:
-					profile.equip_card(kind, id)
-					_queue_rebuild()
-				else:
-					ui.toast("%s: sai na %s" % [it["name"], ShopCatalog.ROULETTES[it["roulette"]]["name"]]))
-			flow.add_child(t)
 
 
 static func _short(n: int) -> String:

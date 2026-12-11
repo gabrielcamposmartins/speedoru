@@ -1089,7 +1089,8 @@ func _pay_player() -> void:
 	if profile.mode == "remote":
 		_report_solo_result(e)
 		return
-	player_reward = profile.award_race(e.laps_completed(), RaceSettings.difficulty, e.finished and not e.retired, e.disqualified)
+	# Offline não há créditos: eles são da conta no servidor (o resultado mostra como ganhar)
+	player_reward = 0
 
 
 ## Conectado ao servidor: a economia é dele. Manda o resultado (ele confere e paga) e mostra o valor.
@@ -2209,6 +2210,8 @@ func net_state() -> Dictionary:
 		"fastest": fastest_entry.index if fastest_entry else -1, "fastest_lap": fastest_lap, "leader_finished": leader_finished, "podium_done": podium_done,
 		"yellow": control.yellow if control else false, "involved": inv,
 		"sc": [control.safety_car.progress, control.safety_car.speed, control.yellow_min_left()] if control and control.safety_car else [],
+		# Contagem até o safety car entrar (s; 0 = sem contagem)
+		"sc_in": snappedf(control.sc_countdown, 0.01) if control else 0.0,
 		# Clima de agora: chove?, quanto chove e quanto a pista está molhada
 		"wx": [1 if rain else 0, snappedf(rain_level, 0.01), snappedf(wet, 0.01)],
 	}

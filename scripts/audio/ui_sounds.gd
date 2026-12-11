@@ -107,6 +107,25 @@ static func tyre_denied() -> AudioStreamWAV:
 	return _cache["tyre_denied"]
 
 
+## Contagem do safety car: um bipe por número (o do 0 mais agudo e mais longo, como o da largada).
+static func countdown(final: bool) -> AudioStreamWAV:
+	var key := "countdown_final" if final else "countdown"
+	if not _cache.has(key):
+		var freq := 1320.0 if final else 880.0
+		var seconds := 0.42 if final else 0.16
+		_cache[key] = _synth(seconds, func(t: float) -> float:
+			var env := minf(t / 0.004, 1.0) * (1.0 if t < seconds - 0.05 else 0.6)
+			return (sin(TAU * freq * t) + 0.25 * sin(TAU * freq * 2.0 * t)) * env * 0.42)
+	return _cache[key]
+
+
+## Parafusadeira do pit stop (o mesmo som das rodas no box): equipar algo no carro na garagem.
+static func drill() -> AudioStream:
+	if not _cache.has("drill"):
+		_cache["drill"] = load("res://assets/audio/car/wheel_gun.wav")
+	return _cache["drill"]
+
+
 ## Toca `stream` num player temporário filho de `parent` (some quando acaba).
 static func play(parent: Node, stream: AudioStream, db := -14.0, pitch := 1.0) -> void:
 	if parent == null or not parent.is_inside_tree():

@@ -33,6 +33,16 @@ static var save_path := PATH
 ## offline e online. Cada um: {name, primary, secondary, accent, scheme, finish}.
 static var paints_path := "user://paint_presets.cfg"
 const MAX_CUSTOM_PAINTS := 24
+## Saves de carro (garagem): até três carros por jogador ("Carro 1", "Carro 2", "Carro 3", cada um com
+## o nome que o jogador quiser). O carro ativo é o próprio equipamento (o que vai para o servidor e
+## para a corrida); os outros ficam guardados no aparelho, ao lado do perfil (car_saves_path), com tudo
+## o que é do carro (CAR_KEYS: cores, pintura, peças, decalques, skin, luzes, aura, efeito, som e a
+## engenharia). Trocar de carro guarda o atual no save dele e equipa o outro (select_car); um carro
+## que nunca foi usado começa como cópia do atual. O piloto e o card não mudam com o carro.
+const CAR_SLOTS := 3
+const CAR_NAME_MAX := 20
+const CAR_KEYS := ["livery", "primary", "secondary", "accent", "rim", "boost", "neon_on", "neon", "trail", "fx", "fx_colors",
+	"signal", "parts", "paint_finish", "paint_scheme", "rim_finish", "setup", "decals", "skin"]
 
 var credits := ShopCatalog.START_CREDITS
 ## Tickets ganhos (roleta do vencedor): cada um paga um giro de roleta da loja.
@@ -770,6 +780,87 @@ func delete_custom_paint(index: int) -> void:
 	list.remove_at(index)
 	_store_custom_paints(list)
 	changed.emit()
+
+
+# ---------------------------------------------------------------------------
+# Saves de carro (Carro 1, 2 e 3)
+# ---------------------------------------------------------------------------
+## Arquivo dos saves de carro: ao lado do perfil (um perfil de teste tem os seus).
+static func car_saves_path() -> String:
+	return save_path.get_basename() + "_cars.cfg"
+
+
+## Os três saves: [{name: "" (= o nome padrão), data: {chaves de CAR_KEYS} ({} = nunca usado)}].
+func car_saves() -> Array:
+	var cfg := ConfigFile.new()
+	var list: Variant = cfg.get_value("cars", "list", []) if cfg.load(car_saves_path()) == OK else []
+	var out := []
+	for i in CAR_SLOTS:
+		var e: Variant = (list as Array)[i] if list is Array and i < (list as Array).size() else null
+		var data: Variant = (e as Dictionary).get("data", {}) if e is Dictionary else {}
+		out.append({"name": str((e as Dictionary).get("name", "")).left(CAR_NAME_MAX) if e is Dictionary else "",
+			"data": data if data is Dictionary else {}})
+	return out
+
+
+## Qual dos três carros está equipado (0 a 2).
+func active_car() -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(car_saves_path()) != OK:
+		return 0
+	return clampi(int(cfg.get_value("cars", "active", 0)), 0, CAR_SLOTS - 1)
+
+
+## Nome do carro na tela: o que o jogador deu ou "Carro 1", "Carro 2", "Carro 3".
+func car_name(index: int) -> String:
+	var custom := str(car_saves()[clampi(index, 0, CAR_SLOTS - 1)]["name"]).strip_edges()
+	return custom if custom != "" else "Carro %d" % (index + 1)
+
+
+func set_car_name(index: int, car_label: String) -> void:
+	if index < 0 or index >= CAR_SLOTS:
+		return
+	var list := car_saves()
+	list[index]["name"] = car_label.strip_edges().left(CAR_NAME_MAX)
+	_store_car_saves(list, active_car())
+	changed.emit()
+
+
+## Equipa outro carro: o atual fica guardado no save dele e o escolhido vira o equipamento (o que a
+## conta não tiver neste modo volta ao padrão no carro, mas continua no save).
+func select_car(index: int) -> void:
+	var current := active_car()
+	if index < 0 or index >= CAR_SLOTS or index == current:
+		return
+	var list := car_saves()
+	list[current]["data"] = car_data(equipped)
+	if (list[index]["data"] as Dictionary).is_empty():
+		list[index]["data"] = car_data(equipped)
+	var data: Dictionary = list[index]["data"]
+	for key: String in data:
+		if key in CAR_KEYS:
+			var value: Variant = data[key]
+			equipped[key] = (value as Dictionary).duplicate(true) if value is Dictionary else value
+	_store_car_saves(list, index)
+	_commit()
+	setup_changed.emit()
+
+
+## O que é do carro num equipamento (as chaves de CAR_KEYS, copiadas).
+static func car_data(eq: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in CAR_KEYS:
+		if eq.has(key):
+			var value: Variant = eq[key]
+			out[key] = (value as Dictionary).duplicate(true) if value is Dictionary else value
+	return out
+
+
+func _store_car_saves(list: Array, active: int) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("cars", "list", list)
+	cfg.set_value("cars", "active", active)
+	cfg.save(car_saves_path())
 
 
 ## Aplica um padrão salvo (as 3 cores, o esquema e o acabamento).

@@ -228,33 +228,22 @@ func _run() -> void:
 		_check(range_1.value > value and _focused() == range_1, "slider em edição: → aumenta o valor")
 		await _pad(JOY_BUTTON_B)
 		_check(hint.call("editing") == null and ui.screen == "garage" and _focused() == range_1, "slider: B conclui a edição sem sair da garagem")
-	# Garagem paginada: nada de rolagem; L2/R2 passam as páginas
-	var scrolls := 0
-	var up: Node = studio
-	while up:
-		if up is ScrollContainer:
-			scrolls += 1
-		up = up.get_parent()
-	_check(studio != null and studio.pager != null and ui.garage_pager() == studio.pager and scrolls == 0,
-		"Estúdio: paginador no lugar da rolagem")
-	if studio and studio.pager:
-		studio.category = "primary"
-		studio._build()
-		for i in 12:
-			await process_frame
-		var pages: int = studio.pager.page_count()
-		_check(pages > 1 and studio.pager.page == 0, "Estúdio: as cores não cabem numa página (%d páginas)" % pages)
-		await _trigger(JOY_AXIS_TRIGGER_RIGHT)
-		_check(studio.pager.page == 1, "R2 passa para a página seguinte")
-		await _trigger(JOY_AXIS_TRIGGER_LEFT)
-		_check(studio.pager.page == 0, "L2 volta")
-		_check(studio.tabs_pager != null and studio.tabs_pager.page_count() > 1, "Estúdio: a coluna de abas também é paginada (%d)" % studio.tabs_pager.page_count())
-	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
-	_check(ui.garage_tab == 1, "RB vai para a Galeria")
-	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
-	_check(ui.garage_tab == 2, "RB vai para a Loja")
-	await _pad(JOY_BUTTON_LEFT_SHOULDER)
-	_check(ui.garage_tab == 1, "LB volta para a Galeria")
+	# Garagem em lista: a lista rola na vertical; as sub-abas ficam no topo da tela e L2/R2 trocam de sub-aba
+	_check(studio != null and studio.list_mode and studio._scroll is ScrollContainer and ui.garage_pager() == null,
+		"Estúdio: lista com rolagem vertical (sem páginas)")
+	if studio:
+		var mains := ui.find_children("CatTab_*", "", true, false)
+		_check(mains.size() == StudioPanel.LIST_CATEGORIES.size() + 1 and not studio.is_ancestor_of(mains[0]),
+			"as abas principais (categorias e Piloto) ficam no topo, fora do painel (%d)" % mains.size())
+		var cat := studio.category
+		await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+		_check(studio.category == "livery", "RB passa para a aba seguinte (%s)" % studio.category)
+		await _pad(JOY_BUTTON_LEFT_SHOULDER)
+		_check(studio.category == cat, "LB volta")
+		await _pad(JOY_BUTTON_LEFT_SHOULDER)
+		_check(ui.garage_tab == 1, "LB da primeira aba vai para o Piloto (a última)")
+		await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+		_check(ui.garage_tab == 0, "RB do Piloto volta ao Estúdio")
 	await _pad(JOY_BUTTON_B)
 	_check(ui.screen == "home", "B volta para o início")
 	# Configurações: LB/RB trocam abas, B fecha

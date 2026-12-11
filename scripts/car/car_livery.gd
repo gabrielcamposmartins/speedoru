@@ -413,6 +413,28 @@ static func scheme_preview(scheme: int, cols: Array) -> ImageTexture:
 	return tex
 
 
+## Só o padrão de um esquema (garagem em lista): a lateral do carro esticada num retângulo, sem a forma
+## do carro nem as rodas (da frente, à direita, para a traseira).
+static func scheme_pattern(scheme: int, cols: Array) -> ImageTexture:
+	var key := "p%d:%s:%s:%s" % [scheme, (cols[0] as Color).to_html(false), (cols[1] as Color).to_html(false),
+		(cols[2] as Color).to_html(false)]
+	if _previews.has(key):
+		return _previews[key]
+	var w := 240
+	var h := 84
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for px in w:
+		var z := lerpf(-2.6, 2.6, (px + 0.5) / w)
+		for py in h:
+			var y := lerpf(0.95, 0.05, (py + 0.5) / h)
+			img.set_pixel(px, py, _scheme_color(scheme, Vector3(0.6, y, z), cols))
+	var tex := ImageTexture.create_from_image(img)
+	if _previews.size() > 200:
+		_previews.clear()
+	_previews[key] = tex
+	return tex
+
+
 static func _scheme_color(scheme: int, p: Vector3, cols: Array) -> Color:
 	if scheme == 0:
 		# Clássico: aproximação das cores do modelo (corpo 1, laterais baixas 2, asas 3)

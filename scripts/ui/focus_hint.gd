@@ -183,7 +183,7 @@ func _on_focus(control: Control) -> void:
 			_orphan = 0.0
 		else:
 			_stop_editing()
-	var rect := control.get_global_rect()
+	var rect := _visual_rect(control)
 	var moved := not _shown or _target == null or not is_instance_valid(_target) or rect.position.distance_to(_rect.position) > 4.0 \
 		or absf(rect.size.x - _rect.size.x) > 4.0
 	_target = control
@@ -215,13 +215,21 @@ func _process(delta: float) -> void:
 			_editing_at = edited.get_global_rect().position
 	var show := _nav and _target != null and is_instance_valid(_target) and _target.is_visible_in_tree() and _target.has_focus()
 	if show:
-		var goal := _target.get_global_rect()
+		var goal := _visual_rect(_target)
 		_slide = move_toward(_slide, 1.0, delta / SLIDE)
 		var k := _slide * _slide * (3.0 - 2.0 * _slide)
 		_rect = Rect2(_from.position.lerp(goal.position, k), _from.size.lerp(goal.size, k)) if _slide < 1.0 else goal
 	if show != _shown or show:
 		_shown = show
 		_marker.queue_redraw()
+
+
+## Onde o controle aparece: o retângulo dele, ou o que ele informa (focus_rect: as linhas da garagem
+## crescem e se deslocam quando selecionadas, e o marcador vai junto).
+static func _visual_rect(c: Control) -> Rect2:
+	if c.has_method("focus_rect"):
+		return c.call("focus_rect")
+	return c.get_global_rect()
 
 
 ## Retângulo do marcador agora (na tela) e se ele está à mostra — para os testes.

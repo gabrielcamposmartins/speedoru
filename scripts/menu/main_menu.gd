@@ -4,7 +4,7 @@ extends Node3D
 ## (gira devagar sozinha; arrastar com o mouse gira, a roda aproxima).
 ##
 ## Cenário: a garagem da equipe (_build_garage). No Estúdio o carro vem para o centro-esquerda (o
-## painel fica à direita); na Galeria e na Loja ele vai para a direita.
+## painel fica à direita); na garagem (lista à esquerda) e na Loja ele vai para a direita.
 
 const CAR_SCENE := preload("res://scenes/car/f1_car.tscn")
 const DRIVER_LOOK := preload("res://scripts/car/driver_look.gd")
@@ -79,6 +79,9 @@ func _process(delta: float) -> void:
 	# Inspeção (interface recolhida): o controle gira (analógicos) e aproxima (gatilhos) a câmera
 	if ui and ui.inspecting:
 		_pad_orbit(delta)
+	elif lobby_mode != "row":
+		# Nos menus o analógico direito sempre gira o carro (o esquerdo e os gatilhos são da interface)
+		_pad_orbit(delta, true)
 	_update_camera(delta)
 	_update_light_preview(delta)
 
@@ -97,11 +100,11 @@ func on_inspect(on: bool) -> void:
 		_distance = maxf(_distance, _min_distance())
 
 
-func _pad_orbit(delta: float) -> void:
+func _pad_orbit(delta: float, right_only := false) -> void:
 	for pad in Input.get_connected_joypads():
-		var x := Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X) + Input.get_joy_axis(pad, JOY_AXIS_LEFT_X)
-		var y := Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y) + Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y)
-		var zoom := Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT)
+		var x := Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X) + (0.0 if right_only else Input.get_joy_axis(pad, JOY_AXIS_LEFT_X))
+		var y := Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y) + (0.0 if right_only else Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
+		var zoom := 0.0 if right_only else Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT)
 		x = 0.0 if absf(x) < 0.2 else clampf(x, -1.0, 1.0)
 		y = 0.0 if absf(y) < 0.2 else clampf(y, -1.0, 1.0)
 		zoom = 0.0 if absf(zoom) < 0.15 else zoom
@@ -170,12 +173,15 @@ func _over_ui() -> bool:
 
 func _update_camera(delta: float) -> void:
 	if lobby_mode == "row":
-		# Sala (até quatro carros lado a lado): câmera fixa, de frente, com a parede do logo ao fundo
-		camera.h_offset = 0.0
-		camera.fov = LOBBY_FOV
+		# Sala (até quatro carros lado a lado): câmera fixa, de frente, com a parede do logo ao fundo.
+		# Fora da vitrine da sala a fileira vai para a direita (lobby_shift) e a lente abre um pouco
+		_lobby_h = lerpf(_lobby_h, lobby_shift, 1.0 - exp(-4.0 * delta)) if delta > 0.0 else lobby_shift
+		camera.fov = lerpf(LOBBY_FOV, LOBBY_FOV_SIDE, clampf(_lobby_h / LOBBY_SIDE_SHIFT, 0.0, 1.0))
 		camera.global_position = LOBBY_CAM
 		camera.look_at(LOBBY_LOOK, Vector3.UP)
+		camera.h_offset = -LOBBY_CAM.distance_to(LOBBY_LOOK) * _lobby_h
 		return
+	camera.h_offset = 0.0
 	camera.fov = CAMERA_FOV
 	_shift = lerpf(_shift, car_shift, 1.0 - exp(-4.0 * delta)) if delta > 0.0 else car_shift
 	var target := _focus_target
@@ -657,7 +663,7 @@ func _build_garage() -> void:
 	var first := _set.get_child_count()
 	_platform()
 	_platform_nodes = _set.get_children().slice(first)
-	_floor_text()
+	# (sem o texto pintado no chão: ele ficava embaixo do carro e das listas)
 	# Paredes e teto
 	_box(Vector3(22.9, 7.6, 0.4), Vector3(-1.75, 3.8, -9.0), dark)
 	_box(Vector3(0.4, 7.6, 22.4), Vector3(9.5, 3.8, 2.0), dark)
@@ -1421,6 +1427,8 @@ func _hex_light(center: Vector3, radius: float) -> void:
 
 
 var _pin_serial := 0
+## O carro foi preso por causa de uma pausa (as configurações abertas) no meio do assentamento.
+var _pause_pinned := false
 
 
 func _spawn_car() -> void:
@@ -1447,6 +1455,23 @@ func _spawn_car() -> void:
 			car.freeze = false
 			_pin_car())
 	_pin_car.call_deferred()
+
+
+## Pausa (as configurações abertas) com o carro ainda assentando na plataforma: prende o carro e, ao
+## despausar, deixa assentar de novo. A física parada no meio do assentamento voltava com as rodas
+## inválidas (transformação NaN).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and is_instance_valid(car) and not car.freeze:
+		_pause_pinned = true
+		car.linear_velocity = Vector3.ZERO
+		car.angular_velocity = Vector3.ZERO
+		car.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+		car.freeze = true
+	elif what == NOTIFICATION_UNPAUSED and _pause_pinned:
+		_pause_pinned = false
+		if is_instance_valid(car):
+			car.freeze = false
+			_pin_car()
 
 
 ## O carro assenta na plataforma (suspensão) e depois fica preso nela: nivelado e congelado, sem
@@ -1496,6 +1521,20 @@ var _single_look := ""
 var _platform_nodes: Array = []
 ## Camadas de colisão do carro do jogador, guardadas enquanto ele fica escondido na sala.
 var _car_layers: Array = []
+## Piloto de cada vaga da sala (id; "" = livre). Quem fica na sala não muda de vaga quando outro entra
+## ou sai, e a troca do piloto de uma vaga tem a animação de entrada/saída (_beam).
+var _lobby_ids: Array = ["", "", "", ""]
+## Deslocamento da fileira da sala na tela (como car_shift): 0 na vitrine da sala; nas outras telas
+## (início, abas do multiplayer…) MenuUI põe LOBBY_SIDE_SHIFT e a fileira vai para a direita, longe dos
+## botões, com a lente um pouco mais aberta (LOBBY_FOV_SIDE) para os quatro carros caberem.
+var lobby_shift := 0.0
+var _lobby_h := 0.0
+const LOBBY_SIDE_SHIFT := 0.26
+const LOBBY_FOV_SIDE := 57.0
+## Feixe de luz de quem entra ou sai: quando ele está no auge o carro aparece (ou some).
+const BEAM_PEAK := 0.22
+const BEAM_FADE := 0.6
+static var _beam_shader: Shader
 
 
 static func lobby_x(slot: int) -> float:
@@ -1504,14 +1543,32 @@ static func lobby_x(slot: int) -> float:
 
 ## Mostra a sala. `looks`: o visual do carro de cada piloto (PlayerProfile.look_of; {} = o carro
 ## padrão; null = vaga livre). No modo "single" só vale o primeiro.
-func show_lobby(mode: String, looks: Array) -> void:
+## `ids` (modo "row", opcional): o id de cada piloto de `looks`. Com eles cada piloto fica na vaga em que
+## entrou e, com a sala já à vista, quem entra ou sai ganha o feixe de luz. Devolve a vaga de cada item
+## de `looks` (modo "row"; vazio no "single").
+func show_lobby(mode: String, looks: Array, ids: Array = []) -> Array:
+	var slots := []
 	if mode == "row":
 		if lobby_mode == "single":
 			_restore_own_car()
+		var was_row := lobby_mode == "row" and is_instance_valid(_lobby_root) and _lobby_root.visible
 		lobby_mode = "row"
 		_enter_row()
-		for i in LOBBY_SLOTS:
-			_set_lobby_car(i, looks[i] if i < looks.size() else null)
+		slots = _lobby_slots(looks.size(), ids)
+		var want: Array = [null, null, null, null]
+		var want_ids: Array = ["", "", "", ""]
+		for i in looks.size():
+			var s: int = slots[i]
+			if s < 0:
+				continue
+			want[s] = looks[i]
+			want_ids[s] = str(ids[i]) if i < ids.size() and looks[i] is Dictionary else ""
+		for s in LOBBY_SLOTS:
+			if was_row and not ids.is_empty() and want_ids[s] != _lobby_ids[s]:
+				_swap_lobby_car(s, want[s], want_ids[s] != "")
+			else:
+				_set_lobby_car(s, want[s])
+		_lobby_ids = want_ids
 	else:
 		if lobby_mode == "row":
 			_leave_row()
@@ -1521,6 +1578,119 @@ func show_lobby(mode: String, looks: Array) -> void:
 		if key != _single_look and car and car.config:
 			_single_look = key
 			PlayerProfile.apply_look(car.config, look)
+	return slots
+
+
+## Vaga de cada um dos `n` pilotos: quem já está na sala fica na sua; os novos vão para as livres, da
+## esquerda para a direita (sem ids: na ordem). -1 = não coube.
+func _lobby_slots(n: int, ids: Array) -> Array:
+	var out := []
+	var used := {}
+	for i in n:
+		var id := str(ids[i]) if i < ids.size() else ""
+		var s := _lobby_ids.find(id) if id != "" else -1
+		if used.has(s):
+			s = -1
+		out.append(s)
+		if s >= 0:
+			used[s] = true
+	for i in n:
+		if out[i] >= 0:
+			continue
+		for s in LOBBY_SLOTS:
+			if not used.has(s):
+				out[i] = s
+				used[s] = true
+				break
+	return out
+
+
+## Outro piloto na vaga (ou ela ficou livre, ou foi ocupada): feixe de luz e, no auge dele, o carro de
+## quem saiu some e o de quem entrou aparece. Verde para quem entra, vermelho para quem sai.
+func _swap_lobby_car(slot: int, look: Variant, joining: bool) -> void:
+	var old: F1Car = _lobby_cars[slot] as F1Car if is_instance_valid(_lobby_cars[slot]) else null
+	_lobby_cars[slot] = null
+	_lobby_looks[slot] = ""
+	_beam(slot, Retro.c("good") if joining else Retro.c("bad"))
+	if old:
+		get_tree().create_timer(BEAM_PEAK).timeout.connect(func() -> void:
+			if is_instance_valid(old):
+				old.queue_free())
+	if look is Dictionary:
+		_set_lobby_car(slot, look)
+		var c: F1Car = _lobby_cars[slot]
+		c.visible = false
+		get_tree().create_timer(BEAM_PEAK).timeout.connect(func() -> void:
+			if is_instance_valid(c) and lobby_mode == "row":
+				c.visible = true)
+
+
+## Feixe de luz numa vaga da sala: um cilindro de luz que abre do centro, com faixas subindo, e uma luz
+## que pisca na plataforma; some sozinho.
+func _beam(slot: int, color: Color) -> void:
+	if _beam_shader == null:
+		_beam_shader = Shader.new()
+		_beam_shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 tint : source_color = vec4(0.3, 1.0, 0.6, 1.0);
+uniform float grow = 0.0;
+uniform float alpha = 0.0;
+varying float beam_h;
+void vertex() {
+	beam_h = clamp(VERTEX.y / 6.0 + 0.5, 0.0, 1.0);
+	VERTEX.xz *= max(grow, 0.001);
+}
+void fragment() {
+	float fade = pow(1.0 - beam_h, 1.6);
+	float bands = 0.7 + 0.3 * sin(beam_h * 38.0 - TIME * 16.0);
+	float rim = 1.0 - abs(dot(NORMAL, VIEW));
+	ALBEDO = tint.rgb * (1.2 + rim * 1.5);
+	ALPHA = clamp(alpha * fade * bands * (0.3 + rim * 0.7), 0.0, 1.0);
+}
+"""
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 1.35
+	mesh.bottom_radius = 1.35
+	mesh.height = 6.0
+	mesh.cap_top = false
+	mesh.cap_bottom = false
+	mesh.radial_segments = 32
+	mesh.rings = 1
+	var mat := ShaderMaterial.new()
+	mat.shader = _beam_shader
+	mat.set_shader_parameter("tint", color)
+	var beam := MeshInstance3D.new()
+	beam.name = "LobbyBeam%d" % slot
+	beam.mesh = mesh
+	beam.material_override = mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.position = Vector3(lobby_x(slot), PLATFORM_H + 3.0, 0.2)
+	add_child(beam)
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.omni_range = 4.5
+	light.light_energy = 0.0
+	light.position = Vector3(lobby_x(slot), 1.4, 1.2)
+	add_child(light)
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void:
+		mat.set_shader_parameter("grow", v)
+		mat.set_shader_parameter("alpha", v)
+		light.light_energy = v * 5.0, 0.0, 1.0, BEAM_PEAK).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void:
+		mat.set_shader_parameter("grow", 0.55 + 0.45 * v)
+		mat.set_shader_parameter("alpha", v)
+		light.light_energy = v * 5.0, 1.0, 0.0, BEAM_FADE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		beam.queue_free()
+		light.queue_free())
+
+
+## Ponto da tela sobre a vaga `slot` como a câmera está agora (sem assentar a câmera, para seguir a
+## fileira enquanto ela desliza): "top" = acima do carro, "bottom" = na beira da frente da plataforma.
+func lobby_screen_point(slot: int, where := "top") -> Vector2:
+	var p := Vector3(lobby_x(slot), 1.62, -0.6) if where == "top" else Vector3(lobby_x(slot), 0.02, 0.2 + LOBBY_HALF.y + 0.3)
+	return camera.unproject_position(p)
 
 
 ## Sai da sala: a garagem volta a mostrar o carro do jogador na plataforma grande.
@@ -1567,6 +1737,7 @@ func _enter_row() -> void:
 
 
 func _leave_row() -> void:
+	_lobby_ids = ["", "", "", ""]
 	if is_instance_valid(_lobby_root):
 		_lobby_root.visible = false
 	for i in LOBBY_SLOTS:

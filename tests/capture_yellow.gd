@@ -1,5 +1,6 @@
 extends SceneTree
-## Captura (com janela) a bandeira amarela: instrução do jogador, safety car e minimapa.
+## Captura (com janela) a bandeira amarela: a contagem antes do safety car, instrução do jogador,
+## safety car e minimapa.
 ##   godot --path . -s res://tests/capture_yellow.gd -- <pasta de saída>
 
 var out_dir := "user://captures"
@@ -36,6 +37,9 @@ func _run() -> void:
 		await process_frame
 	var car := manager.player
 	car.player_controlled = false
+	# Sem dano: uma batida de verdade na largada abriria a amarela antes da hora (sem a contagem nas fotos)
+	for e in manager.entries:
+		(e.car.get_node("Damage") as CarDamage).damage_scale = 0.0
 	var t := 0.0
 	while t < 14.0:
 		car.throttle_input = 1.0
@@ -49,6 +53,15 @@ func _run() -> void:
 			bot = e
 			break
 	manager.control.report_crash(bot)
+	# A contagem grande antes do safety car entrar (3 e depois 0)
+	await create_timer(0.35).timeout
+	await _snap("yellow_countdown_3")
+	while manager.control.countdown_number() > 0:
+		await process_frame
+	await create_timer(0.15).timeout
+	await _snap("yellow_countdown_0")
+	while manager.control.safety_car == null:
+		await process_frame
 	for i in 30:
 		await process_frame
 	await _snap("yellow_limiter")

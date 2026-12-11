@@ -329,8 +329,8 @@ func _run() -> void:
 	await net.request("room_join", {"id": other.get("room", "")})
 	await create_timer(1.5).timeout
 	await _snap("room_4b_tournament_guest")
-	MultiplayerPanel.tab = "profile"
-	ui.show_screen("multiplayer")
+	ui.PROFILE_PANEL.page = "profile"
+	ui.open_profile()
 	await create_timer(2.0).timeout
 	await _snap("room_5_profile_card")
 	MultiplayerPanel.tab = "rooms"

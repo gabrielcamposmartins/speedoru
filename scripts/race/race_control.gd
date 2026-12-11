@@ -10,6 +10,9 @@ extends Node
 ##   levado ao box (botão, tempo esgotado ou bot) recomeça a volta em andamento: ao sair do box e
 ##   cruzar a linha ela começa de novo, sem contar como completada (quem vai dirigindo até o box
 ##   segue a volta normalmente).
+## * O safety car não aparece na hora: a bandeira amarela e o aviso entram primeiro e uma contagem
+##   grande (3, 2, 1, 0, um número por segundo) corre no meio da tela; no fim dela ele entra à
+##   frente do líder (SC_COUNTDOWN; sc_countdown é o que falta, também nos clientes).
 ## * O safety car (e a bandeira amarela) dura no mínimo 30 s e só sai quando todos os carros
 ##   batidos já estão nos boxes (indo pela faixa, parados no box ou levados até ele).
 ##   Só na última volta (do líder) é diferente: a amarela dura 10 s e termina mesmo com carro batido
@@ -32,11 +35,15 @@ const MIN_YELLOW := 30.0
 const LAST_LAP_YELLOW := 10.0
 ## Ultrapassagem sob amarela sem devolver a posição.
 const YELLOW_PASS_PENALTY := 10.0
+## Da bandeira amarela até o safety car entrar (s): a contagem mostra 3, 2, 1 e 0, um por segundo.
+const SC_COUNTDOWN := 4.0
 
 var manager: RaceManager
 var yellow := false
-## O safety car na pista (null fora da amarela).
+## O safety car na pista (null fora da amarela e durante a contagem).
 var safety_car: SafetyCar
+## Segundos até o safety car entrar (0 = sem contagem).
+var sc_countdown := 0.0
 ## O safety car guardado: montado e aquecido no carregamento da corrida (SafetyCar.warm_up), fica
 ## invisível até a amarela. Montar na hora travava o jogo por um instante (mais de 1 s na primeira
 ## vez), em todos os jogadores que o recebiam. Sem janela (servidor, testes) não há o que montar e
@@ -147,19 +154,38 @@ func _start_yellow() -> void:
 	_last_lap_time = 0.0
 	_flagged.clear()
 	_order.clear()
-	var leader := _leader()
-	if leader and manager.line:
-		safety_car = _deploy_safety_car(leader.progress + 60.0)
-		safety_car.profile = manager._profile(BotDriver.Difficulty.EASY)
-		sc_end = safety_car.progress + manager.track.path.length
+	# O aviso vem antes: o safety car só entra no fim da contagem (sem linha ideal não há safety car)
+	sc_countdown = SC_COUNTDOWN if manager.line else 0.0
 	for e in manager.entries:
 		if e.is_player and not involved.has(e):
-			manager.notify_entry(e, "BANDEIRA AMARELA", "Safety car na pista: não ultrapasse e não passe o safety car", false)
+			manager.notify_entry(e, "BANDEIRA AMARELA", "Safety car entrando: não ultrapasse e não passe o safety car", false)
 	flag_changed.emit(true)
+
+
+## Fim da contagem: o safety car entra à frente do líder de agora. Sem líder (todos batidos), não há
+## safety car e a amarela acaba com o último conserto (ou já, se ninguém mais está batido).
+func _send_safety_car() -> void:
+	sc_countdown = 0.0
+	var leader := _leader()
+	if leader == null or manager.line == null:
+		if involved.is_empty():
+			_end_yellow()
+		return
+	safety_car = _deploy_safety_car(leader.progress + 60.0)
+	safety_car.profile = manager._profile(BotDriver.Difficulty.EASY)
+	sc_end = safety_car.progress + manager.track.path.length
+
+
+## Número da contagem na tela (3, 2, 1, 0); -1 sem contagem.
+func countdown_number() -> int:
+	if sc_countdown <= 0.0:
+		return -1
+	return clampi(ceili(sc_countdown) - 1, 0, 3)
 
 
 func _end_yellow() -> void:
 	yellow = false
+	sc_countdown = 0.0
 	# As peças que caíram dos carros somem da pista
 	CarDamage.clear_debris()
 	_retire_safety_car()
@@ -224,7 +250,7 @@ func on_pit_done(e: RaceEntry) -> void:
 	involved.erase(e)
 	_flagged.erase(e)
 	# Sem safety car (não havia líder/linha ideal): a amarela acaba com o último conserto
-	if involved.is_empty() and yellow and safety_car == null:
+	if involved.is_empty() and yellow and safety_car == null and sc_countdown <= 0.0:
 		_end_yellow()
 
 
@@ -251,6 +277,12 @@ func physics_update(delta: float) -> void:
 	if not yellow:
 		return
 	_yellow_time += delta
+	if sc_countdown > 0.0:
+		sc_countdown -= delta
+		if sc_countdown <= 0.0:
+			_send_safety_car()
+			if not yellow:
+				return
 	var leader := _leader()
 	if safety_car and leader:
 		safety_car.advance(delta, leader.progress)
@@ -373,6 +405,8 @@ func instruction_for(e: RaceEntry) -> Array:
 	if yellow:
 		if e.in_pit_stop:
 			return ["BANDEIRA AMARELA", "Pit stop durante a amarela", false]
+		if sc_countdown > 0.0:
+			return ["BANDEIRA AMARELA", "Safety car entra em %d · não ultrapasse" % maxi(countdown_number(), 0), true]
 		return ["BANDEIRA AMARELA", "Não ultrapasse · não passe o safety car%s" % sc_left_text(), false]
 	if e.in_pit and not e.in_pit_stop and not e.car.limiter_on:
 		return ["BOXES", "Pressione %s para ativar o limitador (80 km/h)" % _label(e, "pit_limiter"), true]
@@ -418,6 +452,7 @@ static func key_label(action: String) -> String:
 func apply_mirror(d: Dictionary, roster: Array[RaceEntry]) -> void:
 	var was := yellow
 	yellow = bool(d.get("yellow", false))
+	sc_countdown = float(d.get("sc_in", 0.0)) if yellow else 0.0
 	involved.clear()
 	var inv: Dictionary = d.get("involved", {})
 	for idx in inv:
@@ -444,6 +479,7 @@ func mirror_update(delta: float) -> void:
 	for e in involved:
 		involved[e]["time_left"] = maxf(float(involved[e]["time_left"]) - delta, 0.0)
 	_mirror_min_left = maxf(_mirror_min_left - delta, 0.0)
+	sc_countdown = maxf(sc_countdown - delta, 0.0)
 	if safety_car:
 		_sc_target += safety_car.speed * delta
 		safety_car.progress = lerpf(safety_car.progress + safety_car.speed * delta, _sc_target, minf(delta * 3.0, 1.0))

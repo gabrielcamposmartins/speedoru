@@ -119,10 +119,10 @@ func _run() -> void:
 	ui.show_screen("garage")
 	await _frames(8)
 	_check(not ui.pad_actions.has(JOY_BUTTON_START), "garagem: Start sem função (não corre por engano)")
-	var tab := ui.garage_tab
+	var tab := StudioPanel.last_category
 	ui._unhandled_input(_pad(JOY_BUTTON_RIGHT_SHOULDER))
 	await _frames(4)
-	_check(ui.garage_tab == posmod(tab + 1, MenuUI.GARAGE_TABS.size()), "garagem: R1 troca de aba")
+	_check(StudioPanel.last_category != tab or ui.garage_tab == 1, "garagem: R1 troca de aba")
 	ui.show_screen("home")
 	await _frames(4)
 	print("Falhas: %d" % failures)

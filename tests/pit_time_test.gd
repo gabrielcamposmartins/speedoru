@@ -215,9 +215,59 @@ func _run() -> void:
 	root.add_child(fresh)
 	_check(fresh.mode == RaceCamera.Mode.CHASE_FAR, "sem modo salvo vale o da cena")
 	fresh.free()
-	# (o arquivo de configurações do teste volta ao que era: sem modo salvo)
+	print("== Câmbio salvo junto com a câmera ==")
+	var car := pe.car
+	# (a câmera da própria corrida também segue este carro: fica de fora para o teste mexer sozinho)
+	var scene_cams := root.find_children("*", "RaceCamera", true, false)
+	for c: RaceCamera in scene_cams:
+		c.remember_mode = false
+	settings.set_value("race", "gearbox", -1, false)
+	settings.set_value("race", "gearbox_2", -1, false)
+	car.automatic = true
+	var gcam := RaceCamera.new()
+	root.add_child(gcam)
+	gcam.target = car
+	await process_frame
+	await process_frame
+	_check(car.automatic and int(settings.get_value("race", "gearbox")) == -1, "sem câmbio salvo o carro fica como está e nada é gravado")
+	car.automatic = false
+	await process_frame
+	_check(int(settings.get_value("race", "gearbox")) == 0, "trocar para o manual grava o câmbio")
+	gcam.free()
+	car.automatic = true
+	var gnext := RaceCamera.new()
+	root.add_child(gnext)
+	gnext.target = car
+	await process_frame
+	await process_frame
+	_check(not car.automatic and int(settings.get_value("race", "gearbox")) == 0, "a corrida seguinte começa no câmbio salvo (manual)")
+	car.automatic = true
+	await process_frame
+	_check(int(settings.get_value("race", "gearbox")) == 1, "voltar ao automático grava de novo")
+	gnext.remember_mode = false
+	await process_frame
+	car.automatic = false
+	await process_frame
+	_check(int(settings.get_value("race", "gearbox")) == 1, "como espectador trocar o câmbio não grava")
+	gnext.free()
+	var g2 := RaceCamera.new()
+	g2.player_slot = 1
+	root.add_child(g2)
+	g2.target = car
+	await process_frame
+	car.automatic = true
+	await process_frame
+	_check(int(settings.get_value("race", "gearbox_2")) == 1 and int(settings.get_value("race", "gearbox")) == 1,
+		"o segundo jogador da tela dividida tem o seu câmbio salvo")
+	g2.free()
+	# (o arquivo de configurações do teste volta ao que era: sem modo nem câmbio salvo)
+	settings.set_value("race", "gearbox", -1, false)
+	settings.set_value("race", "gearbox_2", -1, false)
 	settings.set_value("race", "camera_2", -1)
 	RaceCamera.persist = was_persist
+	for c: RaceCamera in scene_cams:
+		if is_instance_valid(c):
+			c.remember_mode = true
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_pittime_profile.cfg"))
 	print("Falhas: %d" % failures)

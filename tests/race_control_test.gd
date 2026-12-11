@@ -77,7 +77,13 @@ func _run() -> void:
 	var times := bot_e.lap_times.size()
 	rc.report_crash(bot_e)
 	_check(rc.yellow and rc.is_involved(bot_e), "batida de bot: bandeira amarela")
-	_check(rc.safety_car != null, "safety car entra na pista")
+	_check(rc.safety_car == null and rc.countdown_number() == 3, "o safety car ainda não entrou: contagem em %d" % rc.countdown_number())
+	var wait_info := rc.instruction_for(pe)
+	_check(not wait_info.is_empty() and "Safety car entra em 3" in str(wait_info[1]), "aviso da contagem: %s" % (wait_info[1] if not wait_info.is_empty() else ""))
+	await _seconds(1.5)
+	_check(rc.safety_car == null and rc.countdown_number() == 2, "contagem caindo (%d)" % rc.countdown_number())
+	await _seconds(RaceControl.SC_COUNTDOWN - 1.5 + 0.1)
+	_check(rc.safety_car != null and rc.countdown_number() == -1, "no fim da contagem o safety car entra na pista")
 	await _seconds(1.0)
 	var fast := 0
 	for e in manager.entries:
@@ -86,8 +92,9 @@ func _run() -> void:
 	_check(fast == 0, "bots seguram a velocidade sob amarela (sem limitador obrigatório)")
 	var info := rc.instruction_for(pe)
 	_check(not info.is_empty() and "ultrapasse" in str(info[1]) and "safety car sai em" in str(info[1]), "jogador recebe a instrução da amarela: %s" % (info[1] if not info.is_empty() else ""))
+	# (a contagem do safety car já passou do tempo do bot ir ao box: ele está lá desde então)
+	_check(bot_e.in_pit_stop or (rc.is_involved(bot_e) and rc.involved[bot_e]["in_box"]), "bot batido é levado ao box")
 	await _seconds(RaceControl.BOT_PIT_DELAY + 1.0)
-	_check(bot_e.in_pit_stop, "bot batido é levado ao box")
 	_check(bot_e.current_lap() == lap and bot_e.lap_restart, "a volta do bot recomeça (volta %d)" % bot_e.current_lap())
 	# Limitador não é obrigatório sob amarela
 	pe.car.limiter_on = false
@@ -113,6 +120,7 @@ func _run() -> void:
 	rc.report_crash(pe)
 	info = rc.instruction_for(pe)
 	_check(not info.is_empty() and "boxes" in str(info[1]) and "[" in str(info[1]), "jogador batido: %s" % (info[1] if not info.is_empty() else ""))
+	await _seconds(RaceControl.SC_COUNTDOWN + 0.1)
 	# Passar o safety car (jogador envolvido não é punido)
 	pen_before = pe.penalty_seconds
 	rc.safety_car.progress = pe.progress - 30.0
@@ -132,6 +140,7 @@ func _run() -> void:
 		if e.bot and not e.in_pit and not e.in_pit_stop and not e.retired and not rc.is_involved(e):
 			rc.report_crash(e)
 			break
+	await _seconds(RaceControl.SC_COUNTDOWN + 0.1)
 	_check(rc.yellow and rc.safety_car != null, "nova batida: nova amarela com safety car")
 	await _seconds(0.2)
 	var other: RaceEntry = null

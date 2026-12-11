@@ -20,6 +20,10 @@ var _scroll: ScrollContainer
 var _tab_buttons: Array[Button] = []
 ## Captura de tecla em andamento: [ação, é controle, botão].
 var _capture: Array = []
+## O foco de antes de abrir (volta para ele ao fechar) e o último item focado aqui dentro: o foco do
+## controle não sai para o menu de trás.
+var _back_focus: Control
+var _last_inside: Control
 
 
 func _ready() -> void:
@@ -109,6 +113,11 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(spacer)
+	# Dicas do controle (só com o controle em uso)
+	var hints := PAD.bar([[PAD.DPAD, "Navegar"], [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "Abas"]])
+	hints.name = "SettingsHints"
+	hints.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	foot.add_child(hints)
 	var close_b := Button.new()
 	close_b.text = "FECHAR"
 	close_b.theme_type_variation = "PrimaryButton"
@@ -116,13 +125,53 @@ func _ready() -> void:
 	close_b.pressed.connect(close)
 	foot.add_child(close_b)
 	box.add_child(foot)
+	# A cruz dos botões do controle (a mesma das telas do menu), no canto de baixo à direita
+	var cluster := MenuUI.PadCluster.new()
+	cluster.name = "SettingsCluster"
+	cluster.overlay = true
+	cluster.anchor_left = 1.0
+	cluster.anchor_right = 1.0
+	cluster.anchor_top = 1.0
+	cluster.anchor_bottom = 1.0
+	cluster.offset_left = -40.0 - MenuUI.PadCluster.SIZE.x
+	cluster.offset_right = -40.0
+	cluster.offset_bottom = -30.0
+	cluster.offset_top = -30.0 - MenuUI.PadCluster.SIZE.y
+	root.add_child(cluster)
+	cluster.set_items([[JOY_BUTTON_A, "Selecionar"], [JOY_BUTTON_B, "Fechar"]])
+	# (a cruz da tela de trás some enquanto as Configurações estão abertas)
+	MenuUI.PadCluster.push_overlay(get_tree(), true)
+	tree_exited.connect(func() -> void: MenuUI.PadCluster.push_overlay(Engine.get_main_loop() as SceneTree, false))
 	_show_tab(0)
+	# O foco sai do menu de trás e entra aqui (com o controle, no primeiro item)
+	_back_focus = get_viewport().gui_get_focus_owner()
+	if _back_focus:
+		_back_focus.release_focus()
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
+	if Retro.using_pad:
+		_focus_first.call_deferred()
 
 
 func close() -> void:
 	_settings.save_settings()
 	get_tree().paused = was_paused
+	if get_viewport().gui_focus_changed.is_connected(_on_focus_changed):
+		get_viewport().gui_focus_changed.disconnect(_on_focus_changed)
+	if is_instance_valid(_back_focus) and _back_focus.is_visible_in_tree():
+		_back_focus.grab_focus.call_deferred()
 	queue_free()
+
+
+## O foco foi para fora das configurações (o D-pad achou um item do menu de trás): volta para dentro.
+func _on_focus_changed(c: Control) -> void:
+	if c == null or is_queued_for_deletion():
+		return
+	if is_ancestor_of(c):
+		_last_inside = c
+		return
+	var back: Control = _last_inside if is_instance_valid(_last_inside) and _last_inside.is_visible_in_tree() else Retro.first_focusable(_content)
+	if back:
+		back.grab_focus.call_deferred()
 
 
 func _input(event: InputEvent) -> void:

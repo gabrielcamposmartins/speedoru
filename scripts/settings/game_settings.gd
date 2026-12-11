@@ -113,9 +113,10 @@ const DEFAULTS := {
 	# que valia para tudo: um arquivo antigo, sem "fx_volume", usa o mesmo valor nos dois
 	"engineer": {"modes": {}, "language": 0, "volume": 1.0, "fx_volume": 1.0},
 	# Corrida: o modo de câmera que o jogador deixou na última corrida (RaceCamera.Mode; -1 = ainda
-	# não escolheu, vale o da cena); "camera_2" é o do segundo jogador da tela dividida. Não aparece
-	# no menu: o botão da câmera grava (RaceCamera.cycle_mode).
-	"race": {"camera": -1, "camera_2": -1},
+	# não escolheu, vale o da cena) e o câmbio (0 manual, 1 automático; -1 = ainda não trocou, vale o
+	# automático); "camera_2" e "gearbox_2" são os do segundo jogador da tela dividida. Não aparecem no
+	# menu: o botão da câmera e o de trocar o câmbio gravam (RaceCamera).
+	"race": {"camera": -1, "camera_2": -1, "gearbox": -1, "gearbox_2": -1},
 }
 
 ## Predefinições gráficas: chaves de "graphics" aplicadas juntas (Baixo, Médio, Alto, Ultra).
@@ -188,12 +189,13 @@ func _register_extra_actions() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# Dicas de botão do controle na interface: ligam com o controle, somem com teclado e mouse
-	PAD_HINTS.note_event(event)
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion or Retro.is_nav_event(event):
 		Retro.using_pad = true
 	elif event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 4.0):
 		Retro.using_pad = false
+	# Dicas de botão do controle na interface: ligam com o controle, somem com teclado e mouse (depois do
+	# using_pad: quem acompanha as dicas já lê as duas marcas atualizadas)
+	PAD_HINTS.note_event(event)
 	# Navegação por controle/teclado sem nada focado: foca o primeiro item do menu de cima
 	if Retro.is_nav_event(event) and get_viewport().gui_get_focus_owner() == null:
 		if Retro.grab_any_focus(get_tree()):

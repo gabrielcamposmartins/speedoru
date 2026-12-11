@@ -31,11 +31,14 @@ extends RefCounted
 ## 17: catálogo novo da loja (body kits, peças novas, efeitos extras, sons e auras: um cliente antigo não
 ## conhece os itens que o servidor sorteia), o visual do carro de cada piloto na sala ("car") e os
 ## efeitos extras no equipamento ("fx", "fx_colors").
-const VERSION := 17
-## O servidor aceita o carro (skins, peças e engenharia) que o jogador traz do aparelho, sem
-## conferir se a conta tem os itens.
-## PENDENTE (produção): desligar e validar no servidor que a conta tem as skins e peças.
-const TRUST_CLIENT_CAR := true
+## 18: o servidor confere a coleção da conta no carro que o jogador traz (TRUST_CLIENT_CAR desligado),
+## roletas só online, perfil, ranking e missões em menu próprio com cache da conta (um cliente antigo
+## guardaria a coleção no aparelho e mandaria itens que a conta não tem).
+const VERSION := 18
+## Ligado, o servidor aceitaria o carro que o jogador traz do aparelho sem conferir se a conta tem os
+## itens (era assim nos testes entre computadores). Desligado: o carro do aparelho (aparência e saves de
+## carro guardados no aparelho) vale se a conta tiver os itens; o que ela não tem volta ao gratuito.
+const TRUST_CLIENT_CAR := false
 const DEFAULT_PORT := 7350
 ## Servidor oficial (VM em São Paulo, docker/server/compose.yml). Quem escolheu outro endereço na
 ## aba SERVIDOR continua nele: o escolhido fica salvo no aparelho.

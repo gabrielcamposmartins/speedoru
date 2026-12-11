@@ -31,7 +31,7 @@ static func chapters() -> Array:
 
 [b]Multiplayer › Online[/b]: salas com amigos, fila de corrida rápida, torneios, ranking, missões do dia e perfil. O servidor oficial já vem escolhido; a engrenagem ao lado dele abre as opções de outro endereço e de hospedar o seu.
 
-[b]Garagem[/b]: o Estúdio (cores, peças, decalques, aura, efeitos extras, sons, engenharia do carro), a Galeria (sua coleção), a Loja (roletas) e o Piloto (capacete e macacão).
+[b]Garagem[/b]: o Estúdio (cores, peças, body kits, decalques, aura, efeitos extras, sons, card e engenharia do carro; o que você ainda não tem aparece apagado, e clicar mostra no carro e em qual roleta sai), a Loja (roletas) e o Piloto (capacete e macacão). As abas ficam no topo: L1/R1 trocam a aba, L2/R2 a categoria. Você tem até três carros (Carro 1, 2 e 3): escolha qual usar e dê um nome a cada um na barra CARRO, no topo da garagem.
 
 [b]Créditos[/b]: cada volta completada paga créditos (mais com bots mais difíceis). Com eles você gira as roletas da Loja, que dão peças, decalques, luzes, auras, efeitos extras, buzinas e os ícones e banners do seu card de jogador. Item repetido devolve parte do valor.
 
@@ -62,7 +62,7 @@ static func chapters() -> Array:
 
 [b]Largada queimada[/b]: mover o carro antes de as luzes apagarem dá +10 s.
 
-[b]Bandeira amarela e safety car[/b]: entram quando uma batida arranca uma peça de um carro. Enquanto durarem, não ultrapasse e não passe o safety car. Se passar alguém, o aviso "DEVOLVA A POSIÇÃO" dá 12 s para devolver; sem devolver, +10 s. Quem bateu vai ao box consertar. Quando o safety car sai, as peças caídas somem da pista.
+[b]Bandeira amarela e safety car[/b]: entram quando uma batida arranca uma peça de um carro. Primeiro vem o aviso e uma contagem de 3 a 0 no meio da tela; no fim dela o safety car entra. Enquanto durarem, não ultrapasse e não passe o safety car. Se passar alguém, o aviso "DEVOLVA A POSIÇÃO" dá 12 s para devolver; sem devolver, +10 s. Quem bateu vai ao box consertar. Quando o safety car sai, as peças caídas somem da pista.
 
 [b]Dano[/b]: batidas amassam e enfraquecem asas, bico e rodas; uma peça só se solta com uma pancada forte. Asa quebrada tira apoio aerodinâmico; com uma roda quebrada o carro mal anda: volte ao box.
 
@@ -81,7 +81,7 @@ static func chapters() -> Array:
 
 [b]Comportamento[/b]: toda conta tem uma pontuação de 0 a %d (começa em %d). Cada colisão em que você é o culpado tira pontos (mais se a vítima é outro jogador, e mais ainda se a batida arranca uma peça dele). Cada corrida completada sem causar colisão devolve %d. A pontuação decide o grid: sem classificatória, as melhores faixas largam na frente; com classificatória, comportamento baixo perde posições.
 
-[b]Card de jogador[/b]: o cartão que aparece na sala, com ícone, banner, título, nível e comportamento. Ícones e banners saem nas roletas; escolha os seus na aba PERFIL do multiplayer ou na Galeria.
+[b]Card de jogador[/b]: o cartão que aparece na sala, com ícone, banner, título, nível e comportamento. Ícones e banners saem nas roletas; escolha os seus na aba PERFIL do multiplayer ou no Estúdio (categoria Card).
 
 [b]Amigos e grupo[/b]: adicione pelo código da aba AMIGOS; o líder do grupo leva todos para a mesma sala."""],
 		["CÂMERAS E TELA", """[b]Câmeras[/b]: %s troca entre perseguição (perto e longe), T-Cam, piloto em primeira pessoa e capô. A câmera escolhida fica salva neste computador: a corrida seguinte já começa nela. %s olha para trás (na primeira pessoa, pelo retrovisor). %s gira a câmera em volta do carro e %s abre o modo espectador, com câmeras de TV.

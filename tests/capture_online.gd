@@ -86,12 +86,12 @@ func _run() -> void:
 	ui.show_screen("multiplayer")
 	await create_timer(2.5).timeout
 	await _snap("online_friends")
-	MultiplayerPanel.tab = "profile"
-	ui.show_screen("multiplayer")
+	ui.PROFILE_PANEL.page = "profile"
+	ui.open_profile()
 	await create_timer(2.5).timeout
 	await _snap("online_profile")
-	MultiplayerPanel.tab = "ranking"
-	ui.show_screen("multiplayer")
+	ui.PROFILE_PANEL.page = "ranking"
+	ui.open_profile()
 	await create_timer(2.5).timeout
 	await _snap("online_ranking")
 	# Sala com o amigo

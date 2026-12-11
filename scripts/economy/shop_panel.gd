@@ -9,6 +9,10 @@ extends VBoxContainer
 const MIN_SPIN_TIME := 2.2
 const IconAtlas := preload("res://scripts/ui/icon_atlas.gd")
 
+## Tela TICKETS do menu: as roletas soltas, cada uma no meio da sua metade da tela (sem painel em volta).
+var split := false
+const SPLIT_CARD_W := 500.0
+
 var _profile: PlayerProfile
 var _content: VBoxContainer
 var _overlay: CanvasLayer
@@ -46,12 +50,26 @@ func _build_tickets() -> void:
 	intro.text = "Cada ticket é um giro: sorteia um degrau de raridade (fatia fixa) e, dentro dele, uma peça com chance igual. Repetida devolve 30% do preço de tabela. Sem pacotes e sem garantia: cada giro é independente."
 	intro.theme_type_variation = "RetroMuted"
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_content.add_child(intro)
+	# (na tela TICKETS só as roletas, sem o texto em cima)
+	if not split:
+		_content.add_child(intro)
+	else:
+		intro.free()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	_content.add_child(row)
 	for rid in ShopCatalog.shop_roulettes():
-		row.add_child(_roulette_card(rid))
+		var card := _roulette_card(rid)
+		if split:
+			# (cada roleta no meio da sua metade da tela)
+			var half := CenterContainer.new()
+			half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			card.custom_minimum_size.x = SPLIT_CARD_W
+			half.add_child(card)
+			row.add_child(half)
+		else:
+			row.add_child(card)
 
 
 func _roulette_card(rid: String) -> Control:
@@ -128,6 +146,11 @@ func _roulette_card(rid: String) -> Control:
 	b.disabled = _profile.credits < ShopCatalog.TICKET_PRICE
 	if b.disabled:
 		b.tooltip_text = "Créditos insuficientes"
+	# As roletas só giram conectado ao servidor (a coleção e os créditos são da conta)
+	if _profile.mode != "remote":
+		b.text = "CONECTE AO SERVIDOR PARA GIRAR"
+		b.disabled = true
+		b.tooltip_text = "As roletas só giram conectado ao servidor: a coleção e os créditos são da sua conta."
 	b.pressed.connect(_spin.bind(rid))
 	box.add_child(b)
 	# Tickets ganhos (roleta do vencedor): um giro sem gastar créditos
@@ -168,6 +191,9 @@ func _spin(rid: String, ticket := false) -> void:
 	if _overlay or _waiting:
 		return
 	var res: Dictionary
+	if _profile.mode != "remote":
+		_set_message("Conecte-se ao servidor para girar as roletas.")
+		return
 	if _profile.mode == "remote":
 		# Conectado: o giro é do servidor (créditos, sorteio e coleção ficam lá)
 		_waiting = true
