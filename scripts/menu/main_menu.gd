@@ -1452,8 +1452,7 @@ func _spawn_car() -> void:
 	# Mudou a engenharia (altura, molas): solta o carro para assentar de novo e prende outra vez
 	_profile.setup_changed.connect(func() -> void:
 		if is_instance_valid(car) and car.freeze:
-			car.freeze = false
-			_pin_car())
+			_resettle_car())
 	_pin_car.call_deferred()
 
 
@@ -1470,8 +1469,18 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_UNPAUSED and _pause_pinned:
 		_pause_pinned = false
 		if is_instance_valid(car):
-			car.freeze = false
-			_pin_car()
+			_resettle_car()
+
+
+## Solta o carro para assentar de novo na plataforma (a engenharia mudou, despausou). Escondido na sala
+## do multiplayer ele está sem colisão e atravessaria o chão (o perfil que chega do servidor ao entrar
+## na sala avisa setup_changed): fica preso e assenta quando a garagem voltar a mostrá-lo (_leave_row).
+func _resettle_car() -> void:
+	if car.collision_mask == 0:
+		_resettle_pending = true
+		return
+	car.freeze = false
+	_pin_car()
 
 
 ## O carro assenta na plataforma (suspensão) e depois fica preso nela: nivelado e congelado, sem
@@ -1490,6 +1499,7 @@ func _pin_car() -> void:
 	car.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	car.freeze = true
 	car.global_transform = Transform3D(Basis.looking_at(-fwd, Vector3.UP), xf.origin)
+	_pinned_y = car.position.y
 
 
 func _on_profile_changed() -> void:
@@ -1521,6 +1531,12 @@ var _single_look := ""
 var _platform_nodes: Array = []
 ## Camadas de colisão do carro do jogador, guardadas enquanto ele fica escondido na sala.
 var _car_layers: Array = []
+## O carro precisa assentar de novo quando sair da sala (pedido enquanto estava escondido, sem colisão).
+var _resettle_pending := false
+## Altura do carro preso na plataforma (para notar se ele saiu do lugar enquanto estava escondido).
+var _pinned_y := -100.0
+## Altura de onde o carro da garagem cai para assentar (a mesma da montagem).
+const CAR_DROP_Y := 0.45
 ## Piloto de cada vaga da sala (id; "" = livre). Quem fica na sala não muda de vaga quando outro entra
 ## ou sai, e a troca do piloto de uma vaga tem a animação de entrada/saída (_beam).
 var _lobby_ids: Array = ["", "", "", ""]
@@ -1729,6 +1745,14 @@ func _enter_row() -> void:
 		# (o carro do jogador continua no meio da garagem, escondido: sem colisão, para os da sala não baterem nele)
 		if _car_layers.is_empty():
 			_car_layers = [car.collision_layer, car.collision_mask]
+		# Ainda assentando: sem colisão ele cairia pelo chão. Prende onde está e assenta ao sair da sala
+		if not car.freeze:
+			_pin_serial += 1
+			car.linear_velocity = Vector3.ZERO
+			car.angular_velocity = Vector3.ZERO
+			car.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+			car.freeze = true
+			_resettle_pending = true
 		car.collision_layer = 0
 		car.collision_mask = 0
 	for n: Variant in _platform_nodes:
@@ -1748,6 +1772,14 @@ func _leave_row() -> void:
 			car.collision_layer = _car_layers[0]
 			car.collision_mask = _car_layers[1]
 			_car_layers = []
+		# Assenta de novo se foi pedido enquanto escondido ou se o carro saiu do lugar (cai de CAR_DROP_Y)
+		if _resettle_pending or (_pinned_y > -50.0 and car.position.y < _pinned_y - 0.1):
+			_resettle_pending = false
+			car.position.y = CAR_DROP_Y
+			car.linear_velocity = Vector3.ZERO
+			car.angular_velocity = Vector3.ZERO
+			car.freeze = false
+			_pin_car()
 	for n: Variant in _platform_nodes:
 		if is_instance_valid(n) and n is Node3D:
 			(n as Node3D).visible = true

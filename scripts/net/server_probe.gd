@@ -33,6 +33,8 @@ func start(p_host: String, p_port: int, timeout := TIMEOUT) -> void:
 	if p_host.is_valid_ip_address():
 		_connect(p_host)
 	else:
+		# (sem o endereço guardado: o servidor oficial muda de IP a cada vez que liga)
+		IP.clear_cache(p_host)
 		_resolve = IP.resolve_hostname_queue_item(p_host)
 		if _resolve == IP.RESOLVER_INVALID_ID:
 			_resolve = -1

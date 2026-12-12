@@ -154,7 +154,8 @@ func _ready() -> void:
 
 func close() -> void:
 	_settings.save_settings()
-	get_tree().paused = was_paused
+	# Em rede vale a pausa da sala de agora (pode ter começado ou acabado com o menu aberto)
+	get_tree().paused = RaceManager.net_hold if RaceManager.online_race else was_paused
 	if get_viewport().gui_focus_changed.is_connected(_on_focus_changed):
 		get_viewport().gui_focus_changed.disconnect(_on_focus_changed)
 	if is_instance_valid(_back_focus) and _back_focus.is_visible_in_tree():

@@ -350,6 +350,9 @@ func _update_lead(rt: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Sala pausada: a árvore pausa junto (RaceManager._apply_net_pause); o relógio da pausa anda daqui
+	if manager and manager.net_paused:
+		manager.tick_pause(delta)
 	if hitch_ms > 0 and _now() >= _next_hitch:
 		if _next_hitch > 0.0:
 			OS.delay_msec(hitch_ms)

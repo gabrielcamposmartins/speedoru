@@ -673,6 +673,6 @@ func open_menu() -> void:
 		return
 	_menu = SettingsMenu.new()
 	_menu.was_paused = get_tree().paused
-	# Corrida em rede não pausa (o servidor segue correndo)
-	get_tree().paused = not RaceManager.online_race
+	# Corrida em rede não pausa (o servidor segue correndo), a não ser que a sala esteja pausada por votação
+	get_tree().paused = not RaceManager.online_race or RaceManager.net_hold
 	add_child(_menu)

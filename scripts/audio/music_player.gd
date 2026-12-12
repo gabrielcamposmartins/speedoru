@@ -71,6 +71,14 @@ func set_context(new_context: String) -> void:
 
 
 func _process(delta: float) -> void:
+	# Jogo pausado na pista (pausa, votação da sala online): a música para junto e volta de onde estava.
+	# A tela de carregamento também pausa a árvore, mas aí a música segue.
+	var hold := context == "race" and get_tree().paused and not LoadingScreen.is_loading()
+	if not _players.is_empty() and _players[0].stream_paused != hold:
+		for p in _players:
+			p.stream_paused = hold
+	if hold:
+		return
 	if selection != 0 or not enabled or context == "menu":
 		return
 	var p := _players[_active]

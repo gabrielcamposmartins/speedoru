@@ -171,6 +171,8 @@ var net_paused := false
 var net_pause_max := 0.0
 var net_resume_at := -1.0
 var _pause_clock := 0.0
+## Cliente: a sala está pausada (os menus do jogo, que não pausam em rede, não despausam a árvore).
+static var net_hold := false
 
 const VOTE_NAMES := {"restart": "RECOMEÇAR A CORRIDA", "pause": "PAUSAR A CORRIDA", "resume": "RETOMAR A CORRIDA"}
 const DRS_GAP := 1.0
@@ -257,6 +259,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if net == Net.CLIENT:
 		online_race = false
+		if net_hold:
+			net_hold = false
+			get_tree().paused = false
 
 
 ## Decide o clima desta corrida, uma vez: no jogo local sorteia pelo clima escolhido (o padrão tem
@@ -1891,6 +1896,20 @@ func _vote_clock() -> float:
 	return race_time + _pause_clock
 
 
+## Rede (cliente): a sala pausou ou voltou. O cliente congela junto com o servidor (carros, motores,
+## chuva, efeitos, semáforo, rádio e música): a árvore pausa; a rede, o HUD e os menus continuam.
+func _apply_net_pause() -> void:
+	net_hold = net_paused
+	if not LoadingScreen.is_loading():
+		get_tree().paused = net_paused
+
+
+## Rede (cliente): o relógio da pausa (chamado pelo NetRaceClient, que roda com a árvore pausada).
+func tick_pause(delta: float) -> void:
+	if net_paused:
+		_pause_clock += delta
+
+
 ## Pausa: segundos até retomar sozinha (ou a contagem final, se já começou).
 func pause_left() -> float:
 	if net_resume_at >= 0.0:
@@ -2310,9 +2329,8 @@ func _start_net_client() -> void:
 
 
 func _client_physics(delta: float) -> void:
-	if net_paused:
-		_pause_clock += delta
-	elif state == State.RACING or state == State.FINISHED:
+	# O relógio da pausa anda em tick_pause: com a sala pausada a árvore pausa e isto não roda
+	if not net_paused and (state == State.RACING or state == State.FINISHED):
 		race_time += delta
 	# Vácuo só para o visual (a física é do servidor)
 	Slipstream.update_all(_cars(), delta)
@@ -2516,6 +2534,7 @@ func apply_net_event(d: Dictionary) -> void:
 			net_pause_max = float(d.get("max", 180.0))
 			net_resume_at = -1.0
 			_pause_clock = 0.0
+			_apply_net_pause()
 			if player_entry:
 				_notify(player_entry, "CORRIDA PAUSADA" if net_paused else "CORRIDA RETOMADA",
 					"Votação aprovada · %s vota para retomar" % RaceControl.key_label("vote_yes") if net_paused else "Valendo!", false)

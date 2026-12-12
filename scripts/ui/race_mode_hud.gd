@@ -224,7 +224,7 @@ func ask_return_to_pit() -> void:
 	if pause_menu or menu or (spectator and spectator.active):
 		return
 	var online := manager.net == RaceManager.Net.CLIENT
-	get_tree().paused = not online
+	get_tree().paused = not online or manager.net_paused
 	var box := _panel("BOXES", "VOLTAR AOS BOXES?", LEFT_W, 0.55, true)
 	pit_confirm = box.get_meta("root")
 	var e := manager.player_entry
@@ -324,7 +324,8 @@ func _close_pit_confirm(confirm: bool) -> void:
 	pit_confirm.queue_free()
 	pit_confirm = null
 	if pause_menu == null:
-		get_tree().paused = false
+		# Sala online pausada por votação: continua pausado
+		get_tree().paused = manager.net_paused
 	if confirm:
 		manager.return_to_pit()
 
@@ -891,11 +892,13 @@ func _toggle_pause() -> void:
 	if pause_menu:
 		pause_menu.queue_free()
 		pause_menu = null
-		get_tree().paused = false
+		# Sala online pausada por votação: continua pausado
+		get_tree().paused = manager.net_paused
 		return
 	var online := manager.net == RaceManager.Net.CLIENT
-	# Corrida em rede não pausa: o servidor segue correndo (o carro fica sem comandos)
-	get_tree().paused = not online
+	# Corrida em rede não pausa: o servidor segue correndo (o carro fica sem comandos), a não ser que a
+	# sala esteja pausada por votação
+	get_tree().paused = not online or manager.net_paused
 	var box := _panel("SPEEDORU", "CORRIDA ONLINE" if online else ("TUTORIAL" if manager.tutorial else "PAUSA"), 440, 0.7)
 	pause_menu = box.get_meta("root")
 	_button(box, "Continuar", _toggle_pause, true)
@@ -1535,10 +1538,22 @@ class FlagPanel extends Control:
 ## amarela e o número grande (3, 2, 1, 0), que entra grande e assenta, e some no fim de cada segundo.
 ## Um bipe por número (o do 0 mais agudo); na tela dividida só o HUD do primeiro jogador toca.
 class ScCountdown extends Control:
+	## Painel de transmissão no alto da tela (entre o tempo e o aviso da bandeira amarela): faixas
+	## zebradas que correm, o número num anel que esvazia a cada segundo, "SAFETY CAR" com o que
+	## acontece, um marcador por número (3-2-1-0) e o giroflex piscando. Entra descendo e sai subindo.
 	const YELLOW := Color("ffc400")
+	const AMBER := Color("ff9a1f")
+	const INK := Color(0.055, 0.05, 0.085)
+	const PANEL := Vector2(560.0, 136.0)
+	const IN_TIME := 0.3
+	const OUT_TIME := 0.35
 	var hud: RaceModeHud
 	var _shown := -1
+	var _last := 0
 	var _age := 0.0
+	## Desde que o painel abriu (entrada e faixas correndo) e desde que a contagem acabou (saída; < 0 = aberto).
+	var _open := 0.0
+	var _out := -1.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1549,43 +1564,140 @@ class ScCountdown extends Control:
 		var c := hud.manager.control
 		var n := c.countdown_number() if c and c.yellow else -1
 		if n != _shown:
+			if n >= 0:
+				if _shown < 0 and _out < 0.0:
+					_open = 0.0
+				_out = -1.0
+				_last = n
+				if not hud.secondary:
+					UiSounds.play(self, UiSounds.countdown(n == 0), -9.0)
+			elif _shown >= 0:
+				_out = 0.0
 			_shown = n
 			_age = 0.0
-			if n >= 0 and not hud.secondary:
-				UiSounds.play(self, UiSounds.countdown(n == 0), -9.0)
 		_age += delta
-		visible = n >= 0
+		_open += delta
+		if _out >= 0.0:
+			_out += delta
+		visible = n >= 0 or (_out >= 0.0 and _out < OUT_TIME)
 		if visible:
 			queue_redraw()
 
 	func _draw() -> void:
 		var c := hud.manager.control
-		if c == null or _shown < 0:
-			return
-		# Dentro do segundo: entra grande (pop) e apaga no último quarto
-		var left := c.sc_countdown - floorf(c.sc_countdown)
-		if left <= 0.0:
-			left = 1.0
-		var alpha := clampf(left / 0.25, 0.0, 1.0)
-		var pop := 1.0 + 0.55 * exp(-_age * 9.0)
 		# (filho de um CanvasLayer: o controle não ganha o tamanho da tela pelas âncoras)
 		var screen := get_viewport_rect().size
-		var center := Vector2(screen.x * 0.5, screen.y * 0.38)
-		# Faixa amarela com o título
-		var band := Rect2(center.x - 210.0, center.y - 150.0, 420.0, 40.0)
-		draw_rect(band, Color(YELLOW, 0.92))
-		for k in 7:
-			draw_rect(Rect2(band.position.x + 8.0 + k * 60.0, band.position.y + 4.0, 30.0, 4.0), Color(0, 0, 0, 0.55))
-		draw_string(Retro.display(900), Vector2(band.position.x, band.position.y + 30.0), "SAFETY CAR", HORIZONTAL_ALIGNMENT_CENTER,
-			band.size.x, 26, Color(0.08, 0.08, 0.1))
-		# O número
-		var font := Retro.display(900)
-		var fs := int(170.0 * pop)
-		var text := str(_shown)
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var base := Vector2(center.x - w * 0.5, center.y + fs * 0.36)
-		draw_string_outline(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 14, Color(0.05, 0.05, 0.07, 0.85 * alpha))
-		draw_string(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(YELLOW, alpha))
+		var s := minf(screen.y / 900.0, screen.x / 1200.0)
+		var n := _shown if _shown >= 0 else _last
+		# Fração que falta do segundo atual (o anel esvazia com ela)
+		var left := 0.0
+		if c and _shown >= 0:
+			left = c.sc_countdown - floorf(c.sc_countdown)
+			if left <= 0.0:
+				left = 1.0
+		var t_in := 1.0 - pow(1.0 - clampf(_open / IN_TIME, 0.0, 1.0), 3.0)
+		var t_out := clampf(_out / OUT_TIME, 0.0, 1.0) if _out >= 0.0 else 0.0
+		var a := t_in * (1.0 - t_out)
+		if a <= 0.0:
+			return
+		var psize := PANEL * s
+		psize.x *= lerpf(0.82, 1.0, t_in)
+		var center := Vector2(screen.x * 0.5, screen.y * 0.255 - (1.0 - t_in) * 26.0 * s - t_out * 22.0 * s)
+		var r := Rect2(center - psize * 0.5, psize)
+		var cut := 20.0 * s
+		var shape := PackedVector2Array([r.position + Vector2(cut, 0), Vector2(r.end.x, r.position.y),
+			Vector2(r.end.x, r.end.y - cut), r.end - Vector2(cut, 0), Vector2(r.position.x, r.end.y), r.position + Vector2(0, cut)])
+		# Sombra e fundo
+		var shadow := PackedVector2Array()
+		for p in shape:
+			shadow.append(p + Vector2(6, 8) * s)
+		draw_colored_polygon(shadow, Color(0, 0, 0, 0.35 * a))
+		# (quase opaco: um aviso do meio da tela que caia atrás não aparece por baixo)
+		draw_colored_polygon(shape, Color(INK, 0.97 * a))
+		# Faixas zebradas em cima e embaixo, correndo para a direita
+		var strip := 11.0 * s
+		var run := fmod(_open * 70.0 * s, 22.0 * s)
+		_hazard(Rect2(r.position.x + cut, r.position.y, r.size.x - cut, strip), run, a, shape)
+		_hazard(Rect2(r.position.x, r.end.y - strip, r.size.x - cut, strip), -run, a, shape)
+		var outline := shape.duplicate()
+		outline.append(shape[0])
+		draw_polyline(outline, Color(YELLOW, 0.85 * a), 2.0 * s, true)
+		# O número no anel: o anel esvazia junto com o segundo; no 0 ele fica cheio e pisca
+		var ring_c := Vector2(r.position.x + 30.0 * s + 52.0 * s, center.y)
+		var ring_r := 46.0 * s
+		var flash := exp(-_age * 7.0)
+		var blink := 0.5 + 0.5 * sin(_open * TAU * 3.0)
+		draw_circle(ring_c, ring_r + 10.0 * s, Color(YELLOW, (0.10 + 0.18 * flash) * a))
+		draw_circle(ring_c, ring_r - 4.0 * s, Color(0.11, 0.1, 0.16, 0.95 * a))
+		draw_arc(ring_c, ring_r, 0.0, TAU, 48, Color(YELLOW, 0.18 * a), 7.0 * s, true)
+		var fill := 1.0 if n == 0 else left
+		var ring_col := YELLOW.lerp(Color.WHITE, flash * 0.6)
+		if n == 0:
+			ring_col = YELLOW.lerp(AMBER, blink)
+		draw_arc(ring_c, ring_r, -PI * 0.5, -PI * 0.5 + TAU * fill, 64, Color(ring_col, a), 7.0 * s, true)
+		var big := Retro.display(900)
+		var pop := 1.0 + 0.4 * exp(-_age * 10.0)
+		var fs := int(70.0 * s * pop)
+		var txt := str(n)
+		var tw := big.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		var base := ring_c + Vector2(-tw.x * 0.5, big.get_ascent(fs) * 0.5 - big.get_descent(fs) * 0.35)
+		draw_string_outline(big, base, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(8.0 * s), Color(0, 0, 0, 0.75 * a))
+		draw_string(big, base, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(YELLOW.lerp(Color.WHITE, flash * 0.5), a))
+		# Título e o que está acontecendo
+		var tx := ring_c.x + ring_r + 30.0 * s
+		var tw_max := r.end.x - tx - 24.0 * s
+		var head := Retro.display(900)
+		draw_string(head, Vector2(tx, center.y - 8.0 * s), "SAFETY CAR", HORIZONTAL_ALIGNMENT_LEFT, tw_max, int(38.0 * s),
+			Color(YELLOW, a))
+		var sub := "NA PISTA AGORA · NÃO ULTRAPASSE" if n == 0 else "ENTRA NA PISTA · NÃO ULTRAPASSE"
+		draw_string(Retro.body(700), Vector2(tx, center.y + 18.0 * s), sub, HORIZONTAL_ALIGNMENT_LEFT, tw_max, int(15.0 * s),
+			Color(1, 1, 1, 0.88 * a))
+		# Um marcador por número: acesos os que faltam, o atual pulsando
+		var pip := Vector2(44.0 * s, 8.0 * s)
+		for k in 4:
+			var num := 3 - k
+			var pr := Rect2(tx + k * (pip.x + 8.0 * s), center.y + 32.0 * s, pip.x, pip.y)
+			var col := Color(1, 1, 1, 0.14 * a)
+			if num < n:
+				col = Color(YELLOW, 0.9 * a)
+			elif num == n:
+				col = Color(YELLOW.lerp(Color.WHITE, 0.35 * blink), a)
+			draw_colored_polygon(PackedVector2Array([pr.position + Vector2(4.0 * s, 0), Vector2(pr.end.x, pr.position.y),
+				pr.end - Vector2(4.0 * s, 0), Vector2(pr.position.x, pr.end.y)]), col)
+		# Giroflex: duas luzes que piscam alternadas no canto de cima
+		for k in 2:
+			var on := fmod(_open * 4.0 + k * 0.5, 1.0) < 0.5
+			var lc := Vector2(r.end.x - 52.0 * s + k * 26.0 * s, r.position.y + strip + 16.0 * s)
+			if on:
+				for g in 3:
+					draw_circle(lc, (16.0 - g * 4.0) * s, Color(AMBER, (0.08 + g * 0.1) * a))
+			draw_rect(Rect2(lc - Vector2(9, 4) * s, Vector2(18, 8) * s), Color(AMBER if on else Color(0.35, 0.22, 0.08), a))
+
+	## Faixa zebrada (amarelo e preto, listras inclinadas) cortada no retângulo `r` e no contorno do painel.
+	func _hazard(r: Rect2, offset: float, a: float, shape: PackedVector2Array) -> void:
+		var band := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+		for piece in Geometry2D.intersect_polygons(band, shape):
+			_fill(piece, Color(YELLOW, 0.95 * a))
+		var period := r.size.y * 2.0
+		var x := r.position.x - period * 2.0 + fposmod(offset, period)
+		while x < r.end.x + period:
+			var stripe := PackedVector2Array([Vector2(x, r.end.y), Vector2(x + period * 0.5, r.end.y),
+				Vector2(x + period * 0.5 + r.size.y, r.position.y), Vector2(x + r.size.y, r.position.y)])
+			for piece in Geometry2D.intersect_polygons(stripe, band):
+				for piece2 in Geometry2D.intersect_polygons(piece, shape):
+					_fill(piece2, Color(INK, 0.95 * a))
+			x += period
+
+	## Pedaço de polígono recortado: os quase sem área (sobras do recorte na borda) não triangulam.
+	func _fill(poly: PackedVector2Array, color: Color) -> void:
+		if poly.size() < 3:
+			return
+		var area := 0.0
+		for i in poly.size():
+			area += poly[i].cross(poly[(i + 1) % poly.size()])
+		if absf(area) < 2.0:
+			return
+		draw_colored_polygon(poly, color)
 
 
 # ---------------------------------------------------------------------------

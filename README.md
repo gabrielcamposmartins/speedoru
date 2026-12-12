@@ -68,6 +68,12 @@ O carro fica à direita; à esquerda, os botões grandes
   nome, abre uma conexão ENet própria e fecha na hora; no máximo uma a cada 20 s; nunca nos testes
   sem janela nem com `--offline`). A **engrenagem** do cartão abre as opções de antes: digitar
   outro endereço (IPv4/IPv6), servidores salvos com nome, últimas conexões e **hospedar** um servidor no próprio PC (veja [Multiplayer](#multiplayer-servidor-dedicado--turso)); convites e avisos aparecem em qualquer tela do menu.
+  **Servidor que acabou de ligar:** sem servidor, o jogo tenta de novo a cada 3 s (`Net.RETRY_OFFLINE`;
+  2 s depois de uma queda) e cada tentativa desiste em 3 a 6 s sem resposta (`CONNECT_TIMEOUT_*`;
+  antes eram até 30 s e mais 15 s de espera). O nome do servidor é resolvido de novo a cada tentativa,
+  fora do quadro (`IP.clear_cache` + `resolve_hostname_queue_item`): a VM oficial muda de IP a cada
+  vez que liga, e o Godot guardava o endereço velho até o jogo fechar, então o jogo aberto não achava
+  o servidor religado. A sonda também resolve de novo (`tests/net_reconnect_test.gd`).
 - **Sala do multiplayer em vitrine:** ao entrar numa sala, a tela mostra os pilotos e os carros deles na
   garagem. Com **até quatro pilotos**, os carros ficam lado a lado, cada um na sua plataforma iluminada,
   de frente para a câmera e com a parede do logo ao fundo; em cima de cada carro, o cartão do piloto
@@ -91,6 +97,11 @@ O carro fica à direita; à esquerda, os botões grandes
   vaga), e quem **entra ou sai** ganha um feixe de luz na vaga (verde entrando, vermelho saindo;
   `MainMenu._beam`, um cilindro com shader aditivo e uma luz que pisca; o carro aparece ou some no auge
   dele) e um aviso embaixo ("Léo entrou na sala"; `MenuUI._announce_members`).
+  Enquanto a sala aparece, o carro do jogador fica escondido no meio da garagem e **sem colisão**; o
+  perfil que chega do servidor (que pede para o carro assentar de novo) não o solta mais ali (ele
+  atravessava o chão e voltava afundado na garagem): o pedido fica guardado e o carro cai de
+  `CAR_DROP_Y` e assenta quando a garagem volta a mostrá-lo (`MainMenu._resettle_car`, `_leave_row`;
+  `tests/room_garage_floor_test.gd`).
 - **Garagem:** as **abas principais** são as categorias do Estúdio e, no fim, o Piloto: botões do tema
   (o mesmo visual dos botões principais) com o ícone de cada uma, centralizados no topo da tela
   (`MenuUI._garage_tabs`, `IconTab.big`; LB/RB passam por elas, do Estúdio ao Piloto e de volta). As
@@ -1244,6 +1255,13 @@ difícil ou mista) e posição de largada. Tudo em `scripts/race/`:
   consertados e a corrida larga do zero (`tests/qualifying_test.gd`, `tests/qualifying_time_test.gd`).
 - **Pausa na largada:** pausar com o semáforo acendendo congela a sequência; ao voltar ela continua
   (`tests/start_pause_test.gd`).
+- **Pausa congela tudo:** com o jogo pausado nenhum som da pista toca (motores, chuva, rádio, semáforo)
+  e a música para junto, voltando de onde estava (`MusicPlayer._process`; a tela de carregamento, que
+  também pausa a árvore, não para a música). Na corrida online, a pausa aprovada por votação pausa a
+  árvore também no cliente (`RaceManager._apply_net_pause`, `net_hold`): carros, sons, efeitos e
+  música param junto com o servidor; os menus (pausa, boxes, configurações), que em rede não pausam,
+  não a desfazem ao fechar, e o relógio da pausa anda pelo `NetRaceClient` (`tick_pause`)
+  (`tests/pause_all_test.gd`).
 - **Boxes:** os bots fazem fila indiana na pista dos boxes e esperam qualquer carro que esteja no
   caminho que vão fazer (na faixa rápida, entrando ou saindo de uma vaga, ou parado na vaga perto
   da sua, humanos inclusive); só passam para a faixa da vaga nos últimos 18 m (antes passavam por
@@ -1923,7 +1941,10 @@ a tela dividida e o servidor não têm) e `scripts/ui/engineer_radio.gd` (o pain
   (peça de suspensão) que se soltaria fica no carro em 20% das vezes (`WHEEL_KEEP_CHANCE`; a próxima
   pancada forte sorteia de novo): 20% menos rodas caindo. O safety car **não aparece na hora**: a
   bandeira amarela e o aviso entram primeiro e uma **contagem grande** (3, 2, 1, 0, um número por
-  segundo, com um bipe cada) corre no meio da tela, numa faixa amarela "SAFETY CAR"; no fim dela ele
+  segundo, com um bipe cada) aparece no alto da tela, entre o tempo e o aviso da bandeira, num painel
+  de transmissão: faixas zebradas que correm em cima e embaixo, o número num anel que esvazia a cada
+  segundo (no 0 fica cheio e pisca), "SAFETY CAR" com "entra na pista" / "na pista agora", um marcador
+  por número e um giroflex piscando; entra descendo e sai subindo. No fim dela ele
   entra à frente do líder de então (`RaceControl.SC_COUNTDOWN` = 4 s, `sc_countdown`,
   `_send_safety_car`; o HUD é o `RaceModeHud.ScCountdown`; online o servidor manda o que falta em
   `sc_in`, e um servidor antigo só faz o safety car aparecer sem contagem). Quando o

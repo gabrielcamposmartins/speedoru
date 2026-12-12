@@ -55,6 +55,19 @@ var _equip_timer := 0.0
 var _equip_pending: Variant = null
 var _retry := 0.0
 var _connecting := false
+## Resolução do nome do servidor em andamento (IP.resolve_hostname_queue_item; -1 = nenhuma) e até
+## quando (ms) esperar por ela.
+var _resolve := -1
+var _resolve_until := 0
+## Sem servidor: nova tentativa depois de uma que falhou ou de uma queda (s). Curto para o jogo notar
+## logo um servidor que acabou de ligar (custa um DNS e uns pacotes UDP a cada tentativa).
+const RETRY_OFFLINE := 3.0
+const RETRY_DROPPED := 2.0
+## Conectando: desiste se o servidor não responde entre estes tempos (ms; ENet). Depois de conectado
+## vale a tolerância maior (_relax_timeout).
+const CONNECT_TIMEOUT_MIN := 3000
+const CONNECT_TIMEOUT_MAX := 6000
+const RESOLVE_TIMEOUT_MS := 5000
 var _local_owned := {}
 ## Última coleção da conta guardada ("servidor|ids"; evita regravar o arquivo a cada "account").
 var _saved_collection := ""
@@ -137,12 +150,57 @@ func connect_to_server(host_name := "", port := 0) -> void:
 		server_port = port
 	_connecting = true
 	_kicked = false
-	_peer = ENetMultiplayerPeer.new()
-	if _peer.create_client(server_host, server_port) != OK:
-		_connecting = false
-		_retry = 10.0
+	_cancel_resolve()
+	if server_host.is_valid_ip_address():
+		_open_peer(server_host)
 		return
+	# O servidor oficial muda de IP a cada vez que a VM liga (o DNS é atualizado no boot), e o Godot
+	# guardaria o endereço resolvido até fechar o jogo: o jogo ficava batendo no IP velho. Cada tentativa
+	# resolve o nome de novo, fora do quadro (sem travar o jogo esperando o DNS).
+	IP.clear_cache(server_host)
+	_resolve = IP.resolve_hostname_queue_item(server_host)
+	_resolve_until = Time.get_ticks_msec() + RESOLVE_TIMEOUT_MS
+	if _resolve == IP.RESOLVER_INVALID_ID:
+		_resolve = -1
+		_attempt_failed()
+
+
+func _open_peer(address: String) -> void:
+	_peer = ENetMultiplayerPeer.new()
+	if _peer.create_client(address, server_port) != OK:
+		_peer = null
+		_attempt_failed()
+		return
+	var server := _peer.get_peer(1)
+	if server:
+		server.set_timeout(32, CONNECT_TIMEOUT_MIN, CONNECT_TIMEOUT_MAX)
 	multiplayer.multiplayer_peer = _peer
+
+
+## A resolução do nome terminou (ou estourou o tempo): conecta no endereço ou agenda outra tentativa.
+func _poll_resolve() -> void:
+	var status := IP.get_resolve_item_status(_resolve)
+	if status == IP.RESOLVER_STATUS_DONE:
+		var address := IP.get_resolve_item_address(_resolve)
+		_cancel_resolve()
+		if address == "" or not _connecting:
+			_attempt_failed()
+		else:
+			_open_peer(address)
+	elif status != IP.RESOLVER_STATUS_WAITING or Time.get_ticks_msec() > _resolve_until:
+		_cancel_resolve()
+		_attempt_failed()
+
+
+func _cancel_resolve() -> void:
+	if _resolve >= 0:
+		IP.erase_resolve_item(_resolve)
+		_resolve = -1
+
+
+func _attempt_failed() -> void:
+	_connecting = false
+	_retry = RETRY_OFFLINE
 
 
 ## Endereço do servidor escolhido na tela de multiplayer (fica salvo neste aparelho).
@@ -395,6 +453,7 @@ func _cfg_store(key: String, list: Array) -> void:
 
 
 func disconnect_from_server() -> void:
+	_cancel_resolve()
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
@@ -433,13 +492,13 @@ func _on_connected() -> void:
 func _on_failed() -> void:
 	_connecting = false
 	multiplayer.multiplayer_peer = null
-	_retry = 15.0
+	_retry = RETRY_OFFLINE
 
 
 func _on_disconnected() -> void:
 	multiplayer.multiplayer_peer = null
 	_set_online(false)
-	_retry = 0.0 if _kicked else 5.0
+	_retry = 0.0 if _kicked else RETRY_DROPPED
 
 
 func _set_online(value: bool) -> void:
@@ -475,6 +534,8 @@ func _set_online(value: bool) -> void:
 func _process(delta: float) -> void:
 	if is_server:
 		return
+	if _resolve >= 0:
+		_poll_resolve()
 	if not online and not _connecting and _retry > 0.0:
 		_retry -= delta
 		if _retry <= 0.0:
